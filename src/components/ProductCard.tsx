@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Play, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
-import { ProductVariant } from "@/hooks/useProducts";
+import { Product, ProductVariant } from "@/hooks/useProducts";
 import { useCartStore, type CartItem } from "@/stores/cartStore";
 import { pixelAddToCart } from "@/lib/metaPixel";
 import { useUiStore } from "@/stores/uiStore";
