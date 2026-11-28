@@ -16,6 +16,54 @@
   # Live only: stage and localhost leave it out, so their visits aren't tracked.
   VITE_META_PIXEL_ID = "1042621852215052"
 
+# Launch on allboutiqs.com (29 Nov 2026). Netlify uses the first rule that
+# matches, so these come before the single-page-app rule at the end.
+
+# The pre-launch site lives on at join.allboutiqs.com, with its own database
+# and Head Office admin. Its two forms keep their old allboutiqs.com links.
+[[redirects]]
+  from = "/register"
+  to = "https://join.allboutiqs.com/register"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/contact"
+  to = "https://join.allboutiqs.com/contact"
+  status = 301
+  force = true
+
+# The pre-launch site's WhatsApp webhook keeps working at its old address
+# until the Meta app points at join.allboutiqs.com. Proxied (200), not
+# redirected: Meta doesn't follow redirects.
+[[redirects]]
+  from = "/api/whatsapp-webhook"
+  to = "https://join.allboutiqs.com/api/whatsapp-webhook"
+  status = 200
+  force = true
+
+# The pre-launch site's other pages, so search results and shared links
+# land on the matching marketplace page.
+[[redirects]]
+  from = "/about"
+  to = "/about-us"
+  status = 301
+
+[[redirects]]
+  from = "/faqs"
+  to = "/faq"
+  status = 301
+
+[[redirects]]
+  from = "/for-boutiques"
+  to = "/sell-with-us"
+  status = 301
+
+[[redirects]]
+  from = "/how-it-works"
+  to = "/sell-with-us"
+  status = 301
+
 # Single-page app: send every path to index.html so links like
 # /product/<id> work when opened directly or refreshed.
 [[redirects]]
