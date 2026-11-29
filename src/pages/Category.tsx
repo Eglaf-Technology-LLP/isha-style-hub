@@ -2,7 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { useStoreBoutiques, useStoreCategories, useStoreProducts } from "@/hooks/useStorefront";
+import { useStoreBoutiques, useStoreCategories } from "@/hooks/useStorefront";
 import { ProductListing } from "@/components/storefront/listing/ProductListing";
 import { SmartImage } from "@/components/storefront/SmartImage";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 export default function Category() {
   const { slug } = useParams<{ slug: string }>();
   const [params] = useSearchParams();
-  const { data: products = [], isLoading } = useStoreProducts();
   const { data: categories = [], isLoading: categoriesLoading } = useStoreCategories();
   const { data: boutiques = [] } = useStoreBoutiques();
 
@@ -84,11 +83,12 @@ export default function Category() {
         </section>
 
         <ProductListing
-          products={notFound ? [] : products}
-          loading={isLoading || categoriesLoading}
+          scope={{ categoryId: category?.id ?? null, vendorId: null }}
+          // A category page waits for the category list to know its id.
+          enabled={isAll || (!categoriesLoading && !notFound)}
+          loading={!isAll && categoriesLoading}
           categories={categories}
           boutiques={boutiques}
-          scopeCategoryId={category?.id ?? null}
           emptyText={search ? `Nothing matches “${search}” yet - try another word.` : undefined}
         />
       </main>

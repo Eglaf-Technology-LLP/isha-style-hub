@@ -1092,7 +1092,6 @@ export default function ProductDetail() {
           <>
             <RelatedProducts
               currentProductId={product.id}
-              categoryId={product.category_id}
               categorySlug={category?.slug}
               vendor={vendorInfo && product.vendor_id ? { id: product.vendor_id, name: vendorInfo.name, slug: vendorInfo.slug } : null}
             />

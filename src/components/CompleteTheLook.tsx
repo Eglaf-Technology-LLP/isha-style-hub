@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { mapDbVariant } from "@/hooks/useProducts";
-import type { StoreProduct } from "@/hooks/useStorefront";
+import { toStoreProducts, type StoreProduct } from "@/hooks/useStorefront";
 import { ProductCard } from "@/components/ProductCard";
 import { Rail } from "@/components/storefront/Rail";
 import { SectionHeading } from "@/components/storefront/SectionHeading";
@@ -29,19 +28,9 @@ export function CompleteTheLook({ productId }: CompleteTheLookProps) {
         if (error) throw error;
         const ids: string[] = data?.productIds || [];
         if (cancelled || ids.length === 0) return;
-        const { data: prods } = await supabase
-          .from("products")
-          .select("*, product_variants(*), vendor:vendors(name, slug)")
-          .in("id", ids);
-
-        const typed: StoreProduct[] = (prods || []).map((p) => ({
-          ...p,
-          images: (p.images as string[]) || [],
-          variants: (p.product_variants || []).map(mapDbVariant),
-          specifications: (p.specifications as unknown as StoreProduct["specifications"]) || [],
-        }));
-        // preserve AI ordering
-        typed.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        // Cards in the AI's order (storefront_cards keeps it).
+        const { data: cards } = await supabase.rpc("storefront_cards", { p_ids: ids });
+        const typed = toStoreProducts(cards);
 
         if (!cancelled) {
           setProducts(typed);

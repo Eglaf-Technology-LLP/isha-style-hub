@@ -25,7 +25,7 @@ import {
   StoreCategory,
   useMenuCategories,
   useStoreBoutiques,
-  useStoreProducts,
+  useStoreSummary,
 } from "@/hooks/useStorefront";
 import { useUiStore } from "@/stores/uiStore";
 import { AnnouncementBar } from "@/components/storefront/AnnouncementBar";
@@ -64,7 +64,8 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
 
   const { data: categories } = useMenuCategories();
   const { data: boutiques = [] } = useStoreBoutiques();
-  const { data: products = [] } = useStoreProducts();
+  // Counts of what is live (a few KB) - not the whole catalogue.
+  const { data: summary } = useStoreSummary();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => setUser(session?.user ?? null));
@@ -92,15 +93,16 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
   // Boutiques selling in each category, for the category mega menus.
   const boutiquesByCategory = useMemo(() => {
     const map = new Map<string, Set<string>>();
-    for (const p of products) {
-      if (!p.category_id || !p.vendor_id) continue;
-      if (!map.has(p.category_id)) map.set(p.category_id, new Set());
-      map.get(p.category_id)!.add(p.vendor_id);
+    for (const [vendorId, b] of summary?.boutiques ?? []) {
+      for (const categoryId of b.categories) {
+        if (!map.has(categoryId)) map.set(categoryId, new Set());
+        map.get(categoryId)!.add(vendorId);
+      }
     }
     return map;
-  }, [products]);
-  const hasSale = products.some((p) => p.compare_at_price && p.compare_at_price > p.price);
-  const liveBoutiques = boutiques.filter((b) => products.some((p) => p.vendor_id === b.id));
+  }, [summary]);
+  const hasSale = !!summary?.hasSale;
+  const liveBoutiques = boutiques.filter((b) => !!summary?.boutiques.has(b.id));
 
   if (variant === "seller") {
     return (
@@ -386,7 +388,7 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
                   category={megaCategory}
                   categories={categories}
                   boutiques={liveBoutiques.filter((b) => boutiquesByCategory.get(megaCategory.id)?.has(b.id))}
-                  cover={megaCategory.image_url || categoryCover(megaCategory.id, products)}
+                  cover={categoryCover(megaCategory, summary)}
                 />
               ) : (
                 <BoutiqueMega boutiques={liveBoutiques} />

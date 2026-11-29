@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { RecentlyViewedProducts } from "@/components/RecentlyViewedProducts";
@@ -12,16 +11,16 @@ import { BudgetTiles } from "@/components/storefront/home/BudgetTiles";
 import { PromiseBand } from "@/components/storefront/home/PromiseBand";
 import { SellBand } from "@/components/storefront/home/SellBand";
 import { ProductRail } from "@/components/storefront/ProductRail";
-import { useStoreProducts } from "@/hooks/useStorefront";
-import { shuffleArray } from "@/lib/shuffleArray";
+import { useStoreHome } from "@/hooks/useStorefront";
 
 export default function Index() {
-  const { data: products = [], isLoading } = useStoreProducts();
-  // Products come newest first; "Handpicked" is a fresh mix on every visit
-  // (there's no best-seller data to rank by yet).
-  const newest = products.slice(0, 12);
-  const handpicked = useMemo(() => shuffleArray(products.slice(12).length >= 6 ? products.slice(12) : products).slice(0, 12), [products]);
-  const onSale = products.filter((p) => p.compare_at_price && p.compare_at_price > p.price);
+  // The rows come from the database in one call (storefront_home), not the
+  // whole catalogue. "Handpicked" is a fresh mix on every visit (there's no
+  // best-seller data to rank by yet).
+  const { data: home, isLoading } = useStoreHome();
+  const newest = home?.newest ?? [];
+  const handpicked = home?.handpicked ?? [];
+  const onSale = home?.sale ?? [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -54,13 +53,13 @@ export default function Index() {
           className="py-16 md:py-24"
         />
         <VideoReels />
-        {onSale.length >= 4 && (
+        {(home?.saleTotal ?? 0) >= 4 && (
           <ProductRail
             eyebrow="Limited time"
             title="On"
             accent="sale"
             action={{ label: "Shop the sale", href: "/category/all?sale=1" }}
-            products={onSale.slice(0, 12)}
+            products={onSale}
             className="py-16 md:py-24"
           />
         )}

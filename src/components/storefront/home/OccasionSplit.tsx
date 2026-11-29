@@ -1,22 +1,21 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { OCCASIONS } from "@/content/storefront";
-import { categoryCover, useStoreCategories, useStoreProducts } from "@/hooks/useStorefront";
+import { categoryCover, useStoreCategories, useStoreSummary } from "@/hooks/useStorefront";
 import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
 
 // "For every occasion": copy on the left, four occasion tiles on the right.
 export function OccasionSplit() {
   const categoriesQuery = useStoreCategories();
-  const productsQuery = useStoreProducts();
+  const summaryQuery = useStoreSummary();
   // Only tiles whose category has a live piece - an empty one opens a
   // "0 pieces" page (client, 29 Nov 2026). Nothing until both have loaded.
-  if (!categoriesQuery.isSuccess || !productsQuery.isSuccess) return null;
+  if (!categoriesQuery.isSuccess || !summaryQuery.isSuccess) return null;
   const categories = categoriesQuery.data;
-  const products = productsQuery.data;
-  const live = new Set(products.map((p) => p.category_id).filter(Boolean));
+  const summary = summaryQuery.data;
   const tiles = OCCASIONS.map((o) => ({ ...o, category: categories.find((c) => c.slug === o.categorySlug) })).filter(
-    (t) => t.category && live.has(t.category.id),
+    (t) => t.category && (summary.categories.get(t.category.id)?.pieces ?? 0) > 0,
   );
   if (tiles.length === 0) return null;
 
@@ -43,7 +42,7 @@ export function OccasionSplit() {
             <Link key={t.label} to={`/category/${t.categorySlug}`} className="group">
               <div className="relative aspect-[3/4] overflow-hidden bg-background">
                 <SmartImage
-                  src={t.category!.image_url || categoryCover(t.category!.id, products)}
+                  src={categoryCover(t.category!, summary)}
                   alt={t.label}
                   width={600}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"

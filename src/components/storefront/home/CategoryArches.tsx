@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { categoryCover, useStoreCategories, useStoreProducts } from "@/hooks/useStorefront";
+import { categoryCover, useStoreCategories, useStoreSummary } from "@/hooks/useStorefront";
 import { SectionHeading } from "../SectionHeading";
 import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
@@ -11,10 +11,10 @@ import { BrandPlaceholder } from "../BrandPlaceholder";
 export function CategoryArches() {
   const { data: all = [] } = useStoreCategories();
   const categories = all.filter((c) => c.show_on_home !== false);
-  const { data: products = [] } = useStoreProducts();
+  const { data: summary } = useStoreSummary();
   if (categories.length === 0) return null;
 
-  const count = (id: string) => products.filter((p) => p.category_id === id).length;
+  const count = (id: string) => summary?.categories.get(id)?.pieces ?? 0;
 
   return (
     <section className="py-16 md:py-24">
@@ -25,7 +25,7 @@ export function CategoryArches() {
             <Link key={c.id} to={`/category/${c.slug}`} className="group w-[42vw] shrink-0 snap-start sm:w-auto">
               <div className="arch relative aspect-[3/4] overflow-hidden bg-ivory ring-1 ring-gold/30 ring-offset-4 ring-offset-background">
                 <SmartImage
-                  src={c.image_url || categoryCover(c.id, products)}
+                  src={categoryCover(c, summary)}
                   alt={c.name}
                   width={600}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
@@ -48,7 +48,7 @@ export function CategoryArches() {
             </div>
             <div className="mt-5 text-center">
               <p className="font-serif text-xl group-hover:text-primary">All pieces</p>
-              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">{products.length} pieces</p>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">{summary?.total ?? 0} pieces</p>
             </div>
           </Link>
         </div>

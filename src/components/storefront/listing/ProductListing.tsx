@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
-import { StoreBoutique, StoreCategory, StoreProduct } from "@/hooks/useStorefront";
+import { StoreBoutique, StoreCategory } from "@/hooks/useStorefront";
 import { formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FilterPanel } from "./FilterPanel";
-import { SORT_LABELS, SortKey, useListing } from "./useListing";
-
-const PAGE = 24;
+import { ListingScope, SORT_LABELS, SortKey, useListing } from "./useListing";
 
 interface ProductListingProps {
-  products: StoreProduct[];
+  // Whose pieces: a category page's category, a boutique's store page, or
+  // neither (Shop all / search). The database sends them 24 at a time.
+  scope: ListingScope;
+  // False until the page knows its scope (e.g. the category list loading).
+  enabled?: boolean;
   loading?: boolean;
   categories: StoreCategory[];
   boutiques: StoreBoutique[];
-  scopeCategoryId: string | null;
   hideBoutiques?: boolean;
   emptyText?: string;
   // Staff looking at a store page: cards without shopping buttons.
@@ -27,24 +28,21 @@ interface ProductListingProps {
 // Filterable, sortable product grid with a sticky filter sidebar (desktop)
 // and Sort / Filter sheets (phones). Filters live in the URL.
 export function ProductListing({
-  products,
-  loading,
+  scope,
+  enabled = true,
+  loading: pageLoading,
   categories,
   boutiques,
-  scopeCategoryId,
   hideBoutiques,
   emptyText = "No pieces match these filters yet.",
   viewOnly = false,
 }: ProductListingProps) {
-  const listing = useListing(products, scopeCategoryId);
-  const { filters, setFilters, toggle, clearAll, results, activeCount } = listing;
-  const [shown, setShown] = useState(PAGE);
+  const listing = useListing(scope, enabled);
+  const { filters, setFilters, toggle, clearAll, results, total, activeCount, hasMore, loadMore, loadingMore, refreshing } = listing;
+  const loading = pageLoading || listing.loading;
   const [dense, setDense] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-
-  // Back to the first page whenever the filters change.
-  useEffect(() => setShown(PAGE), [filters]);
 
   const name = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? id;
   const chips: { label: string; clear: () => void }[] = [
@@ -76,11 +74,10 @@ export function ProductListing({
       listing={listing}
       categories={categories}
       boutiques={boutiques}
-      scopeCategoryId={scopeCategoryId}
+      scopeCategoryId={scope.categoryId}
       hideBoutiques={hideBoutiques}
     />
   );
-  const visible = results.slice(0, shown);
 
   return (
     <div className="store-container pb-24 pt-8 md:pt-10">
@@ -104,7 +101,7 @@ export function ProductListing({
           {/* Toolbar */}
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-border pb-4">
             <p className="text-sm text-muted-foreground">
-              {loading ? "Loading pieces…" : `${results.length} ${results.length === 1 ? "piece" : "pieces"}`}
+              {loading ? "Loading pieces…" : `${total} ${total === 1 ? "piece" : "pieces"}`}
             </p>
             <div className="hidden items-center gap-5 lg:flex">
               <DropdownMenu>
@@ -156,8 +153,10 @@ export function ProductListing({
             </div>
           ) : results.length === 0 ? (
             <div className="py-24 text-center">
-              <p className="font-serif text-2xl">Nothing here just yet</p>
-              <p className="mt-2 text-sm text-muted-foreground">{emptyText}</p>
+              <p className="font-serif text-2xl">{listing.error ? "Couldn't load the pieces" : "Nothing here just yet"}</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {listing.error ? "Please check your connection and refresh the page." : emptyText}
+              </p>
               {activeCount > 0 && (
                 <button
                   type="button"
@@ -170,25 +169,33 @@ export function ProductListing({
             </div>
           ) : (
             <>
-              <div className={cn("grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12", dense ? "md:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3")}>
-                {visible.map((p, i) => (
+              <div
+                className={cn(
+                  "grid grid-cols-2 gap-x-4 gap-y-10 transition-opacity md:gap-x-6 md:gap-y-12",
+                  dense ? "md:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3",
+                  refreshing && "opacity-50",
+                )}
+                aria-busy={refreshing}
+              >
+                {results.map((p, i) => (
                   <ProductCard key={p.id} product={p} priority={i < 4} viewOnly={viewOnly} />
                 ))}
               </div>
-              {results.length > shown && (
+              {hasMore && (
                 <div className="mt-14 flex flex-col items-center gap-4">
                   <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                    Showing {visible.length} of {results.length}
+                    Showing {results.length} of {total}
                   </p>
                   <div className="h-px w-48 bg-border">
-                    <div className="h-px bg-primary" style={{ width: `${(visible.length / results.length) * 100}%` }} />
+                    <div className="h-px bg-primary" style={{ width: `${Math.min(100, (results.length / Math.max(total, 1)) * 100)}%` }} />
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShown((n) => n + PAGE)}
-                    className="h-12 border border-foreground px-10 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors hover:bg-foreground hover:text-background"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="h-12 border border-foreground px-10 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors hover:bg-foreground hover:text-background disabled:opacity-60"
                   >
-                    Load more
+                    {loadingMore ? "Loading…" : "Load more"}
                   </button>
                 </div>
               )}
@@ -224,7 +231,7 @@ export function ProductListing({
               onClick={() => setFiltersOpen(false)}
               className="h-12 w-full bg-primary text-[11px] font-medium uppercase tracking-[0.22em] text-primary-foreground"
             >
-              Show {results.length} {results.length === 1 ? "piece" : "pieces"}
+              Show {total} {total === 1 ? "piece" : "pieces"}
             </button>
           </div>
         </SheetContent>

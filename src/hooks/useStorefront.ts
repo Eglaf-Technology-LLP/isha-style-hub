@@ -1,11 +1,15 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { mapDbVariant, Product, ProductSpecification, ProductVariant } from "@/hooks/useProducts";
+import { mapDbVariant, Product, ProductVariant } from "@/hooks/useProducts";
 
-// Storefront catalogue: what shoppers can see (live, approved products from
-// approved boutiques), fetched once and shared by the homepage, listing pages
-// and product pages through react-query's cache.
+// Storefront data: what shoppers can see (live, approved products from
+// approved boutiques). The database filters, sorts and counts, and sends only
+// what is on screen: a page of cards, the home page rows, the counts behind
+// the menus (supabase/migrations/20261129100000_storefront_server_side.sql).
+// Until 29 Nov 2026 every shop page downloaded the whole catalogue (704
+// pieces, 3.4 MB) and did that work in the browser. Shared through
+// react-query's cache.
 
 export interface StoreCategory {
   id: string;
@@ -31,53 +35,54 @@ export interface StoreBoutique {
   is_trusted: boolean;
 }
 
-export type StoreProduct = Product & {
+// A product card: what storefront_cards() sends - the product's card fields,
+// its variants and its boutique's name. The product page loads its own
+// piece in full.
+export type StoreProduct = Pick<
+  Product,
+  | "id"
+  | "category_id"
+  | "vendor_id"
+  | "name"
+  | "description"
+  | "price"
+  | "compare_at_price"
+  | "sku"
+  | "stock_quantity"
+  | "is_active"
+  | "approval_status"
+  | "images"
+  | "variants"
+  | "made_to_order"
+  | "sold_out_action"
+  | "video_url"
+  | "video_status"
+  | "video_is_primary"
+  | "video_position"
+  | "created_at"
+> & {
   vendor?: { name: string; slug?: string | null } | null;
 };
 
-const STALE = 5 * 60 * 1000;
+type RawCard = Omit<StoreProduct, "variants" | "images" | "price" | "compare_at_price"> & {
+  price: number | string;
+  compare_at_price: number | string | null;
+  images: string[] | null;
+  product_variants: Parameters<typeof mapDbVariant>[0][] | null;
+};
 
-// Only what the cards, rails, filters and the cart need. The whole catalogue
-// comes down in one go (704 pieces on 29 Nov 2026: 3.4 MB of JSON, and a
-// 500 once the database took longer than the 3 s a shopper's query may
-// run). Left out: specifications (the product page fetches its own piece in
-// full), review and AI fields, and each variant's product_id, timestamps and
-// stock alert - about a third of the size. Everything mapDbVariant reads is
-// kept.
-const STORE_PRODUCT_COLUMNS = [
-  "id, category_id, vendor_id, name, description, price, compare_at_price, product_value, compare_at_value",
-  "sku, stock_quantity, is_active, approval_status, images, tags, related_product_ids, created_at, updated_at",
-  "weight_grams, length_cm, breadth_cm, height_cm, country_of_origin, net_quantity, is_returnable, cod_available",
-  "prep_days, made_to_order, sold_out_action, sold_out_extra_amount, sold_out_extra_pct, sold_out_extra_days",
-  "customisable, customisation_options, custom_size_price, customisation_pct, customisation_days",
-  "video_url, video_is_primary, video_position, video_status",
-  "product_variants(id, name, price, product_value, sku, stock, options, image_url, images)",
-  "vendor:vendors(name, slug)",
-].join(", ");
-
-export function useStoreProducts() {
-  return useQuery({
-    queryKey: ["storefront", "products"],
-    staleTime: STALE,
-    queryFn: async (): Promise<StoreProduct[]> => {
-      const { data, error } = await supabase
-        .from("products")
-        .select(STORE_PRODUCT_COLUMNS)
-        .eq("is_active", true)
-        .eq("approval_status", "approved")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []).map((p: any) => ({
-        ...p,
-        images: (p.images as string[]) || [],
-        variants: (p.product_variants || []).map(mapDbVariant),
-        // Not fetched for the catalogue (see above).
-        specifications: [] as ProductSpecification[],
-        rejection_reason: null,
-      }));
-    },
-  });
+export function toStoreProducts(json: unknown): StoreProduct[] {
+  return ((json as RawCard[] | null) ?? []).map(({ product_variants, ...p }) => ({
+    ...p,
+    price: Number(p.price),
+    compare_at_price: p.compare_at_price == null ? null : Number(p.compare_at_price),
+    images: p.images ?? [],
+    variants: (product_variants ?? []).map(mapDbVariant),
+  }));
 }
+
+export const STOREFRONT_STALE = 5 * 60 * 1000;
+const STALE = STOREFRONT_STALE;
 
 export function useStoreCategories() {
   return useQuery({
@@ -93,23 +98,6 @@ export function useStoreCategories() {
       return data || [];
     },
   });
-}
-
-// Categories for the top menu and footer: the ones the admin put in the
-// header (Admin > Categories, client 2026-11-13) - the rest are in the
-// listing page's filter - and only ones with at least one live product, as
-// an empty category makes the shop look closed (Developer Corrections Part
-// 8, 11). Nothing until both lists have loaded.
-export const HEADER_CATEGORY_LIMIT = 8;
-export function useMenuCategories() {
-  const categories = useStoreCategories();
-  const products = useStoreProducts();
-  const ready = categories.isSuccess && products.isSuccess;
-  const live = new Set((products.data ?? []).map((p) => p.category_id).filter(Boolean));
-  return {
-    data: ready ? (categories.data ?? []).filter((c) => c.show_in_header !== false && live.has(c.id)) : [],
-    ready,
-  };
 }
 
 export function useStoreBoutiques() {
@@ -128,6 +116,69 @@ export function useStoreBoutiques() {
   });
 }
 
+// ---------- what is live: counts and covers (a few KB) ----------
+
+export interface LiveCount {
+  pieces: number;
+  // The newest piece's first photo - a stand-in until an admin uploads an
+  // image for the category / a boutique adds a banner.
+  cover: string | null;
+}
+
+export interface StoreSummary {
+  total: number;
+  hasSale: boolean;
+  categories: Map<string, LiveCount>;
+  boutiques: Map<string, LiveCount & { categories: string[] }>;
+}
+
+export function useStoreSummary() {
+  return useQuery({
+    queryKey: ["storefront", "summary"],
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreSummary> => {
+      const { data, error } = await supabase.rpc("storefront_summary");
+      if (error) throw error;
+      const s = data as unknown as {
+        total: number;
+        has_sale: boolean;
+        categories: { id: string; pieces: number; cover: string | null }[];
+        boutiques: { id: string; pieces: number; cover: string | null; categories: string[] }[];
+      };
+      return {
+        total: Number(s.total) || 0,
+        hasSale: !!s.has_sale,
+        categories: new Map(s.categories.map((c) => [c.id, { pieces: Number(c.pieces), cover: c.cover }])),
+        boutiques: new Map(
+          s.boutiques.map((b) => [b.id, { pieces: Number(b.pieces), cover: b.cover, categories: b.categories ?? [] }]),
+        ),
+      };
+    },
+  });
+}
+
+// A category tile's picture: its own image, else the newest piece's photo.
+export function categoryCover(category: Pick<StoreCategory, "id" | "image_url">, summary: StoreSummary | undefined): string | null {
+  return category.image_url || summary?.categories.get(category.id)?.cover || null;
+}
+
+// Categories for the top menu and footer: the ones the admin put in the
+// header (Admin > Categories, client 2026-11-13) - the rest are in the
+// listing page's filter - and only ones with at least one live product, as
+// an empty category makes the shop look closed (Developer Corrections Part
+// 8, 11). Nothing until both lists have loaded.
+export const HEADER_CATEGORY_LIMIT = 8;
+export function useMenuCategories() {
+  const categories = useStoreCategories();
+  const summary = useStoreSummary();
+  const ready = categories.isSuccess && summary.isSuccess;
+  const live = summary.data?.categories;
+  return {
+    data: ready ? (categories.data ?? []).filter((c) => c.show_in_header !== false && !!live?.has(c.id)) : [],
+    ready,
+  };
+}
+
 export interface LiveBoutique {
   boutique: StoreBoutique;
   pieces: number;
@@ -141,23 +192,94 @@ export interface LiveBoutique {
 // still see every boutique in the admin panel.
 export function useLiveBoutiques() {
   const boutiques = useStoreBoutiques();
-  const products = useStoreProducts();
-  const ready = boutiques.isSuccess && products.isSuccess;
+  const summary = useStoreSummary();
+  const ready = boutiques.isSuccess && summary.isSuccess;
   const data = useMemo((): LiveBoutique[] => {
     if (!ready) return [];
-    const pieces = new Map<string, number>();
-    const covers = new Map<string, string>();
-    for (const p of products.data ?? []) {
-      if (!p.vendor_id) continue;
-      pieces.set(p.vendor_id, (pieces.get(p.vendor_id) ?? 0) + 1);
-      if (!covers.has(p.vendor_id) && p.images?.[0]) covers.set(p.vendor_id, p.images[0]);
-    }
+    const live = summary.data!.boutiques;
     return (boutiques.data ?? [])
-      .filter((b) => (pieces.get(b.id) ?? 0) > 0)
-      .map((b) => ({ boutique: b, pieces: pieces.get(b.id)!, cover: covers.get(b.id) ?? null }))
+      .filter((b) => (live.get(b.id)?.pieces ?? 0) > 0)
+      .map((b) => ({ boutique: b, pieces: live.get(b.id)!.pieces, cover: live.get(b.id)!.cover }))
       .sort((a, b) => b.pieces - a.pieces);
-  }, [ready, boutiques.data, products.data]);
-  return { data, ready, isLoading: boutiques.isLoading || products.isLoading };
+  }, [ready, boutiques.data, summary.data]);
+  return { data, ready, isLoading: boutiques.isLoading || summary.isLoading };
+}
+
+// ---------- product rows ----------
+
+export interface StoreHome {
+  newest: StoreProduct[];
+  handpicked: StoreProduct[];
+  sale: StoreProduct[];
+  saleTotal: number;
+  reels: StoreProduct[];
+}
+
+// The home page rows in one call (storefront_home: New arrivals, a random
+// Handpicked mix, On sale, up to 10 random video reels). Kept for the visit,
+// so the random rows don't reshuffle while the page is open.
+export function useStoreHome() {
+  return useQuery({
+    queryKey: ["storefront", "home"],
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreHome> => {
+      const { data, error } = await supabase.rpc("storefront_home");
+      if (error) throw error;
+      const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & { sale_total: number };
+      return {
+        newest: toStoreProducts(h.newest),
+        handpicked: toStoreProducts(h.handpicked),
+        sale: toStoreProducts(h.sale),
+        saleTotal: Number(h.sale_total) || 0,
+        reels: toStoreProducts(h.reels),
+      };
+    },
+  });
+}
+
+// The 12 newest pieces (e.g. under an empty wishlist).
+export function useNewArrivals({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["storefront", "new-arrivals"],
+    enabled,
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreProduct[]> => {
+      const { data, error } = await supabase.rpc("storefront_listing", { p_sort: "newest", p_limit: 12, p_with_facets: false });
+      if (error) throw error;
+      return toStoreProducts((data as unknown as { items: unknown }).items);
+    },
+  });
+}
+
+// Product page rows: "More from <boutique>" and "You may also like".
+export function useRelatedProducts(productId: string | undefined) {
+  return useQuery({
+    queryKey: ["storefront", "related", productId],
+    enabled: !!productId,
+    staleTime: STALE,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("storefront_related", { p_product: productId! });
+      if (error) throw error;
+      const r = data as unknown as { from_boutique: unknown; similar: unknown };
+      return { fromBoutique: toStoreProducts(r.from_boutique), similar: toStoreProducts(r.similar) };
+    },
+  });
+}
+
+// Live pieces by id, in the order given; ones no longer on sale are left
+// out (wishlist, recently viewed).
+export function useStoreCards(ids: string[]) {
+  const key = ids.join(",");
+  return useQuery({
+    queryKey: ["storefront", "cards", key],
+    enabled: ids.length > 0,
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreProduct[]> => {
+      const { data, error } = await supabase.rpc("storefront_cards", { p_ids: ids });
+      if (error) throw error;
+      return toStoreProducts(data);
+    },
+  });
 }
 
 // ---------- product helpers shared by cards, filters and pages ----------
@@ -165,34 +287,30 @@ export function useLiveBoutiques() {
 export const sizeOf = (v: ProductVariant) => v.options?.size || v.options?.Size || null;
 export const colorOf = (v: ProductVariant) => v.options?.color || v.options?.Color || null;
 
-export function productSizes(p: Product): string[] {
+export function productSizes(p: Pick<Product, "variants">): string[] {
   return [...new Set((p.variants || []).map(sizeOf).filter((s): s is string => !!s))];
 }
 
-export function productColors(p: Product): string[] {
+export function productColors(p: Pick<Product, "variants">): string[] {
   return [...new Set((p.variants || []).map(colorOf).filter((c): c is string => !!c))];
 }
 
 // "New" badge: listed in the last 7 days; it drops off after a week
 // (client, 2026-11-13 - it was 30 days).
 export const NEW_BADGE_DAYS = 7;
-export function isNewArrival(p: Product, days = NEW_BADGE_DAYS): boolean {
+export function isNewArrival(p: Pick<Product, "created_at">, days = NEW_BADGE_DAYS): boolean {
   return Date.now() - new Date(p.created_at).getTime() < days * 86_400_000;
 }
 
-export function inStock(p: Product): boolean {
+// Kept in step with _storefront_live() in the database, which filters and
+// sorts by the same rules.
+export function inStock(p: Pick<Product, "variants" | "stock_quantity">): boolean {
   if (p.variants?.length) return p.variants.some((v) => (v.stock ?? 0) > 0);
   return (p.stock_quantity ?? 0) > 0;
 }
 
 // Can be ordered now: in stock, or made to order (a Made to Order listing,
 // or sold-out sizes the boutique makes to order).
-export function canBeOrdered(p: Product): boolean {
+export function canBeOrdered(p: Pick<Product, "variants" | "stock_quantity" | "made_to_order" | "sold_out_action">): boolean {
   return inStock(p) || !!p.made_to_order || p.sold_out_action === "made_to_order";
-}
-
-// The first photo of any product in a category - a stand-in for a category
-// tile until an admin uploads the category's own image.
-export function categoryCover(categoryId: string, products: Product[]): string | null {
-  return products.find((p) => p.category_id === categoryId && p.images?.[0])?.images[0] ?? null;
 }
