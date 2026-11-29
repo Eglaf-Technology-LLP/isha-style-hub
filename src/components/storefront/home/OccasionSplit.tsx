@@ -7,10 +7,16 @@ import { BrandPlaceholder } from "../BrandPlaceholder";
 
 // "For every occasion": copy on the left, four occasion tiles on the right.
 export function OccasionSplit() {
-  const { data: categories = [] } = useStoreCategories();
-  const { data: products = [] } = useStoreProducts();
+  const categoriesQuery = useStoreCategories();
+  const productsQuery = useStoreProducts();
+  // Only tiles whose category has a live piece - an empty one opens a
+  // "0 pieces" page (client, 29 Nov 2026). Nothing until both have loaded.
+  if (!categoriesQuery.isSuccess || !productsQuery.isSuccess) return null;
+  const categories = categoriesQuery.data;
+  const products = productsQuery.data;
+  const live = new Set(products.map((p) => p.category_id).filter(Boolean));
   const tiles = OCCASIONS.map((o) => ({ ...o, category: categories.find((c) => c.slug === o.categorySlug) })).filter(
-    (t) => t.category,
+    (t) => t.category && live.has(t.category.id),
   );
   if (tiles.length === 0) return null;
 
