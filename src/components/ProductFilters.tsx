@@ -120,7 +120,7 @@ export function ProductFilters({
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-80 overflow-y-auto">
+          <SheetContent side="right" aria-describedby={undefined} className="w-80 overflow-y-auto">
             <SheetHeader className="flex flex-row items-center justify-between">
               <SheetTitle>Filters</SheetTitle>
               {activeFiltersCount > 0 && (

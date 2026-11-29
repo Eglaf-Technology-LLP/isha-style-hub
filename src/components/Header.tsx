@@ -400,7 +400,7 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
 
       {/* Mobile menu */}
       <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <SheetContent side="left" className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto bg-ivory p-0">
+        <SheetContent side="left" aria-describedby={undefined} className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto bg-ivory p-0">
           <SheetHeader className="border-b border-border px-5 py-4 text-left">
             <SheetTitle>
               <img src={logo} alt="AllBoutiqs" className="h-10 w-auto" />

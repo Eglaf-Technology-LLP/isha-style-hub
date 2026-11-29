@@ -208,7 +208,7 @@ export function ProductListing({
       </div>
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 bg-ivory p-0 sm:max-w-sm">
+        <SheetContent side="right" aria-describedby={undefined} className="flex w-full flex-col gap-0 bg-ivory p-0 sm:max-w-sm">
           <SheetHeader className="flex-row items-center justify-between border-b border-border px-5 py-4">
             <SheetTitle className="font-serif text-xl font-normal">Filters</SheetTitle>
             {activeCount > 0 && (
@@ -231,7 +231,7 @@ export function ProductListing({
       </Sheet>
 
       <Sheet open={sortOpen} onOpenChange={setSortOpen}>
-        <SheetContent side="bottom" className="bg-ivory">
+        <SheetContent side="bottom" aria-describedby={undefined} className="bg-ivory">
           <SheetHeader>
             <SheetTitle className="font-serif text-xl font-normal">Sort by</SheetTitle>
           </SheetHeader>

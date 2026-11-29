@@ -11,12 +11,14 @@ import { formatINR } from "@/lib/format";
 export function RecentlyViewedProducts({ excludeProductId }: { excludeProductId?: string } = {}) {
   const { recentlyViewed, loading, clearRecentlyViewed } = useRecentlyViewed();
   const { data: catalogue, isLoading: catalogueLoading } = useStoreProducts();
-  // Items saved without their details (older guest entries) are filled in
-  // from the catalogue; pieces no longer on sale are left out.
+  // Name, price and photo come from today's catalogue, not from what a
+  // guest's browser saved when they looked: a saved photo can be one that
+  // has since moved or been deleted (a 400 for a pre-R2 Supabase url, 29 Nov
+  // 2026). Pieces no longer on sale are left out.
   const byId = new Map((catalogue ?? []).map((p) => [p.id, p]));
   const items = recentlyViewed
     .filter((i) => i.product_id !== excludeProductId)
-    .map((i) => ({ ...i, product: i.product ?? byId.get(i.product_id) }))
+    .map((i) => ({ ...i, product: byId.get(i.product_id) }))
     .filter((i) => !!i.product)
     .slice(0, 10);
   if (loading || catalogueLoading || items.length === 0) return null;

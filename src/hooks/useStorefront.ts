@@ -37,6 +37,24 @@ export type StoreProduct = Product & {
 
 const STALE = 5 * 60 * 1000;
 
+// Only what the cards, rails, filters and the cart need. The whole catalogue
+// comes down in one go (704 pieces on 29 Nov 2026: 3.4 MB of JSON, and a
+// 500 once the database took longer than the 3 s a shopper's query may
+// run). Left out: specifications (the product page fetches its own piece in
+// full), review and AI fields, and each variant's product_id, timestamps and
+// stock alert - about a third of the size. Everything mapDbVariant reads is
+// kept.
+const STORE_PRODUCT_COLUMNS = [
+  "id, category_id, vendor_id, name, description, price, compare_at_price, product_value, compare_at_value",
+  "sku, stock_quantity, is_active, approval_status, images, tags, related_product_ids, created_at, updated_at",
+  "weight_grams, length_cm, breadth_cm, height_cm, country_of_origin, net_quantity, is_returnable, cod_available",
+  "prep_days, made_to_order, sold_out_action, sold_out_extra_amount, sold_out_extra_pct, sold_out_extra_days",
+  "customisable, customisation_options, custom_size_price, customisation_pct, customisation_days",
+  "video_url, video_is_primary, video_position, video_status",
+  "product_variants(id, name, price, product_value, sku, stock, options, image_url, images)",
+  "vendor:vendors(name, slug)",
+].join(", ");
+
 export function useStoreProducts() {
   return useQuery({
     queryKey: ["storefront", "products"],
@@ -44,7 +62,7 @@ export function useStoreProducts() {
     queryFn: async (): Promise<StoreProduct[]> => {
       const { data, error } = await supabase
         .from("products")
-        .select("*, product_variants(*), vendor:vendors(name, slug)")
+        .select(STORE_PRODUCT_COLUMNS)
         .eq("is_active", true)
         .eq("approval_status", "approved")
         .order("created_at", { ascending: false });
@@ -53,7 +71,9 @@ export function useStoreProducts() {
         ...p,
         images: (p.images as string[]) || [],
         variants: (p.product_variants || []).map(mapDbVariant),
-        specifications: (p.specifications as unknown as ProductSpecification[]) || [],
+        // Not fetched for the catalogue (see above).
+        specifications: [] as ProductSpecification[],
+        rejection_reason: null,
       }));
     },
   });
