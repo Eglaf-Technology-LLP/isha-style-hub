@@ -8,7 +8,7 @@ import { LEGAL_PATHS } from "@/lib/legal";
 import { useNewsletter } from "@/hooks/useNewsletter";
 import { useMenuCategories } from "@/hooks/useStorefront";
 import { RaiseComplaintButton } from "@/components/ComplaintForm";
-import logo from "@/assets/logo-white.png";
+import logo from "@/assets/logo-white.webp";
 
 // EMI shown wherever payments are listed (client corrections Part 2, A4.1).
 const PAYMENT_METHODS = ["UPI", "Visa", "Mastercard", "RuPay", "Net banking", "EMI", "Cash on Delivery"];

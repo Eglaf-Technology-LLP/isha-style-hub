@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { STAFF_ONLY_MODE } from "@/lib/staffMode";
 import { CATEGORY_HOVER_MENUS_ENABLED, NEW_IN_AND_SALE_LINKS_ENABLED } from "@/lib/hiddenFeatures";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/logo.webp";
 import { ArrowRight, BadgeCheck, ChevronRight, Eye, Heart, Home, Menu, MessageCircle, Package, Search, Store, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
