@@ -59,7 +59,6 @@ export function BoutiqueSpotlight() {
       eyebrow="Meet the boutiques"
       title="Independent labels,"
       accent="one address"
-      accentOnNewLine
       subtitle="Every boutique on AllBoutiqs is verified - shop their full collections in one place."
       action={{ label: "All boutiques", href: "/boutiques" }}
       className="mb-0 md:mb-0"

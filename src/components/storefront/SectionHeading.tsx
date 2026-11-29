@@ -7,8 +7,6 @@ interface SectionHeadingProps {
   title: string;
   // Italic second part of the title ("New" + "arrivals").
   accent?: string;
-  // Put the accent on its own second line.
-  accentOnNewLine?: boolean;
   subtitle?: string;
   action?: { label: string; href: string };
   align?: "left" | "center";
@@ -20,7 +18,6 @@ export function SectionHeading({
   eyebrow,
   title,
   accent,
-  accentOnNewLine = false,
   subtitle,
   action,
   align = "left",
@@ -47,17 +44,7 @@ export function SectionHeading({
           )}
         >
           {title}
-          {accent && (
-            <em
-              className={cn(
-                "font-normal",
-                accentOnNewLine ? "block" : "ml-2",
-                tone === "light" ? "text-primary" : "text-gold",
-              )}
-            >
-              {accent}
-            </em>
-          )}
+          {accent && <em className={cn("ml-2 font-normal", tone === "light" ? "text-primary" : "text-gold")}>{accent}</em>}
         </h2>
         {subtitle && (
           <p className={cn("mt-3 text-[15px] leading-relaxed", tone === "light" ? "text-muted-foreground" : "text-ivory/70")}>
