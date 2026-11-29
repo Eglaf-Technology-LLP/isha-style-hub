@@ -66,11 +66,32 @@ export function BoutiqueSpotlight() {
   );
   const cards = live.map((b) => <BoutiqueCard key={b.boutique.id} {...b} />);
 
+  // Two rows that swipe together: the top row has the first half of the
+  // boutiques, the bottom row the rest, so each row reads left to right.
+  // Under 4 boutiques a single row looks better.
+  const twoRows = cards.length >= 4;
+  const half = Math.ceil(cards.length / 2);
+  const slides = twoRows
+    ? Array.from({ length: half }, (_, i) => (
+        <div key={i} className="flex flex-col gap-4 md:gap-6">
+          {cards[i]}
+          {cards[i + half]}
+        </div>
+      ))
+    : cards;
+
   return (
     <section className="py-16 md:py-24">
       <div className="store-container">
-        <Rail header={heading} itemClassName="basis-[78%] sm:basis-[46%] lg:basis-[31.5%]">
-          {cards}
+        <Rail
+          header={heading}
+          itemClassName={
+            twoRows
+              ? "basis-[78%] sm:basis-[46%] lg:basis-[31.5%] xl:basis-[23.5%]"
+              : "basis-[78%] sm:basis-[46%] lg:basis-[31.5%]"
+          }
+        >
+          {slides}
         </Rail>
       </div>
     </section>
