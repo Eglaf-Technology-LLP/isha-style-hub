@@ -44,7 +44,7 @@ import {
   cartTotal,
   useCart,
 } from '@/lib/stores';
-import { useSyncCartPrices } from '@/lib/syncCartPrices';
+import { cartStockProblemText, useSyncCartPrices } from '@/lib/syncCartPrices';
 import { toast } from '@/lib/toast';
 import { colors, fonts } from '@/theme';
 
@@ -57,9 +57,10 @@ export default function Bag() {
   // Opening the bag pulls today's prices and stock: lines turn made to
   // order (or back to stock), pieces no longer for sale leave the bag
   // (website c9475fd, 968958f). Only while the bag is on screen - checkout
-  // does the same for itself.
+  // does the same for itself. A sold-out size the boutique doesn't make to
+  // order blocks Place order (website 78c3db3).
   const focused = useIsFocused();
-  useSyncCartPrices(focused);
+  const { stockProblem, hasStockProblem } = useSyncCartPrices(focused);
   // Each piece's sizes (to change a line's size here), its SKU and which
   // products make a sold-out size to order.
   const { data: pieces } = useCartVariants(items.map(i => i.productId));
@@ -105,6 +106,7 @@ export default function Bag() {
   const openDeliver = useDeliverTo(st => st.open);
   // Signed out: sign in first. No address: add one right here. Then checkout.
   const checkout = () => {
+    if (hasStockProblem) return;
     if (!signedIn) return go('/signin');
     if (!address && !addressLoading) return openDeliver('add');
     go('/checkout');
@@ -182,6 +184,8 @@ export default function Bag() {
                 `Customisation: ${item.customisation ? 'Yes' : 'No'}`,
                 ...(sku ? [`SKU: ${sku}`] : []),
               ].join(' · ');
+              // Sold out in this size and not made to order: can't check out.
+              const problem = stockProblem(item);
               return (
                 <View style={styles.line}>
                   <Touch
@@ -222,6 +226,14 @@ export default function Bag() {
                       <Text style={styles.variant}>{details}</Text>
                     ) : null}
                     <MadeToOrderLineNote terms={item.soldOutTerms} />
+                    {problem ? (
+                      <Text
+                        style={styles.stockProblem}
+                        accessibilityRole="alert"
+                      >
+                        {cartStockProblemText(item, problem)}
+                      </Text>
+                    ) : null}
                     <CustomisationDetails customisation={item.customisation} />
                     <Text style={styles.price}>
                       {formatINR(Number(item.price.amount) * item.quantity)}
@@ -307,10 +319,26 @@ export default function Bag() {
                 {formatINR(total)}
               </Sans>
             </View>
+            {hasStockProblem ? (
+              <Text style={styles.stockNote}>
+                A piece in your cart is sold out - change it or remove it to
+                check out.
+              </Text>
+            ) : null}
             <Button
               label="Place order"
-              icon={<Lock size={15} color={colors.primaryForeground} />}
+              icon={
+                <Lock
+                  size={15}
+                  color={
+                    hasStockProblem
+                      ? colors.mutedForeground
+                      : colors.primaryForeground
+                  }
+                />
+              }
               onPress={checkout}
+              disabled={hasStockProblem}
               style={{ marginTop: 10 }}
             />
             <View
@@ -572,5 +600,19 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
     fontSize: 12,
     color: colors.mutedForeground,
+  },
+  stockProblem: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.destructive,
+    marginTop: 4,
+  },
+  stockNote: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.destructive,
+    marginTop: 8,
   },
 });

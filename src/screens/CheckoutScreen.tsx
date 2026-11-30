@@ -65,7 +65,11 @@ import { tap } from '@/lib/haptics';
 import { goodsSplitRows, splitGoods } from '@/lib/orderAmounts';
 import { useReturnWindowHours } from '@/lib/settings';
 import { CartItem, cartLineKey, useCart } from '@/lib/stores';
-import { useSyncCartPrices } from '@/lib/syncCartPrices';
+import { cartStockProblemText, useSyncCartPrices } from '@/lib/syncCartPrices';
+
+// Under Pay while a size in the order is sold out (website 78c3db3).
+const SOLD_OUT_IN_ORDER =
+  'A size in your order is sold out – remove it, or go back to your bag to pick another size.';
 import { toast } from '@/lib/toast';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
@@ -98,8 +102,10 @@ export default function CheckoutScreen() {
   const { data: wallet } = useWallet();
   // Today's prices and stock for the bag's lines (not for Buy now), as the
   // bag does: made to order or back to stock, pieces no longer for sale
-  // removed (website c9475fd, 968958f).
-  useSyncCartPrices(!buyNowMode);
+  // removed (website c9475fd, 968958f). A sold-out size the boutique doesn't
+  // make to order blocks paying (website 78c3db3, client 28 Nov 2026).
+  const { stockProblem, hasStockProblem } = useSyncCartPrices(!buyNowMode);
+  const removeItem = useCart(st => st.removeItem);
   // The return window, for each line's rules (A23.2).
   const returnHours = useReturnWindowHours();
 
@@ -308,6 +314,7 @@ export default function CheckoutScreen() {
 
   const place = async () => {
     if (!user) return go('/signin');
+    if (hasStockProblem) return toast(SOLD_OUT_IN_ORDER, { important: true });
     if (!address)
       return toast('Please add a delivery address', { important: true });
     if (line1Locked) {
@@ -477,36 +484,51 @@ export default function CheckoutScreen() {
           <Eyebrow style={styles.head}>
             {items.length} {items.length === 1 ? 'item' : 'items'}
           </Eyebrow>
-          {items.map(i => (
-            <View key={cartLineKey(i)} style={styles.item}>
-              <View style={styles.thumb}>
-                {i.productImage ? (
-                  <Image
-                    source={{ uri: i.productImage }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Placeholder label={i.productName.charAt(0)} />
-                )}
-              </View>
-              <View style={styles.flex1}>
-                <Text style={styles.itemName} numberOfLines={1}>
-                  {i.productName}
+          {items.map(i => {
+            // Sold out in this size and not made to order: can't pay.
+            const problem = stockProblem(i);
+            return (
+              <View key={cartLineKey(i)} style={styles.item}>
+                <View style={styles.thumb}>
+                  {i.productImage ? (
+                    <Image
+                      source={{ uri: i.productImage }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Placeholder label={i.productName.charAt(0)} />
+                  )}
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {i.productName}
+                  </Text>
+                  <Sans style={styles.small}>
+                    {i.variantTitle !== 'Default' ? `${i.variantTitle} · ` : ''}
+                    Qty {i.quantity}
+                  </Sans>
+                  <MadeToOrderLineNote terms={i.soldOutTerms} />
+                  {problem ? (
+                    <Text style={styles.stockProblem} accessibilityRole="alert">
+                      {cartStockProblemText(i, problem)}{' '}
+                      <Text
+                        style={styles.lockedLink}
+                        onPress={() => removeItem(cartLineKey(i))}
+                      >
+                        Remove
+                      </Text>
+                    </Text>
+                  ) : null}
+                  <CustomisationDetails customisation={i.customisation} />
+                  {lineRules(i)}
+                </View>
+                <Text style={styles.itemPrice}>
+                  {formatINR(parseFloat(i.price.amount) * i.quantity)}
                 </Text>
-                <Sans style={styles.small}>
-                  {i.variantTitle !== 'Default' ? `${i.variantTitle} · ` : ''}
-                  Qty {i.quantity}
-                </Sans>
-                <MadeToOrderLineNote terms={i.soldOutTerms} />
-                <CustomisationDetails customisation={i.customisation} />
-                {lineRules(i)}
               </View>
-              <Text style={styles.itemPrice}>
-                {formatINR(parseFloat(i.price.amount) * i.quantity)}
-              </Text>
-            </View>
-          ))}
+            );
+          })}
           {eta ? (
             <View style={styles.eta}>
               <Truck size={15} color={colors.success} />
@@ -752,6 +774,11 @@ export default function CheckoutScreen() {
             </Text>
           </Touch>
         ) : null}
+        {hasStockProblem ? (
+          <Text style={[styles.locked, styles.lockedRow]}>
+            {SOLD_OUT_IN_ORDER}
+          </Text>
+        ) : null}
         <View style={styles.barTerms}>
           <CheckoutTermsNote compact />
         </View>
@@ -764,7 +791,9 @@ export default function CheckoutScreen() {
         <Button
           label={actionLabel}
           onPress={place}
-          disabled={placing || !ready || !address || line1Locked}
+          disabled={
+            placing || !ready || !address || line1Locked || hasStockProblem
+          }
           style={styles.flex1}
         />
       </View>
@@ -1037,6 +1066,13 @@ const styles = StyleSheet.create({
     color: colors.destructive,
   },
   lockedLink: { fontFamily: fonts.sansMedium, textDecorationLine: 'underline' },
+  stockProblem: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.destructive,
+    marginTop: 4,
+  },
   barTotal: {
     fontFamily: fonts.sansSemi,
     fontSize: 18,
