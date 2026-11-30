@@ -8,10 +8,15 @@ import { LEGAL_PATHS } from "@/lib/legal";
 import { useNewsletter } from "@/hooks/useNewsletter";
 import { useMenuCategories } from "@/hooks/useStorefront";
 import { RaiseComplaintButton } from "@/components/ComplaintForm";
-import logo from "@/assets/logo-white.png";
+import logo from "@/assets/logo-white.webp";
 
 // EMI shown wherever payments are listed (client corrections Part 2, A4.1).
 const PAYMENT_METHODS = ["UPI", "Visa", "Mastercard", "RuPay", "Net banking", "EMI", "Cash on Delivery"];
+
+// The pre-launch site runs on its own subdomain, with its own database and
+// Head Office admin. Its boutique registration form and contact form are
+// linked from here as they are (29 Nov 2026).
+const JOIN_SITE = "https://join.allboutiqs.com";
 
 export function Footer() {
   const { role } = useStaffRole();
@@ -118,6 +123,7 @@ export function Footer() {
         <FooterColumn title="Boutiques">
           <FooterLink to="/boutiques">Meet the boutiques</FooterLink>
           <FooterLink to="/sell-with-us">Sell on AllBoutiqs</FooterLink>
+          <FooterExternalLink href={`${JOIN_SITE}/register`}>Register</FooterExternalLink>
           <FooterLink to="/vendor">Boutique login</FooterLink>
           {/* No Terms & Working Process here: it's for the seller side only
               (seller registration and dashboard; client corrections, point 5). */}
@@ -128,6 +134,7 @@ export function Footer() {
         <FooterColumn title="Company">
           <FooterLink to={LEGAL_PATHS.about}>About us</FooterLink>
           <FooterLink to={LEGAL_PATHS.contact}>Contact us</FooterLink>
+          <FooterExternalLink href={`${JOIN_SITE}/contact`}>Contact Box</FooterExternalLink>
           <FooterLink to={LEGAL_PATHS.faq}>FAQ</FooterLink>
         </FooterColumn>
 
@@ -217,6 +224,17 @@ function FooterLink({ to, children }: { to: string; children: React.ReactNode })
       <Link to={to} className="link-draw hover:text-ivory">
         {children}
       </Link>
+    </li>
+  );
+}
+
+// Another site: opens in a new tab so the shop stays open.
+function FooterExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link-draw hover:text-ivory">
+        {children}
+      </a>
     </li>
   );
 }

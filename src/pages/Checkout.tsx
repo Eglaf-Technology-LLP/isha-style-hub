@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { deliveryDateLabel, fetchCartDeliveryDate } from "@/components/CartShippingEstimate";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import {
 import { useCartStore, CartItem, cartLineKey } from "@/stores/cartStore";
 import { useBuyNowStore } from "@/stores/buyNowStore";
 import { openRazorpayCheckout } from "@/lib/razorpay";
+import { pixelInitiateCheckout } from "@/lib/metaPixel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
@@ -46,14 +47,13 @@ import { SmartImage } from "@/components/storefront/SmartImage";
 import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
 import { cn } from "@/lib/utils";
 import { FreeDeliveryBadge } from "@/components/storefront/FreeDeliveryBadge";
-import { useSyncCartPrices } from "@/hooks/useSyncCartPrices";
+import { cartStockProblemText, useSyncCartPrices } from "@/hooks/useSyncCartPrices";
 import { usePincodeAutofill } from "@/lib/pincode";
 import { formatINR } from "@/lib/format";
 import { useCategoryGstRules } from "@/lib/gst";
 import { splitGoods } from "@/lib/orderAmounts";
 import { customisationPrice } from "@/lib/customisation";
 import { MadeToOrderLineNote } from "@/components/MadeToOrderNote";
-import { shortStockLines, shortStockNote, stockSnapshot, type StockSnapshot } from "@/lib/cartStock";
 import { isLimitedCoupon, listNames, splitCouponDiscount, type CouponLine } from "@/lib/coupons";
 import { clearPendingPayment, readPendingPayment, savePendingPayment } from "@/lib/pendingPayment";
 import { OrderPlacedSummary } from "@/components/storefront/checkout/OrderPlacedSummary";
@@ -94,6 +94,8 @@ const LATE_PAYMENT_MESSAGE =
 // 2.9.1: the client's exact words when Razorpay is closed or the payment
 // fails. No order is placed and the cart stays as it was.
 const PAYMENT_NOT_COMPLETED = "Payment not completed – please try again";
+// Under "Pay" while a size in the order is sold out (useSyncCartPrices).
+const SOLD_OUT_IN_ORDER = "A size in your order is sold out – remove it, or go back to your bag to pick another size.";
 
 interface Discount {
   id: string;
@@ -141,7 +143,6 @@ export default function Checkout() {
   const cart = useCartStore();
   const buyNowItem = useBuyNowStore((s) => s.item);
   const clearBuyNow = useBuyNowStore((s) => s.clear);
-  const setBuyNowItem = useBuyNowStore((s) => s.setItem);
   const buyNow = searchParams.get("buy") === "now" && !!buyNowItem;
   // The confirmation lives in the address (?placed=<order id>), so a refresh
   // shows the same order summary instead of an empty cart (Extra list G).
@@ -149,6 +150,14 @@ export default function Checkout() {
   const items = useMemo(() => (buyNow && buyNowItem ? [buyNowItem] : cart.items), [buyNow, buyNowItem, cart.items]);
   const subtotal = items.reduce((sum, i) => sum + parseFloat(i.price.amount) * i.quantity, 0);
   const clearCart = buyNow ? clearBuyNow : cart.clearCart;
+  // Meta Pixel InitiateCheckout, once per visit to checkout with something
+  // to buy (the cart, or the Buy Now piece) - not on the order-placed page.
+  const pixelCheckoutSent = useRef(false);
+  useEffect(() => {
+    if (pixelCheckoutSent.current || placedId || items.length === 0) return;
+    pixelCheckoutSent.current = true;
+    pixelInitiateCheckout(items);
+  }, [items, placedId]);
   const { user, loading: authLoading } = useAuth();
   // Refunds the customer took as wallet balance pay first, up to the whole
   // order. On by default whenever there's a balance; they can switch it off.
@@ -190,8 +199,10 @@ export default function Checkout() {
   // "emi" is a Razorpay payment that opens straight to EMI plans; orders
   // and payments still record it as "razorpay".
   const { shippingCharged } = useCustomerShipping();
-  // Today's prices for what's in the cart (they may have changed since it was added).
-  useSyncCartPrices(!buyNow);
+  // Today's prices for what's in the cart (they may have changed since it was
+  // added), and its stock: a sold-out size the boutique doesn't make to order
+  // blocks paying (client, 28 Nov 2026).
+  const { stockProblem, hasStockProblem } = useSyncCartPrices(!buyNow);
   const platformRates = usePlatformRates();
   // Pay Online by default (Developer Corrections Part 8, 20).
   const [paymentChoice, setPaymentChoice] = useState<"cod" | "razorpay" | "emi">("razorpay");
@@ -202,9 +213,6 @@ export default function Checkout() {
   const [productRules, setProductRules] = useState<
     Record<string, { made_to_order: boolean; is_returnable: boolean; cod_available: boolean }>
   >({});
-  // Today's stock for the order's lines: the product's own and each real
-  // variant's, and whether the boutique makes a sold-out size to order.
-  const [stockNow, setStockNow] = useState<StockSnapshot | null>(null);
   const [shipsByForLine, setShipsByForLine] = useState<Record<string, string | null>>({});
   const returnHours = useReturnWindowHours();
   const [emiMethods, setEmiMethods] = useState<{
@@ -316,59 +324,35 @@ export default function Checkout() {
   // vendor (legacy/platform-owned products) fall back to a flat default.
   const [vendorInfo, setVendorInfo] = useState<Record<string, VendorShippingInfo>>({});
 
-  // Products whose listing has Cash on Delivery switched off, each product's
-  // rules for the order summary, and today's stock.
+  // Products whose listing has Cash on Delivery switched off, and each
+  // product's rules for the order summary.
   useEffect(() => {
     const productIds = [...new Set(items.map((i) => i.productId))];
     if (productIds.length === 0) {
       setCodOffProducts([]);
       setProductRules({});
-      setStockNow(null);
       return;
     }
-    const variantIds = [...new Set(items.map((i) => i.variantId).filter((id) => UUID_RE.test(id)))];
-    let alive = true;
-    Promise.all([
-      supabase
-        .from("products")
-        .select("id, name, cod_available, is_returnable, made_to_order, stock_quantity, sold_out_action, sold_out_extra_days")
-        .in("id", productIds),
-      variantIds.length
-        ? supabase.from("product_variants").select("id, product_id, stock").in("id", variantIds)
-        : Promise.resolve({ data: [] as { id: string; product_id: string; stock: number }[], error: null }),
-    ]).then(([{ data, error }, variantsResult]) => {
-      if (!alive) return;
-      if (error) {
-        console.error("Error fetching Cash on Delivery availability:", error);
-        return;
-      }
-      setCodOffProducts((data || []).filter((p) => p.cod_available === false).map((p) => p.name));
-      setProductRules(
-        Object.fromEntries(
-          (data || []).map((p) => [
-            p.id,
-            { made_to_order: !!p.made_to_order, is_returnable: p.is_returnable !== false, cod_available: p.cod_available !== false },
-          ]),
-        ),
-      );
-      // Only a lookup that worked can stop the order.
-      if (variantsResult.error) {
-        console.error("Error fetching stock:", variantsResult.error);
-        setStockNow(null);
-        return;
-      }
-      setStockNow(stockSnapshot(data || [], variantsResult.data || []));
-    });
-    return () => {
-      alive = false;
-    };
+    supabase
+      .from("products")
+      .select("id, name, cod_available, is_returnable, made_to_order")
+      .in("id", productIds)
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Error fetching Cash on Delivery availability:", error);
+          return;
+        }
+        setCodOffProducts((data || []).filter((p) => p.cod_available === false).map((p) => p.name));
+        setProductRules(
+          Object.fromEntries(
+            (data || []).map((p) => [
+              p.id,
+              { made_to_order: !!p.made_to_order, is_returnable: p.is_returnable !== false, cod_available: p.cod_available !== false },
+            ]),
+          ),
+        );
+      });
   }, [items]);
-
-  // Lines that can't be bought now (sold out, not made to order): Pay
-  // stays off until they're removed or lowered. Value: the pieces left.
-  const shortLines = useMemo(() => shortStockLines(items, stockNow), [items, stockNow]);
-  // Said under Pay while it's off.
-  const shortStockNoteText = shortStockNote(items, shortLines, { goal: "place your order", canRemove: !buyNow });
 
   // "Ships by" for each made-to-order line (a Made to Order listing or a
   // sold-out size made to order): the same server estimate as the product
@@ -1009,8 +993,8 @@ export default function Checkout() {
       toast.error("Your cart is empty");
       return;
     }
-    if (shortStockNoteText) {
-      toast.error(shortStockNoteText);
+    if (hasStockProblem) {
+      toast.error(SOLD_OUT_IN_ORDER);
       return;
     }
     if (paymentMethod === "cod" && codQuote.status !== "ready") {
@@ -1540,7 +1524,7 @@ export default function Checkout() {
         // Phones: total + place order, always in reach
         <div className="store-container flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
           {addressLine1Locked && <p className="w-full text-xs text-destructive">{ADDRESS_LINE1_LOCKED} (Delivery address)</p>}
-          {shortStockNoteText && <p className="w-full text-xs text-destructive">{shortStockNoteText}</p>}
+          {hasStockProblem && <p className="w-full text-xs text-destructive">{SOLD_OUT_IN_ORDER}</p>}
           <CheckoutTermsNote compact className="w-full" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{walletUse > 0 ? "To pay" : "Total"}</p>
@@ -1549,7 +1533,7 @@ export default function Checkout() {
           <button
             type="button"
             onClick={placeOrder}
-            disabled={isPlacingOrder || paymentCheck !== null || addressLine1Locked || !!shortStockNoteText}
+            disabled={isPlacingOrder || paymentCheck !== null || addressLine1Locked || hasStockProblem}
             className="flex h-12 shrink-0 items-center gap-2 bg-primary px-6 text-[11px] font-medium uppercase tracking-[0.2em] text-primary-foreground disabled:cursor-not-allowed disabled:opacity-70"
           >
             {isPlacingOrder && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -1923,34 +1907,22 @@ export default function Checkout() {
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {item.variantTitle && item.variantTitle !== "Default" ? `${item.variantTitle} · ` : ""}Qty: {item.quantity}
                         </p>
-                        {cartLineKey(item) in shortLines && (() => {
-                          const key = cartLineKey(item);
-                          const left = shortLines[key];
-                          // Buy Now has just this piece: lowering it is all
-                          // that's offered (removing it would leave the cart).
-                          const lower = () =>
-                            buyNow ? setBuyNowItem({ ...item, quantity: left }) : cart.updateQuantity(key, left);
-                          return (
-                            <p className="mt-1 text-xs font-medium text-destructive">
-                              {left > 0 ? `Only ${left} left in stock` : "Sold out"}
-                              {left > 0 && (
-                                <button type="button" onClick={lower} className="ml-2 underline underline-offset-2 hover:text-foreground">
-                                  Change to {left}
-                                </button>
-                              )}
-                              {!buyNow && (
-                                <button
-                                  type="button"
-                                  onClick={() => cart.removeItem(key)}
-                                  className="ml-2 underline underline-offset-2 hover:text-foreground"
-                                >
-                                  Remove
-                                </button>
-                              )}
-                            </p>
-                          );
-                        })()}
                         {item.soldOutTerms && <MadeToOrderLineNote terms={item.soldOutTerms} className="my-1.5" />}
+                        {(() => {
+                          const problem = stockProblem(item);
+                          return problem ? (
+                            <p className="my-1.5 text-xs font-medium text-destructive" role="alert">
+                              {cartStockProblemText(item, problem)}{" "}
+                              <button
+                                type="button"
+                                className="underline underline-offset-2"
+                                onClick={() => cart.removeItem(cartLineKey(item))}
+                              >
+                                Remove
+                              </button>
+                            </p>
+                          ) : null;
+                        })()}
                         {item.customisation && (
                           <CustomisationDetails customisation={item.customisation} className="my-1.5" />
                         )}
@@ -2135,14 +2107,14 @@ export default function Checkout() {
                 <button
                   type="button"
                   onClick={placeOrder}
-                  disabled={isPlacingOrder || paymentCheck !== null || addressLine1Locked || !!shortStockNoteText}
+                  disabled={isPlacingOrder || paymentCheck !== null || addressLine1Locked || hasStockProblem}
                   className="flex h-14 w-full items-center justify-center gap-2 bg-primary text-[12px] font-medium uppercase tracking-[0.22em] text-primary-foreground transition-colors hover:bg-maroon-deep disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isPlacingOrder && <Loader2 className="h-4 w-4 animate-spin" />}
                   {placeOrderLabel}
                 </button>
                 {addressLine1Locked && <p className="text-center text-xs text-destructive">{ADDRESS_LINE1_LOCKED} (Delivery address)</p>}
-                {shortStockNoteText && <p className="text-center text-xs text-destructive">{shortStockNoteText}</p>}
+                {hasStockProblem && <p className="text-center text-xs text-destructive">{SOLD_OUT_IN_ORDER}</p>}
 
                 {vendorGroups.length === 1 && vendorGroups[0].shippingCost > 0 && (() => {
                   const info = vendorGroups[0].vendorId ? vendorInfo[vendorGroups[0].vendorId] : null;

@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { canBeOrdered, colorOf, inStock, sizeOf, StoreProduct } from "@/hooks/useStorefront";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { STOREFRONT_STALE, toStoreProducts, type StoreProduct } from "@/hooks/useStorefront";
 
 // Listing filters, kept in the URL so a filtered page can be shared/bookmarked:
 // ?search= &sort= &min= &max= &cat= &boutique= &size= &color= &availability= &stock=1 &sale=1
@@ -81,77 +83,77 @@ function writeFilters(f: ListingFilters): URLSearchParams {
   return p;
 }
 
-type Facet = "categories" | "boutiques" | "sizes" | "colors" | "price" | "availability" | "inStock" | "sale";
+// Pieces per "Load more" (2, 3 and 4 cards a row all come out even).
+export const LISTING_PAGE = 24;
 
-const onSale = (p: StoreProduct) => !!p.compare_at_price && p.compare_at_price > p.price;
-
-// Apply every filter except `skip` (so a facet's counts show what picking
-// one of its options would give).
-function applyFilters(
-  products: StoreProduct[],
-  f: ListingFilters,
-  scopeCategoryId: string | null,
-  skip?: Facet,
-): StoreProduct[] {
-  const q = f.search.trim().toLowerCase();
-  return products.filter((p) => {
-    if (q) {
-      const hay = `${p.name} ${p.description ?? ""} ${p.vendor?.name ?? ""}`.toLowerCase();
-      if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
-    }
-    if (skip !== "categories") {
-      // On a category page the page's own category is always in; ticking
-      // others adds them (never narrows to nothing).
-      const allowed = new Set([...(scopeCategoryId ? [scopeCategoryId] : []), ...f.categories]);
-      if (allowed.size > 0 && !(p.category_id && allowed.has(p.category_id))) return false;
-    }
-    if (skip !== "boutiques" && f.boutiques.length && !(p.vendor_id && f.boutiques.includes(p.vendor_id))) return false;
-    if (skip !== "price") {
-      if (f.min != null && p.price < f.min) return false;
-      if (f.max != null && p.price > f.max) return false;
-    }
-    if (skip !== "sizes" && f.sizes.length && !(p.variants || []).some((v) => f.sizes.includes(sizeOf(v) ?? ""))) return false;
-    if (skip !== "colors" && f.colors.length && !(p.variants || []).some((v) => f.colors.includes(colorOf(v) ?? ""))) return false;
-    if (skip !== "availability") {
-      if (f.availability === "ready" && p.made_to_order) return false;
-      if (f.availability === "made-to-order" && !p.made_to_order) return false;
-    }
-    if (skip !== "inStock" && f.inStock && !inStock(p)) return false;
-    if (skip !== "sale" && f.sale && !onSale(p)) return false;
-    return true;
-  });
+// The page a listing belongs to: a category page's own category (always
+// included; ticked categories add to it), or a boutique's store page (only
+// its pieces). Neither = Shop all / search.
+export interface ListingScope {
+  categoryId: string | null;
+  vendorId: string | null;
 }
 
-function sortProducts(products: StoreProduct[], sort: SortKey): StoreProduct[] {
-  const arr = [...products];
-  const discount = (p: StoreProduct) => (onSale(p) ? (p.compare_at_price! - p.price) / p.compare_at_price! : 0);
-  switch (sort) {
-    case "newest":
-      return arr.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
-    case "price-asc":
-      return arr.sort((a, b) => a.price - b.price);
-    case "price-desc":
-      return arr.sort((a, b) => b.price - a.price);
-    case "discount":
-      return arr.sort((a, b) => discount(b) - discount(a));
-    default:
-      // Featured: available pieces with photos first, then newest.
-      return arr.sort(
-        (a, b) =>
-          Number(canBeOrdered(b)) - Number(canBeOrdered(a)) ||
-          Number(!!b.images?.[0]) - Number(!!a.images?.[0]) ||
-          +new Date(b.created_at) - +new Date(a.created_at),
-      );
-  }
+// Filter counts. Each leaves out its own filter, so it shows what ticking
+// that option would give.
+export interface ListingFacets {
+  categories: Map<string, number>;
+  boutiques: Map<string, number>;
+  sizes: Map<string, number>;
+  colors: Map<string, number>;
+  ready: number;
+  madeToOrder: number;
+  inStock: number;
+  sale: number;
+  priceMin: number;
+  priceMax: number;
 }
 
-const countBy = <T,>(products: StoreProduct[], keys: (p: StoreProduct) => T[]) => {
-  const m = new Map<T, number>();
-  for (const p of products) for (const k of new Set(keys(p))) m.set(k, (m.get(k) ?? 0) + 1);
-  return m;
+const NO_FACETS: ListingFacets = {
+  categories: new Map(),
+  boutiques: new Map(),
+  sizes: new Map(),
+  colors: new Map(),
+  ready: 0,
+  madeToOrder: 0,
+  inStock: 0,
+  sale: 0,
+  priceMin: 0,
+  priceMax: 0,
 };
 
-export function useListing(products: StoreProduct[], scopeCategoryId: string | null) {
+type RawFacets = Record<"categories" | "boutiques" | "sizes" | "colors", Record<string, number>> &
+  Record<"ready" | "made_to_order" | "in_stock" | "sale" | "price_min" | "price_max", number>;
+
+const toMap = (o: Record<string, number> | null | undefined) =>
+  new Map(Object.entries(o ?? {}).map(([k, n]) => [k, Number(n)] as [string, number]));
+
+function toFacets(f: RawFacets): ListingFacets {
+  return {
+    categories: toMap(f.categories),
+    boutiques: toMap(f.boutiques),
+    sizes: toMap(f.sizes),
+    colors: toMap(f.colors),
+    ready: Number(f.ready) || 0,
+    madeToOrder: Number(f.made_to_order) || 0,
+    inStock: Number(f.in_stock) || 0,
+    sale: Number(f.sale) || 0,
+    priceMin: Number(f.price_min) || 0,
+    priceMax: Number(f.price_max) || 0,
+  };
+}
+
+interface ListingPage {
+  total: number;
+  items: StoreProduct[];
+  facets: ListingFacets | null;
+}
+
+// A listing's filters (kept in the URL) and its pieces, fetched from the
+// database a page at a time (storefront_listing): the first page brings the
+// total and the filter counts, "Load more" the next 24. While new filters
+// load, the pieces already shown stay up (dimmed by the page).
+export function useListing(scope: ListingScope, enabled = true) {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
 
@@ -171,27 +173,49 @@ export function useListing(products: StoreProduct[], scopeCategoryId: string | n
     [setParams, filters.search, filters.sort],
   );
 
-  const results = useMemo(
-    () => sortProducts(applyFilters(products, filters, scopeCategoryId), filters.sort),
-    [products, filters, scopeCategoryId],
-  );
+  const query = useInfiniteQuery({
+    queryKey: ["storefront", "listing", scope.categoryId, scope.vendorId, writeFilters(filters).toString()],
+    enabled,
+    staleTime: STOREFRONT_STALE,
+    placeholderData: keepPreviousData,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<ListingPage> => {
+      const { data, error } = await supabase.rpc("storefront_listing", {
+        p_scope_category: scope.categoryId ?? undefined,
+        p_scope_vendor: scope.vendorId ?? undefined,
+        p_search: filters.search,
+        p_categories: filters.categories,
+        p_boutiques: filters.boutiques,
+        p_min: filters.min ?? undefined,
+        p_max: filters.max ?? undefined,
+        p_sizes: filters.sizes,
+        p_colors: filters.colors,
+        p_availability: filters.availability,
+        p_in_stock: filters.inStock,
+        p_sale: filters.sale,
+        p_sort: filters.sort,
+        p_limit: LISTING_PAGE,
+        p_offset: pageParam,
+        p_with_facets: pageParam === 0,
+      });
+      if (error) throw error;
+      const r = data as unknown as { total: number; items: unknown; facets: RawFacets | null };
+      return { total: Number(r.total) || 0, items: toStoreProducts(r.items), facets: r.facets ? toFacets(r.facets) : null };
+    },
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      return last.items.length > 0 && loaded < pages[0].total ? loaded : undefined;
+    },
+  });
 
-  const facets = useMemo(() => {
-    const without = (f: Facet) => applyFilters(products, filters, scopeCategoryId, f);
-    const prices = products.map((p) => p.price);
-    return {
-      categories: countBy(without("categories"), (p) => (p.category_id ? [p.category_id] : [])),
-      boutiques: countBy(without("boutiques"), (p) => (p.vendor_id ? [p.vendor_id] : [])),
-      sizes: countBy(without("sizes"), (p) => (p.variants || []).map(sizeOf).filter((s): s is string => !!s)),
-      colors: countBy(without("colors"), (p) => (p.variants || []).map(colorOf).filter((c): c is string => !!c)),
-      ready: without("availability").filter((p) => !p.made_to_order).length,
-      madeToOrder: without("availability").filter((p) => p.made_to_order).length,
-      inStock: without("inStock").filter(inStock).length,
-      sale: without("sale").filter(onSale).length,
-      priceMin: prices.length ? Math.min(...prices) : 0,
-      priceMax: prices.length ? Math.max(...prices) : 0,
-    };
-  }, [products, filters, scopeCategoryId]);
+  const pages = query.data?.pages;
+  const results = useMemo(() => {
+    // A piece can move between pages when the catalogue changes in between.
+    const seen = new Set<string>();
+    return (pages ?? []).flatMap((p) => p.items).filter((p) => !seen.has(p.id) && !!seen.add(p.id));
+  }, [pages]);
+  const total = pages?.[0]?.total ?? 0;
+  const facets = pages?.[0]?.facets ?? NO_FACETS;
 
   const activeCount =
     filters.categories.length +
@@ -203,5 +227,21 @@ export function useListing(products: StoreProduct[], scopeCategoryId: string | n
     (filters.inStock ? 1 : 0) +
     (filters.sale ? 1 : 0);
 
-  return { filters, setFilters, toggle, clearAll, results, facets, activeCount };
+  return {
+    filters,
+    setFilters,
+    toggle,
+    clearAll,
+    results,
+    total,
+    facets,
+    activeCount,
+    // First load (nothing to show yet) / new filters loading over the old pieces.
+    loading: enabled && query.isPending,
+    refreshing: query.isPlaceholderData,
+    error: query.isError,
+    hasMore: !!query.hasNextPage,
+    loadMore: () => void query.fetchNextPage(),
+    loadingMore: query.isFetchingNextPage,
+  };
 }

@@ -2,21 +2,23 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Play, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
-import { Product, ProductVariant } from "@/hooks/useProducts";
-import { useCartStore } from "@/stores/cartStore";
+import { ProductVariant } from "@/hooks/useProducts";
+import { useCartStore, type CartItem } from "@/stores/cartStore";
+import { pixelAddToCart } from "@/lib/metaPixel";
 import { useUiStore } from "@/stores/uiStore";
 import { WishlistButton } from "@/components/WishlistButton";
 import { CompareButton } from "@/components/ProductComparison";
 import { SmartImage } from "@/components/storefront/SmartImage";
 import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
-import { canBeOrdered, colorOf, inStock, isNewArrival, productColors, sizeOf } from "@/hooks/useStorefront";
+import { canBeOrdered, colorOf, inStock, isNewArrival, productColors, sizeOf, type StoreProduct } from "@/hooks/useStorefront";
 import { discountPercent, formatINR } from "@/lib/format";
 import { colourCodes, isMulticolour, swatchColor } from "@/lib/colors";
 import { cn } from "@/lib/utils";
 import { shopperVideo } from "@/lib/productMedia";
 
 interface ProductCardProps {
-  product: Product & { vendor?: { name: string; slug?: string | null } | null };
+  // A card's fields (storefront_cards); a full product works too.
+  product: StoreProduct;
   // Load the first image eagerly (above-the-fold cards).
   priority?: boolean;
   // Staff looking at a store page: no quick add, wishlist or compare.
@@ -62,7 +64,7 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
       ...(size ? [{ name: "Size", value: size }] : []),
       ...(color ? [{ name: "Colour", value: color }] : []),
     ];
-    addItem({
+    const item: CartItem = {
       productId: product.id,
       productName: product.name,
       productImage: product.images[0] || null,
@@ -74,7 +76,9 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
       quantity: 1,
       selectedOptions,
       sku: product.sku || null,
-    });
+    };
+    addItem(item);
+    pixelAddToCart([item]);
     toast.success("Added to cart", {
       description: [product.name, size && `Size ${size}`].filter(Boolean).join(" · "),
       position: "top-center",

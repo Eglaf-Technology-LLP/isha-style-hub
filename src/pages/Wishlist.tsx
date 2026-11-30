@@ -6,19 +6,19 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useAuth } from "@/hooks/useAuth";
-import { useStoreCategories, useStoreProducts } from "@/hooks/useStorefront";
+import { useNewArrivals, useStoreCards, useStoreCategories } from "@/hooks/useStorefront";
 
 export default function Wishlist() {
   const { user, loading: authLoading } = useAuth();
   const { wishlistItems, loading: wishlistLoading } = useWishlist();
-  const { data: products = [], isLoading: productsLoading } = useStoreProducts();
   const { data: categories = [] } = useStoreCategories();
+  // Only the saved pieces that are still on sale, from the database.
+  const ids = [...new Set(wishlistItems.map((item) => item.product_id))];
+  const { data: wishlistProducts = [], isLoading: productsLoading } = useStoreCards(ids);
+  const empty = !authLoading && !wishlistLoading && !productsLoading && (!user || wishlistProducts.length === 0);
+  const { data: newArrivals = [] } = useNewArrivals({ enabled: empty });
 
   const loading = authLoading || wishlistLoading || productsLoading;
-
-  const wishlistProducts = products.filter((product) =>
-    wishlistItems.some((item) => item.product_id === product.id)
-  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -99,7 +99,7 @@ export default function Wishlist() {
               title="New"
               accent="arrivals"
               action={{ label: "Shop new in", href: "/category/all?sort=newest" }}
-              products={products.slice(0, 12)}
+              products={newArrivals}
               className="border-t border-border py-14 md:py-20"
             />
           </>

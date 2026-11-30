@@ -26,6 +26,7 @@ import { useCustomerShipping } from "@/hooks/useCustomerShipping";
 import { supabase } from "@/integrations/supabase/client";
 import { useCartStore, type CartItem } from "@/stores/cartStore";
 import { useBuyNowStore } from "@/stores/buyNowStore";
+import { pixelAddToCart, pixelViewContent } from "@/lib/metaPixel";
 import { useUiStore } from "@/stores/uiStore";
 import { toast } from "sonner";
 import { Product, ProductVariant, mapDbVariant, variantImages } from "@/hooks/useProducts";
@@ -45,7 +46,7 @@ import { useRecentlyViewed } from "@/hooks/useRecentlyViewed";
 import { SocialShareButtons } from "@/components/SocialShareButtons";
 import { StockNotificationButton } from "@/components/StockNotificationButton";
 import { VirtualTryOn } from "@/components/VirtualTryOn";
-import { AI_SIZE_FINDER_ENABLED, VIRTUAL_TRY_ON_ENABLED } from "@/lib/aiFeatures";
+import { AI_SIZE_FINDER_ENABLED, COMPLETE_THE_LOOK_ENABLED, VIRTUAL_TRY_ON_ENABLED } from "@/lib/aiFeatures";
 import { DeliveryEstimate } from "@/components/DeliveryEstimate";
 import { daysUntil, useShipsBy } from "@/hooks/useShipsBy";
 import {
@@ -163,6 +164,16 @@ export default function ProductDetail() {
       });
     }
   }, [product, handle, trackProductView, roleLoading, viewOnly]);
+
+  // Meta Pixel ViewContent, once per product opened - shoppers only, on the
+  // same rule as "recently viewed" above.
+  const pixelViewSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || roleLoading || viewOnly || !product || product.id !== handle) return;
+    if (pixelViewSent.current === product.id) return;
+    pixelViewSent.current = product.id;
+    pixelViewContent({ id: product.id, name: product.name, price: product.price });
+  }, [loading, roleLoading, viewOnly, product, handle]);
 
   useEffect(() => {
     async function loadProduct() {
@@ -422,6 +433,7 @@ export default function ProductDetail() {
     const item = buildSelectedItem();
     if (!item) return false;
     addItem(item);
+    pixelAddToCart([item]);
     if (item.customisation) setCustomiser(emptyCustomiser);
     return true;
   };
@@ -1066,8 +1078,8 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* AI Complete the Look */}
-        {!viewOnly && <CompleteTheLook productId={product.id} />}
+        {/* AI Complete the Look (hidden for now - src/lib/aiFeatures.ts) */}
+        {!viewOnly && COMPLETE_THE_LOOK_ENABLED && <CompleteTheLook productId={product.id} />}
 
         {/* Product Reviews Section */}
         <section id="reviews" className="scroll-mt-32 border-t border-border py-14 md:py-20">
@@ -1080,7 +1092,6 @@ export default function ProductDetail() {
           <>
             <RelatedProducts
               currentProductId={product.id}
-              categoryId={product.category_id}
               categorySlug={category?.slug}
               vendor={vendorInfo && product.vendor_id ? { id: product.vendor_id, name: vendorInfo.name, slug: vendorInfo.slug } : null}
             />

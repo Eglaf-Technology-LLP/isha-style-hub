@@ -526,6 +526,7 @@ function FullscreenViewer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         className={cn(
           "flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 border-none p-0 sm:rounded-none [&>button:last-child]:hidden",
           current?.kind === "video" ? "bg-ink text-ivory" : "bg-ivory",

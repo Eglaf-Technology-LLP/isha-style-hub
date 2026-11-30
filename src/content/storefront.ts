@@ -66,7 +66,10 @@ export const HERO_SLIDES: HeroSlide[] = [
 
 // "For every occasion" - each tile opens a category (by its slug). A tile
 // shows the category's own image, else a product photo from it, else the
-// pattern design. Tiles whose category doesn't exist are skipped.
+// pattern design. Tiles whose category doesn't exist or has no live piece
+// are skipped. The slugs are the v11 listing-sheet categories (client,
+// 29 Nov 2026) - the older lehenga / sarees / kurti / western-wear ones are
+// empty.
 export interface OccasionTile {
   label: string;
   categorySlug: string;
@@ -74,10 +77,10 @@ export interface OccasionTile {
 }
 
 export const OCCASIONS: OccasionTile[] = [
-  { label: "Bridal", categorySlug: "lehenga", blurb: "Lehengas for the big day" },
-  { label: "Festive", categorySlug: "sarees", blurb: "Silks, tissues and drapes" },
-  { label: "Everyday", categorySlug: "kurti", blurb: "Kurtis that go anywhere" },
-  { label: "Contemporary", categorySlug: "western-wear", blurb: "Dresses and co-ords" },
+  { label: "Bridal", categorySlug: "bridal-lehenga", blurb: "Lehengas for the big day" },
+  { label: "Festive", categorySlug: "saree", blurb: "Silks, tissues and drapes" },
+  { label: "Everyday", categorySlug: "kurta-set", blurb: "Kurta sets that go anywhere" },
+  { label: "Contemporary", categorySlug: "co-ord-set", blurb: "Dresses and co-ords" },
 ];
 
 export interface BudgetTile {

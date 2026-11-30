@@ -4909,6 +4909,31 @@ export type Database = {
           vendor_order_id: string
         }[]
       }
+      storefront_cards: { Args: { p_ids: string[] }; Returns: Json }
+      storefront_home: { Args: never; Returns: Json }
+      storefront_listing: {
+        Args: {
+          p_availability?: string
+          p_boutiques?: string[]
+          p_categories?: string[]
+          p_colors?: string[]
+          p_in_stock?: boolean
+          p_limit?: number
+          p_max?: number
+          p_min?: number
+          p_offset?: number
+          p_sale?: boolean
+          p_scope_category?: string
+          p_scope_vendor?: string
+          p_search?: string
+          p_sizes?: string[]
+          p_sort?: string
+          p_with_facets?: boolean
+        }
+        Returns: Json
+      }
+      storefront_related: { Args: { p_product: string }; Returns: Json }
+      storefront_summary: { Args: never; Returns: Json }
       submit_vendor_application: { Args: { _app: Json }; Returns: string }
       value_from_price: {
         Args: { _category_id: string; _price: number }

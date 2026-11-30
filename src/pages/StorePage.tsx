@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, RotateCcw, ShieldCheck, Star, Truck } from "lucide-react";
 import { VerifiedBoutiqueBadge } from "@/components/VerifiedBoutiqueBadge";
 import { FoundingBoutiqueBadge } from "@/components/FoundingBoutiqueBadge";
-import { useStoreBoutiques, useStoreCategories, useStoreProducts } from "@/hooks/useStorefront";
+import { useStoreBoutiques, useStoreCategories, useStoreSummary } from "@/hooks/useStorefront";
 import { ProductListing } from "@/components/storefront/listing/ProductListing";
 import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
 import { formatINR } from "@/lib/format";
@@ -39,7 +39,7 @@ export default function StorePage() {
   // One return window for every boutique, set by AllBoutiqs.
   const windowHours = useReturnWindowHours();
   const [loading, setLoading] = useState(true);
-  const { data: allProducts = [], isLoading: productsLoading, isSuccess: productsLoaded } = useStoreProducts();
+  const { data: summary, isSuccess: summaryLoaded } = useStoreSummary();
   const { data: categories = [] } = useStoreCategories();
   const { data: boutiques = [] } = useStoreBoutiques();
   // A boutique ("View my store") or an admin sees the page to look at only:
@@ -71,11 +71,10 @@ export default function StorePage() {
     load();
   }, [slug]);
 
-  const products = vendor ? allProducts.filter((p) => p.vendor_id === vendor.id) : [];
   // A boutique with no live product isn't shown to shoppers (client, 24 Nov
   // 2026) - an old link lands here. Admins and the boutique itself ("View my
   // store") still see the page.
-  const noLivePieces = !!vendor && !roleLoading && !viewOnly && productsLoaded && products.length === 0;
+  const noLivePieces = !!vendor && !roleLoading && !viewOnly && summaryLoaded && !summary.boutiques.has(vendor.id);
 
   if (loading) {
     return (
@@ -192,11 +191,9 @@ export default function StorePage() {
         </section>
 
         <ProductListing
-          products={products}
-          loading={productsLoading}
+          scope={{ categoryId: null, vendorId: vendor.id }}
           categories={categories}
           boutiques={boutiques}
-          scopeCategoryId={null}
           hideBoutiques
           emptyText={`${vendor.name} hasn't listed any pieces yet.`}
           viewOnly={viewOnly}
