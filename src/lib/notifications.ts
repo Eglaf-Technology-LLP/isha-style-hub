@@ -23,9 +23,12 @@ export function useNotifications() {
     enabled: !!userId,
     refetchInterval: 2 * 60 * 1000,
     queryFn: async (): Promise<AppNotification[]> => {
+      // Only what the bell shows (website 20d0c94: less Supabase egress).
       const { data } = await supabase
         .from('notifications')
-        .select('*')
+        .select(
+          'id, category, type, title, body, link_url, read_at, created_at',
+        )
         .eq('user_id', userId!)
         .order('created_at', { ascending: false })
         .limit(50);
