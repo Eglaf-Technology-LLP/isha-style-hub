@@ -5,7 +5,7 @@ import { COMPANY } from '@/content/company';
 
 // Which database the app talks to. Keep 'live' in git and in every Play Store
 // build; set 'stage' only on your machine to test (orders, Razorpay) there.
-const APP_ENV: 'live' | 'stage' = 'live';
+const APP_ENV: 'live' | 'stage' = 'stage';
 
 const SUPABASE = {
   // allboutiqs-marketplace-live (Live-Vendor / allboutiqs.com-Main netlify.toml)
