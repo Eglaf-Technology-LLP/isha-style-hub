@@ -39,6 +39,11 @@ export const SHIPPING_CHARGE_CARD_ENABLED = false;
 export const FLASH_SALES_TAB_ENABLED = false;
 export const GIFT_CARDS_TAB_ENABLED = false;
 
+// Admin > Vendors > View: the "Payout Account" status (e.g. "pending") under
+// Application & Account. Off since 2026-11-30 (client); the bank details
+// further down still show, and a super admin still sees the status.
+export const VENDOR_DETAILS_PAYOUT_STATUS_ENABLED = false;
+
 // Admin > Disputes tab.
 export const DISPUTES_TAB_ENABLED = false;
 
