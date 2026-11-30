@@ -48,6 +48,7 @@ import {
 } from '@/lib/returns';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
+import { LegalKind, LegalModal } from '@/screens/LegalScreen';
 import { colors, fonts } from '@/theme';
 import { Chip, Sheet } from './Listing';
 import { RefundPicker } from './OrderActions';
@@ -102,6 +103,9 @@ export function ReturnSheet({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The Return & Refund Policy, opened over this sheet so the request isn't
+  // lost (the website opens it in a new tab; dcdebc0).
+  const [policy, setPolicy] = useState<LegalKind | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -280,6 +284,14 @@ export function ReturnSheet({
           </Touch>
         ))}
       </View>
+      <Sans style={[styles.small, styles.intro]}>
+        {anyRefundable
+          ? 'Select items and provide a reason for your request.'
+          : 'These items are non-refundable, so they can be exchanged but not returned for a refund.'}{' '}
+        <Text style={styles.policyLink} onPress={() => setPolicy('returns')}>
+          Return & Refund Policy
+        </Text>
+      </Sans>
 
       <Text style={styles.label}>Items</Text>
       {items.map(i => {
@@ -496,6 +508,8 @@ export function ReturnSheet({
           />
         </View>
       ) : null}
+      {/* Inside the sheet, so it opens on top of it. */}
+      <LegalModal kind={policy} onClose={() => setPolicy(null)} />
     </Sheet>
   );
 }
@@ -609,6 +623,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 18,
   },
+  intro: { marginTop: 10 },
+  policyLink: { color: colors.primary, textDecorationLine: 'underline' },
   types: { flexDirection: 'row', gap: 8, marginTop: 4 },
   type: {
     flex: 1,

@@ -1,4 +1,4 @@
-import { ChevronRight, Package } from 'lucide-react-native';
+import { ChevronRight, Package, RotateCcw } from 'lucide-react-native';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Button, Placeholder, Sans, Serif, Touch } from '@/components/ui';
+import { LEGAL_PATHS } from '@/content/legal';
 import { useSession } from '@/lib/auth';
 import { formatDateInWords } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
@@ -133,6 +134,23 @@ export default function OrdersScreen() {
             </Touch>
           );
         }}
+        // The policy on My orders (website dcdebc0, client corrections 5).
+        ListFooterComponent={
+          orders.isLoading ? undefined : (
+            <Touch
+              style={styles.policy}
+              onPress={() => go(LEGAL_PATHS.returns)}
+            >
+              <RotateCcw
+                size={16}
+                color={colors.mutedForeground}
+                strokeWidth={1.6}
+              />
+              <Text style={styles.policyText}>Return & Refund Policy</Text>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </Touch>
+          )
+        }
       />
     </View>
   );
@@ -184,4 +202,19 @@ const styles = StyleSheet.create({
   cta: { alignSelf: 'stretch', marginTop: 8 },
   spinner: { marginTop: 48 },
   errorText: { textAlign: 'center', color: colors.destructive, marginTop: 48 },
+  policy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    height: 48,
+    marginTop: 4,
+    backgroundColor: colors.ivory,
+  },
+  policyText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.foreground,
+  },
 });

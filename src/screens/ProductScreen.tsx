@@ -44,6 +44,7 @@ import {
   SizeGuideLink,
 } from '@/components/ProductExtras';
 import { CONFIG } from '@/config';
+import { LEGAL_PATHS } from '@/content/legal';
 import { useVendorInfo, vendorAddressLine } from '@/lib/productExtras';
 import {
   returnWindowAdjective,
@@ -757,6 +758,11 @@ export default function ProductScreen() {
             icon={<RotateCcw size={18} color={colors.gold} strokeWidth={1.6} />}
             text={returnsTitle}
             sub={returnsText}
+            // The policy under the returns line (website dcdebc0).
+            link={{
+              label: 'Return & Refund Policy',
+              onPress: () => go(LEGAL_PATHS.returns),
+            }}
           />
           <Info
             icon={<Banknote size={18} color={colors.gold} strokeWidth={1.6} />}
@@ -1104,18 +1110,26 @@ function Info({
   icon,
   text,
   sub,
+  link,
 }: {
   icon: React.ReactNode;
   text: string;
   // A second, smaller line (as the website's service boxes).
   sub?: string;
+  // A link under it (the returns line: Return & Refund Policy).
+  link?: { label: string; onPress: () => void };
 }) {
   return (
-    <View style={[styles.info, sub ? styles.infoTop : null]}>
+    <View style={[styles.info, sub || link ? styles.infoTop : null]}>
       {icon}
       <View style={styles.flex1}>
         <Sans style={{ color: colors.foreground }}>{text}</Sans>
         {sub ? <Sans style={styles.infoSub}>{sub}</Sans> : null}
+        {link ? (
+          <Text style={styles.infoLink} onPress={link.onPress}>
+            {link.label}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -1159,6 +1173,13 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: colors.mutedForeground,
     marginTop: 1,
+  },
+  infoLink: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+    marginTop: 4,
   },
   counter: {
     position: 'absolute',
