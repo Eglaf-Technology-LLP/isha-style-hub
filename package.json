@@ -14,7 +14,8 @@
     "link-assets": "react-native-asset",
     "legal:sync": "python scripts/legal_from_website.py",
     "ios:icons": "python scripts/ios_icons.py",
-    "android:notification-icon": "python scripts/notification_icon.py"
+    "android:notification-icon": "python scripts/notification_icon.py",
+    "android:splash-logo": "python scripts/bootsplash_logo.py"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.1.1",
@@ -29,6 +30,7 @@
     "lucide-react-native": "^1.69.0",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-bootsplash": "7.3.5",
     "react-native-image-picker": "^8.3.0",
     "react-native-razorpay": "^3.0.0",
     "react-native-safe-area-context": "^5.5.2",

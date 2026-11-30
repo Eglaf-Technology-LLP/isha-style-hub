@@ -3,8 +3,17 @@
     <!-- Base application theme. Light only: the storefront has no dark mode. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
-        <!-- The launch screen, until React draws the first page. -->
-        <item name="android:windowBackground">@drawable/launch_screen</item>
+        <item name="android:windowBackground">@color/ivory</item>
+    </style>
+
+    <!-- The splash (react-native-bootsplash): ivory with the app icon, the
+         same on every Android version. Stays on screen until the app's first
+         page is drawn (BootSplash.hide in App.tsx), so no blank screen in
+         between. Logo: npm run android:splash-logo. -->
+    <style name="BootTheme" parent="Theme.BootSplash">
+        <item name="bootSplashBackground">@color/ivory</item>
+        <item name="bootSplashLogo">@drawable/bootsplash_logo</item>
+        <item name="postBootSplashTheme">@style/AppTheme</item>
     </style>
 
 </resources>

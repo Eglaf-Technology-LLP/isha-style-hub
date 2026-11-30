@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Heart, Home, LayoutGrid, Store, User } from 'lucide-react-native';
 import { ColorValue, StatusBar, StyleSheet, View } from 'react-native';
+import BootSplash from 'react-native-bootsplash';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { tap } from '@/lib/haptics';
 import { linking, RootParams, TabParams } from '@/navigation';
@@ -46,6 +47,15 @@ const queryClient = new QueryClient({
 // Signed-in state and the account wishlist, from the first frame.
 syncWishlist();
 startSession();
+
+// The splash (ivory with the app icon) stays until the first page is drawn,
+// so there's no blank screen after it: hidden when navigation is ready (its
+// first screen mounted, a link or push already read), or after 6 seconds
+// whatever happens.
+const hideSplash = () => {
+  BootSplash.hide({ fade: true }).catch(() => undefined);
+};
+setTimeout(hideSplash, 6000);
 
 const Stack = createNativeStackNavigator<RootParams>();
 const Tab = createBottomTabNavigator<TabParams>();
@@ -133,7 +143,11 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <StatusBar barStyle="dark-content" />
-        <NavigationContainer theme={navTheme} linking={linking}>
+        <NavigationContainer
+          theme={navTheme}
+          linking={linking}
+          onReady={hideSplash}
+        >
           <Stack.Navigator
             screenOptions={{
               headerShown: false,
