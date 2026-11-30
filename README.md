@@ -69,7 +69,7 @@ Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-
 | Order tracker: "Waiting for boutique confirmation", then every step with date and time; one per boutique part on direct orders | `src/lib/orderStatus.ts`, `src/components/OrderStatusTimeline.tsx` |
 | Tax invoice ("Lehnga – XS – Black" lines, the CA-approved footer) and credit notes | `src/screens/InvoiceScreen.tsx`, `src/lib/invoiceLine.ts`, `src/components/CreditNoteSheet.tsx` |
 | Dates in words, India time, by hand (Hermes' Intl varies by device): "6 Jan 2027", "17 Nov 2026, 10:13 PM IST" | `src/lib/dates.ts` |
-| Supabase backend: migrations and edge functions (copied from `Live-Vendor`) | `supabase/` |
+| Supabase backend: migrations and edge functions, copied from `allboutiqs.com-Main` 68480bf (29 Nov 2026), plus this app's `delete_my_account` migration | `supabase/` |
 | Colours, fonts | `src/theme.ts` |
 | App icon, launch screen, deep link filters | `android/app/src/main/res`, `AndroidManifest.xml` |
 

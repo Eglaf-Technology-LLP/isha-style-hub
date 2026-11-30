@@ -18,6 +18,11 @@ export function customerCancelDeadline(orderPlacedAt: string): Date {
   return new Date(new Date(orderPlacedAt).getTime() + CUSTOMER_CANCEL_WINDOW_HOURS * 3_600_000);
 }
 
+// ...and only until the courier picks the part up (client, 27 Nov 2026:
+// whichever comes first). Past these statuses the part is with a courier,
+// at our centre or already delivered. Same list as src/lib/orderCancel.ts.
+export const CUSTOMER_CANCELLABLE_STATUSES = ["pending", "confirmed", "processing"];
+
 // order_items.variant_id is an unconstrained TEXT column - a no-variant line
 // item carries a synthetic id like `${productId}-default`, not a uuid.
 // Same check Checkout.tsx applies before its own adjust_stock call.
@@ -35,6 +40,8 @@ export interface CancelOneVendorOrderParams {
   // the admin cancels) cancel boutique orders past the normal cut-off and
   // record their own send-back to the boutique.
   force?: boolean;
+  // Who cancelled, for the refund's note: "customer" (default) or "boutique".
+  cancelledByLabel?: "customer" | "boutique";
 }
 
 export interface CancelOneVendorOrderResult {
@@ -62,7 +69,7 @@ export async function cancelOneVendorOrder(
   supabase: SupabaseClient,
   params: CancelOneVendorOrderParams,
 ): Promise<CancelOneVendorOrderResult> {
-  const { vendorOrder, order, cancelledBy, reason, refundMethod, force = false } = params;
+  const { vendorOrder, order, cancelledBy, reason, refundMethod, force = false, cancelledByLabel = "customer" } = params;
   const skip = (skippedReason: string): CancelOneVendorOrderResult => ({
     vendorOrderId: vendorOrder.id,
     cancelled: false,
@@ -120,13 +127,22 @@ export async function cancelOneVendorOrder(
       .in("shipment_type", ["forward", "to_warehouse"])
       .is("return_request_id", null);
     const ref = `#${String(vo?.order_id ?? order.id).slice(0, 8)}`;
-    const n = {
+    // The boutique only hears "courier": Shiprocket's name and its panel are
+    // AllBoutiqs' side (client, 27 Nov 2026), and the admins cancel it there.
+    if (vo?.vendor_id) {
+      await notifyVendorMembers(supabase, vo.vendor_id, {
+        type: "shipment_cancel_failed",
+        title: "Don't hand this parcel to the courier",
+        body: `Order ${ref} was cancelled, but its courier booking couldn't be cancelled automatically. AllBoutiqs is cancelling it - please don't hand the parcel to the courier.`,
+        link: links.vendorOrder(vendorOrder.id),
+      });
+    }
+    await notifyAllAdmins(supabase, {
       type: "shipment_cancel_failed",
       title: "Cancel this shipment in Shiprocket",
       body: `Order ${ref} was cancelled, but Shiprocket refused to cancel its courier booking (${msg}). Please cancel it in the Shiprocket panel so the courier doesn't pick it up.`,
-    };
-    if (vo?.vendor_id) await notifyVendorMembers(supabase, vo.vendor_id, { ...n, link: links.vendorOrder(vendorOrder.id) });
-    await notifyAllAdmins(supabase, { ...n, link: links.adminOrder(vendorOrder.id) });
+      link: links.adminOrder(vendorOrder.id),
+    });
   }
 
   const { error: updateVoErr } = await supabase
@@ -196,7 +212,7 @@ export async function cancelOneVendorOrder(
         method,
         kind: "cancellation_refund",
         sourceKey: `cancel:${vendorOrder.id}`,
-        reason: `Order cancelled by customer: ${reason}`,
+        reason: `Order cancelled by ${cancelledByLabel}: ${reason}`,
         initiatedBy: cancelledBy,
         vendorOrderId: vendorOrder.id,
         // Back to the wallet or the online payment: in full. The refund
