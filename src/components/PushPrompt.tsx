@@ -13,7 +13,6 @@ import {
   pushSupported,
   registerPushToken,
 } from '@/lib/push';
-import { toast } from '@/lib/toast';
 import { colors, fonts } from '@/theme';
 import { Button, Eyebrow, Serif, Touch } from './ui';
 
@@ -22,12 +21,13 @@ import { Button, Eyebrow, Serif, Touch } from './ui';
 //   account's notices if notifications are allowed;
 // - if not, a "Turn on notifications?" card is shown once per phone, before
 //   the system's own dialog (which Android 13+ shows only twice, iOS once);
-// - a push that arrives while the app is open shows as a toast, and the bell
-//   and orders refresh.
+// - a push that arrives while the app is open shows the same system banner
+//   as in the background (Android: PushMessagingService.kt), and the bell
+//   and orders refresh. Each app start re-registers this phone, which
+//   becomes the account's only phone (one FCM token per customer, migration
+//   20261130140000).
 export function PushPrompt() {
-  const ready = useSession(
-    st => st.status === 'signed-in' && !st.needsConsent,
-  );
+  const ready = useSession(st => st.status === 'signed-in' && !st.needsConsent);
   const userId = useSession(st => st.user?.id ?? null);
   const qc = useQueryClient();
   const [ask, setAsk] = useState(false);
@@ -51,10 +51,9 @@ export function PushPrompt() {
 
   useEffect(
     () =>
-      onPushWhileOpen(title => {
+      onPushWhileOpen(() => {
         qc.invalidateQueries({ queryKey: ['notifications'] });
         qc.invalidateQueries({ queryKey: ['orders'] });
-        if (title) toast(title);
       }),
     [qc],
   );

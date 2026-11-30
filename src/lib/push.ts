@@ -82,7 +82,10 @@ export const markPushAsked = () =>
 let registered: string | null = null;
 
 // This phone gets the signed-in customer's notices from now on (the
-// database moves a phone over to whoever signed in on it last).
+// database moves a phone over to whoever signed in on it last). One FCM
+// token per customer (migration 20261130140000): registering replaces the
+// account's other phones, so a token left by an app deleted without signing
+// out goes as soon as the customer signs in again anywhere.
 export async function registerPushToken(token?: string) {
   if (!pushSupported) return;
   try {
@@ -130,7 +133,11 @@ export function setPushBackgroundHandler() {
   setBackgroundMessageHandler(messaging(), async () => undefined);
 }
 
-// While the app is open Android shows nothing by itself.
+// A push while the app is open. Its banner is shown natively, the same as
+// in the background: Android by PushMessagingService.kt; iOS (once Firebase
+// is in the iOS build) by firebase.json messaging_ios_foreground_presentation_options.
+// Show it from one place only - adding a JS banner here too would show it
+// twice. This callback only refreshes what's on screen.
 export function onPushWhileOpen(cb: (title: string | null) => void) {
   if (!pushSupported) return () => {};
   return onMessage(messaging(), m => cb(m.notification?.title ?? null));
@@ -154,9 +161,7 @@ function pushData(m: RemoteMessage | null): PushData | null {
 // The push the app was started from (it was closed).
 export async function initialPush(): Promise<PushData | null> {
   if (!pushSupported) return null;
-  return pushData(
-    await getInitialNotification(messaging()).catch(() => null),
-  );
+  return pushData(await getInitialNotification(messaging()).catch(() => null));
 }
 
 // A push tapped while the app was in the background.
