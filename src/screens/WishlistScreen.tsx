@@ -1,23 +1,21 @@
 import { useGo } from '@/navigation';
 import { Heart } from 'lucide-react-native';
-import { useMemo } from 'react';
 import { View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { ProductGrid } from '@/components/ProductLists';
 import { Button, Sans, Serif } from '@/components/ui';
-import { useProducts } from '@/lib/catalog';
+import { useStoreCards } from '@/lib/catalog';
 import { useWishlist } from '@/lib/stores';
 import { colors } from '@/theme';
 
-// Saved pieces, newest saved first. A piece no longer on sale drops out.
+// Saved pieces, newest saved first - only those pieces, by id
+// (storefront_cards). A piece no longer on sale drops out.
 export default function Wishlist() {
   const go = useGo();
   const ids = useWishlist(st => st.ids);
-  const { data: products = [], isLoading } = useProducts();
-  const saved = useMemo(() => {
-    const byId = new Map(products.map(p => [p.id, p]));
-    return ids.map(id => byId.get(id)).filter(p => !!p);
-  }, [ids, products]);
+  const { data: fetched = [], isLoading } = useStoreCards(ids);
+  // A heart taken off shows at once, before the list is fetched again.
+  const saved = fetched.filter(p => ids.includes(p.id));
 
   return (
     <View style={{ flex: 1 }}>
@@ -25,7 +23,7 @@ export default function Wishlist() {
         title={`Wishlist${saved.length ? ` (${saved.length})` : ''}`}
       />
       <ProductGrid
-        products={saved}
+        products={ids.length ? saved : []}
         loading={isLoading && ids.length > 0}
         header={<View style={{ height: 16 }} />}
         empty={

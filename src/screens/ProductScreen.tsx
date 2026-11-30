@@ -67,7 +67,7 @@ import {
   sizeOf,
   useBoutiques,
   useProduct,
-  useProducts,
+  useRelatedProducts,
   variantImages,
   variantPrice,
 } from '@/lib/catalog';
@@ -100,7 +100,9 @@ export default function ProductScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { data: product, isLoading } = useProduct(id);
-  const { data: all = [] } = useProducts();
+  // "More from <boutique>" and "You may also like", picked by the database
+  // (storefront_related) - not from the whole catalogue.
+  const { data: related } = useRelatedProducts(id);
   const addItem = useCart(st => st.addItem);
   const setBuyNow = useBuyNow(st => st.set);
   const signedIn = useSession(st => st.status === 'signed-in');
@@ -176,17 +178,6 @@ export default function ProductScreen() {
       setSize(alt ? sizeOf(alt) : null);
     }
   };
-  const similar = useMemo(
-    () =>
-      product
-        ? all
-            .filter(
-              p => p.id !== product.id && p.category_id === product.category_id,
-            )
-            .slice(0, 12)
-        : [],
-    [all, product],
-  );
   const { data: vendorInfo } = useVendorInfo(product?.vendor_id);
   const { data: boutiques = [] } = useBoutiques();
   // One return window for every boutique, set by AllBoutiqs (24 hours).
@@ -955,10 +946,26 @@ export default function ProductScreen() {
         </View>
 
         <ProductRail
+          eyebrowText={
+            product.vendor?.name
+              ? `More from ${product.vendor.name}`
+              : undefined
+          }
+          title="From the"
+          accent="same boutique"
+          products={related?.fromBoutique ?? []}
+          action={product.vendor?.slug ? 'Visit shop' : undefined}
+          onAction={
+            product.vendor?.slug
+              ? () => go(`/store/${product.vendor!.slug}`)
+              : undefined
+          }
+        />
+        <ProductRail
           eyebrowText="You may also like"
           title="Similar"
           accent="pieces"
-          products={similar}
+          products={related?.similar ?? []}
         />
       </ScrollView>
 

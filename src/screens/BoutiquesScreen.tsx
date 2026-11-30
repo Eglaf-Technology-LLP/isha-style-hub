@@ -1,49 +1,26 @@
 import { Image } from 'react-native';
 import { useGo } from '@/navigation';
 import { BadgeCheck } from 'lucide-react-native';
-import { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Eyebrow, Placeholder, Sans, Serif, Touch } from '@/components/ui';
-import { useBoutiques, useProducts } from '@/lib/catalog';
+import { useLiveBoutiques } from '@/lib/catalog';
 import { colors, fonts } from '@/theme';
 
 // Every approved boutique with at least one live product, with a cover photo
 // and its live piece count, busiest first - the website's /boutiques page.
 // No "0 pieces" cards: they make the shop look empty (client, 24 Nov 2026).
-// Nothing until both lists have loaded.
+// Nothing until both lists have loaded. Counts and covers come from the
+// database (storefront_summary), not the whole catalogue.
 export default function Boutiques() {
   const go = useGo();
-  const {
-    data: boutiques = [],
-    isLoading,
-    isSuccess: boutiquesLoaded,
-  } = useBoutiques();
-  const {
-    data: products = [],
-    isLoading: productsLoading,
-    isSuccess: productsLoaded,
-  } = useProducts();
-  const ready = boutiquesLoaded && productsLoaded;
-
-  const cards = useMemo(
-    () =>
-      !ready
-        ? []
-        : boutiques
-            .map(b => ({
-              b,
-              pieces: products.filter(p => p.vendor_id === b.id).length,
-              cover:
-                b.banner_url ||
-                products.find(p => p.vendor_id === b.id && p.images[0])
-                  ?.images[0] ||
-                null,
-            }))
-            .filter(c => c.pieces > 0)
-            .sort((x, y) => y.pieces - x.pieces),
-    [ready, boutiques, products],
-  );
+  const live = useLiveBoutiques();
+  const isLoading = live.isLoading;
+  const cards = live.data.map(x => ({
+    b: x.boutique,
+    pieces: x.pieces,
+    cover: x.boutique.banner_url || x.cover,
+  }));
 
   return (
     <View style={{ flex: 1 }}>
@@ -66,7 +43,7 @@ export default function Boutiques() {
           </View>
         }
         ListEmptyComponent={
-          isLoading || productsLoading ? undefined : (
+          isLoading ? undefined : (
             <Sans
               style={{ textAlign: 'center', color: colors.mutedForeground }}
             >

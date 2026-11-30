@@ -1,5 +1,6 @@
 import { ReactElement, useCallback } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -16,7 +17,9 @@ const GAP = 12;
 const SIDE = 16;
 
 // Two-column product grid (listing, boutique, search, wishlist). FlatList
-// renders only what is on screen, so a long catalogue stays smooth.
+// renders only what is on screen, so a long catalogue stays smooth. With
+// onEndReached the next page loads as the end comes near (the listing's 24
+// at a time), with a spinner under the grid while it does.
 export function ProductGrid({
   products,
   loading,
@@ -25,6 +28,8 @@ export function ProductGrid({
   onRefresh,
   refreshing,
   bottomInset = 0,
+  onEndReached,
+  loadingMore,
 }: {
   products: Product[];
   loading?: boolean;
@@ -33,6 +38,8 @@ export function ProductGrid({
   onRefresh?: () => void;
   refreshing?: boolean;
   bottomInset?: number;
+  onEndReached?: () => void;
+  loadingMore?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const cardWidth = (width - SIDE * 2 - GAP) / 2;
@@ -72,6 +79,13 @@ export function ProductGrid({
             </Sans>
           )
         )
+      }
+      onEndReached={onEndReached}
+      onEndReachedThreshold={0.8}
+      ListFooterComponent={
+        loadingMore ? (
+          <ActivityIndicator color={colors.primary} style={styles.more} />
+        ) : undefined
       }
       initialNumToRender={6}
       maxToRenderPerBatch={8}
@@ -169,4 +183,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   rail: { paddingVertical: 22 },
+  more: { marginVertical: 16 },
 });

@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeft, Clock, Search as SearchIcon, X } from 'lucide-react-native';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip } from '@/components/Listing';
 import { ProductGrid } from '@/components/ProductLists';
 import { Eyebrow, Touch } from '@/components/ui';
-import { useBoutiques, useCategories, useProducts } from '@/lib/catalog';
-import { emptyFilters, runListing } from '@/lib/listing';
+import { useBoutiques, useCategories } from '@/lib/catalog';
+import { emptyFilters, useListingPage } from '@/lib/listing';
 import { useBack, useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 
@@ -30,8 +30,12 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
-  const query = useDeferredValue(text.trim());
-  const { data: products = [], isLoading } = useProducts();
+  // The database is asked once typing pauses, not on every key.
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
   const { data: categories = [] } = useCategories();
   const { data: boutiques = [] } = useBoutiques();
 
@@ -62,12 +66,12 @@ export default function SearchScreen() {
     go(`/category/all?search=${encodeURIComponent(t)}`, { replace: true });
   };
 
-  const results = useMemo(
-    () =>
-      query.length >= 2
-        ? runListing(products, emptyFilters({ search: query }), null).results
-        : [],
-    [products, query],
+  // Results as you type (same word matching as the listing), 24 at a time.
+  const filters = useMemo(() => emptyFilters({ search: query }), [query]);
+  const search = useListingPage(
+    { categoryId: null, vendorId: null },
+    filters,
+    query.length >= 2,
   );
   const q = query.toLowerCase();
   const catHits =
@@ -154,8 +158,10 @@ export default function SearchScreen() {
         </ScrollView>
       ) : (
         <ProductGrid
-          products={results}
-          loading={isLoading}
+          products={search.results}
+          loading={search.loading}
+          onEndReached={search.loadMore}
+          loadingMore={search.loadingMore}
           header={
             <View style={styles.resultsHead}>
               {catHits.length ? (
@@ -192,8 +198,8 @@ export default function SearchScreen() {
               ) : null}
               <Touch style={styles.seeAll} onPress={() => submit(query)}>
                 <Text style={styles.count}>
-                  {results.length} {results.length === 1 ? 'piece' : 'pieces'}{' '}
-                  for "{query}"
+                  {search.total} {search.total === 1 ? 'piece' : 'pieces'} for "
+                  {query}"
                 </Text>
                 <Text style={styles.clear}>See all with filters</Text>
               </Touch>

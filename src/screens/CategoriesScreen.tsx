@@ -10,7 +10,11 @@ import {
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Eyebrow, Placeholder, Serif, Touch } from '@/components/ui';
-import { categoryCover, useMenuCategories, useProducts } from '@/lib/catalog';
+import {
+  categoryCover,
+  useMenuCategories,
+  useStoreSummary,
+} from '@/lib/catalog';
 import { colors, fonts } from '@/theme';
 
 // No "New in" or "Sale" here: the website took those links out of its
@@ -31,9 +35,9 @@ const QUICK = [
 export default function Categories() {
   const go = useGo();
   const { data: categories, isLoading } = useMenuCategories();
-  const { data: products = [] } = useProducts();
-  const count = (id: string) =>
-    products.filter(p => p.category_id === id).length;
+  // Piece counts and cover photos from the database (storefront_summary).
+  const { data: summary } = useStoreSummary();
+  const count = (id: string) => summary?.categories.get(id)?.pieces ?? 0;
 
   return (
     <View style={{ flex: 1 }}>
@@ -54,7 +58,7 @@ export default function Categories() {
         {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
         <View style={{ gap: 12 }}>
           {categories.map(c => {
-            const src = c.image_url || categoryCover(c.id, products);
+            const src = categoryCover(c, summary);
             const n = count(c.id);
             return (
               <Touch
@@ -92,7 +96,7 @@ export default function Categories() {
               <Text
                 style={[styles.count, { color: colors.gold, marginTop: 0 }]}
               >
-                {products.length} pieces
+                {summary?.total ?? 0} pieces
               </Text>
               <ChevronRight size={16} color={colors.gold} />
             </View>

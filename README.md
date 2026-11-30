@@ -48,7 +48,7 @@ Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-
 | Home, Categories, Boutiques, Wishlist, Profile tabs | `src/screens/*Screen.tsx` |
 | Category listing with Sort and Filter, boutique shop | `src/screens/CategoryScreen.tsx`, `StoreScreen.tsx`, `src/components/Listing.tsx` |
 | Product page, Search, Bag | `src/screens/ProductScreen.tsx`, `SearchScreen.tsx`, `BagScreen.tsx` |
-| Catalogue queries (same as the website's `src/hooks/useStorefront.ts`), Home banner slides (`hero_slides`) | `src/lib/catalog.ts` |
+| Catalogue from the database, a page at a time (website 21806a4): `storefront_listing` (24 per page, filters / sort / counts, "load more" on scroll; the filter screen's Apply (N) asks for counts only), `storefront_summary` (category and boutique counts and covers), `storefront_home` (New, Handpicked, Sale rows), `storefront_related` (More from the boutique, Similar), `storefront_cards` (wishlist); Home banner slides (`hero_slides`) | `src/lib/catalog.ts`, `src/lib/listing.ts`, `src/components/Listing.tsx` |
 | Home banner, boutique boards, top strip | `src/components/HeroBanner.tsx`, `HomeExtras.tsx` |
 | Policy and info pages (Terms, Privacy, Shipping, Return & Refund, About us, Contact us, FAQ with its Part A / Part B questions) and company details, generated from the website (`allboutiqs.com-Main`) by `npm run legal:sync` | `src/content/legal.ts`, `src/content/company.ts`, `src/screens/LegalScreen.tsx` |
 | Complaint form (`submit-complaint` function, ticket number); the website footer's details at the bottom of Profile | `src/screens/ComplaintScreen.tsx`, `src/components/CompanyFooter.tsx` |

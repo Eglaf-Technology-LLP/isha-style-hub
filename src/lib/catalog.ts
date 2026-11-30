@@ -1,11 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { CONFIG } from '@/config';
 import type { HeroSlide } from '@/content/storefront';
 import { supabase } from './supabase';
 
 // The shopper catalogue - the same queries and rules as the website's
 // src/hooks/useStorefront.ts: live, approved products from approved
-// boutiques; the CDN snapshot first, the database when it's missing/stale.
+// boutiques. Lists come from the database's storefront functions a page at
+// a time (below and src/lib/listing.ts); categories and boutiques from the
+// CDN snapshot first, the database when it's missing/stale.
 
 export interface ProductVariant {
   id: string;
@@ -74,9 +77,6 @@ export interface Boutique {
 }
 
 const STALE = 5 * 60 * 1000;
-const CARD_SELECT =
-  'id, name, description, price, compare_at_price, images, category_id, vendor_id, created_at, stock_quantity, made_to_order, sold_out_action, ' +
-  'product_variants(id, name, price, stock, options, image_url, created_at), vendor:vendors(name, slug)';
 const PAGE = 1000;
 
 type Row = Record<string, unknown> & {
@@ -120,6 +120,9 @@ export const variantImages = (
 // database returns embedded rows in no set order, so without this the
 // "first" variant (and its price) could differ between the two.
 function inAddedOrder(rows: Record<string, unknown>[]) {
+  // The storefront functions send variants already in that order, without
+  // created_at.
+  if (!rows.some(v => v.created_at)) return rows;
   const at = (v: Record<string, unknown>) => {
     const t = Date.parse(String(v.created_at ?? ''));
     return Number.isFinite(t) ? t : Number.MAX_SAFE_INTEGER;
@@ -129,7 +132,7 @@ function inAddedOrder(rows: Record<string, unknown>[]) {
   );
 }
 
-const liveProducts = (select = CARD_SELECT) =>
+const liveProducts = (select: string) =>
   supabase
     .from('products')
     .select(select)
@@ -147,28 +150,6 @@ async function readSnapshot<T>(file: string): Promise<T | null> {
   } catch {
     return null;
   }
-}
-
-export function useProducts() {
-  return useQuery({
-    queryKey: ['products'],
-    staleTime: STALE,
-    queryFn: async () => {
-      const snap = await readSnapshot<{ products: Row[] }>('catalogue.json');
-      if (snap) return snap.products.map(toProduct);
-      const rows: Row[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await liveProducts()
-          .order('created_at', { ascending: false })
-          .order('id')
-          .range(from, from + PAGE - 1);
-        if (error) throw error;
-        rows.push(...((data || []) as unknown as Row[]));
-        if (!data || data.length < PAGE) break;
-      }
-      return rows.map(toProduct);
-    },
-  });
 }
 
 export function useProduct(id: string | undefined) {
@@ -222,17 +203,17 @@ export function useCategories() {
 // shop look closed. Nothing until both lists have loaded.
 export function useMenuCategories() {
   const categories = useCategories();
-  const products = useProducts();
-  const ready = categories.isSuccess && products.isSuccess;
-  const live = new Set((products.data ?? []).map(p => p.category_id));
+  const summary = useStoreSummary();
+  const ready = categories.isSuccess && summary.isSuccess;
+  const live = summary.data?.categories;
   return {
     data: ready
       ? (categories.data ?? []).filter(
-          c => c.show_in_header !== false && live.has(c.id),
+          c => c.show_in_header !== false && !!live?.has(c.id),
         )
       : [],
     ready,
-    isLoading: categories.isLoading || products.isLoading,
+    isLoading: categories.isLoading || summary.isLoading,
   };
 }
 
@@ -259,6 +240,191 @@ export function useBoutiques() {
         .order('name');
       if (error) throw error;
       return ((data || []) as Boutique[]).map(toBoutique);
+    },
+  });
+}
+
+// ---------- the catalogue, served by the database (website 21806a4) ----------
+// The app used to download every live product with its variants (711 pieces
+// on live, 30 Nov 2026) before a list could show, then filter, sort and
+// count them on the phone. Now the database does that work
+// (supabase/migrations/20261129100000_storefront_server_side.sql) and sends
+// only what is on screen: storefront_summary (counts and covers),
+// storefront_listing (src/lib/listing.ts), storefront_home,
+// storefront_related and storefront_cards. They apply the shopper rule
+// themselves: active, approved, from an approved boutique.
+
+// Product cards from a storefront function (its JSON array).
+export const toProducts = (json: unknown): Product[] =>
+  Array.isArray(json) ? json.map(r => toProduct(r as Row)) : [];
+
+export interface LiveCount {
+  pieces: number;
+  // The newest piece's first photo - a stand-in until an admin uploads an
+  // image for the category / a boutique adds a banner.
+  cover: string | null;
+}
+
+export interface StoreSummary {
+  total: number;
+  hasSale: boolean;
+  categories: Map<string, LiveCount>;
+  boutiques: Map<string, LiveCount & { categories: string[] }>;
+}
+
+export function useStoreSummary() {
+  return useQuery({
+    queryKey: ['storefront', 'summary'],
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreSummary> => {
+      const { data, error } = await supabase.rpc('storefront_summary');
+      if (error) throw error;
+      const s = data as {
+        total: number;
+        has_sale: boolean;
+        categories: { id: string; pieces: number; cover: string | null }[];
+        boutiques: {
+          id: string;
+          pieces: number;
+          cover: string | null;
+          categories: string[] | null;
+        }[];
+      };
+      return {
+        total: Number(s.total) || 0,
+        hasSale: !!s.has_sale,
+        categories: new Map(
+          (s.categories ?? []).map(c => [
+            c.id,
+            { pieces: Number(c.pieces), cover: c.cover },
+          ]),
+        ),
+        boutiques: new Map(
+          (s.boutiques ?? []).map(b => [
+            b.id,
+            {
+              pieces: Number(b.pieces),
+              cover: b.cover,
+              categories: b.categories ?? [],
+            },
+          ]),
+        ),
+      };
+    },
+  });
+}
+
+// A category's picture: its own image, else its newest piece's photo.
+export const categoryCover = (
+  category: Pick<Category, 'id' | 'image_url'>,
+  summary: StoreSummary | undefined,
+) => category.image_url || summary?.categories.get(category.id)?.cover || null;
+
+export interface LiveBoutique {
+  boutique: Boutique;
+  pieces: number;
+  cover: string | null;
+}
+
+// Boutiques shown to shoppers (Boutiques tab, Home): only ones with at least
+// one live product - a "0 pieces" boutique makes the shop look empty
+// (client, 24 Nov 2026). Most pieces first; the cover is a product photo for
+// boutiques without a banner. Nothing until both lists have loaded.
+export function useLiveBoutiques() {
+  const boutiques = useBoutiques();
+  const summary = useStoreSummary();
+  const ready = boutiques.isSuccess && summary.isSuccess;
+  const data = useMemo((): LiveBoutique[] => {
+    if (!ready) return [];
+    const live = summary.data!.boutiques;
+    return (boutiques.data ?? [])
+      .filter(b => (live.get(b.id)?.pieces ?? 0) > 0)
+      .map(b => ({
+        boutique: b,
+        pieces: live.get(b.id)!.pieces,
+        cover: live.get(b.id)!.cover,
+      }))
+      .sort((x, y) => y.pieces - x.pieces);
+  }, [ready, boutiques.data, summary.data]);
+  return {
+    data,
+    ready,
+    isLoading: boutiques.isLoading || summary.isLoading,
+    isError: boutiques.isError || summary.isError,
+    refetch: () => Promise.all([boutiques.refetch(), summary.refetch()]),
+    isRefetching: boutiques.isRefetching || summary.isRefetching,
+  };
+}
+
+export interface StoreHome {
+  newest: Product[];
+  handpicked: Product[];
+  sale: Product[];
+  saleTotal: number;
+}
+
+// The home rows in one call: New arrivals (12 newest), a random Handpicked
+// mix, On sale (12 newest; the row shows from 4). Kept for the visit, so the
+// random row doesn't reshuffle while Home is open.
+export function useStoreHome() {
+  return useQuery({
+    queryKey: ['storefront', 'home'],
+    staleTime: STALE,
+    queryFn: async (): Promise<StoreHome> => {
+      const { data, error } = await supabase.rpc('storefront_home');
+      if (error) throw error;
+      const h = data as Record<'newest' | 'handpicked' | 'sale', unknown> & {
+        sale_total: number;
+      };
+      return {
+        newest: toProducts(h.newest),
+        handpicked: toProducts(h.handpicked),
+        sale: toProducts(h.sale),
+        saleTotal: Number(h.sale_total) || 0,
+      };
+    },
+  });
+}
+
+// Product page rows: "More from <boutique>" and "You may also like".
+export function useRelatedProducts(productId: string | undefined) {
+  return useQuery({
+    queryKey: ['storefront', 'related', productId],
+    enabled: !!productId,
+    staleTime: STALE,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('storefront_related', {
+        p_product: productId!,
+      });
+      if (error) throw error;
+      const r = data as { from_boutique: unknown; similar: unknown };
+      return {
+        fromBoutique: toProducts(r.from_boutique),
+        similar: toProducts(r.similar),
+      };
+    },
+  });
+}
+
+// Live pieces by id, in the order given; ones no longer on sale are left out
+// (wishlist). The function takes up to 100 ids a call.
+export function useStoreCards(ids: string[]) {
+  const key = ids.join(',');
+  return useQuery({
+    queryKey: ['storefront', 'cards', key],
+    enabled: ids.length > 0,
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Product[]> => {
+      const out: Product[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.rpc('storefront_cards', {
+          p_ids: ids.slice(i, i + 100),
+        });
+        if (error) throw error;
+        out.push(...toProducts(data));
+      }
+      return out;
     },
   });
 }
@@ -382,9 +548,6 @@ export const variantPrice = (
 export const displayPrice = (p: Product) => variantPrice(p, defaultVariant(p));
 export const onSale = (p: Product) =>
   !!p.compare_at_price && p.compare_at_price > displayPrice(p);
-export const categoryCover = (categoryId: string, products: Product[]) =>
-  products.find(p => p.category_id === categoryId && p.images[0])?.images[0] ??
-  null;
 
 // Approved ratings per product, for the "4.2 ★ | 12" pill on product cards.
 export function useRatings() {

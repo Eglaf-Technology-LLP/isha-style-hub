@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BadgeCheck, Zap } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Boutique, Product } from '@/lib/catalog';
+import { Boutique, LiveBoutique } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
@@ -65,29 +65,16 @@ export function OfferStrip() {
 // "Meet the boutiques": every boutique with live pieces, busiest first, as a
 // row of tall boards - banner (or a product photo), logo, the name big and
 // the boutique code small under it. The first section under the banner.
-export function BoutiqueBoards({
-  boutiques,
-  products,
-}: {
-  boutiques: Boutique[];
-  products: Product[];
-}) {
+// The boutiques, piece counts and cover photos come from useLiveBoutiques
+// (storefront_summary).
+export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
   const go = useGo();
   const { width } = useWindowDimensions();
-  const live = useMemo(
-    () =>
-      boutiques
-        .map(b => ({
-          b,
-          pieces: products.filter(p => p.vendor_id === b.id).length,
-          cover:
-            products.find(p => p.vendor_id === b.id && p.images[0])
-              ?.images[0] ?? null,
-        }))
-        .filter(x => x.pieces > 0)
-        .sort((x, y) => y.pieces - x.pieces),
-    [boutiques, products],
-  );
+  const live = boutiques.map(x => ({
+    b: x.boutique,
+    pieces: x.pieces,
+    cover: x.cover,
+  }));
   if (live.length === 0) return null;
   const cardWidth = Math.round(width * 0.78);
   // Two rows that swipe together (website 68480bf): the top row has the

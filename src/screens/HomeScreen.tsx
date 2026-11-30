@@ -1,7 +1,6 @@
 import { Image } from 'react-native';
 import { useGo } from '@/navigation';
 import { RotateCcw, ShieldCheck, Truck } from 'lucide-react-native';
-import { useMemo } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -28,32 +27,35 @@ import {
 } from '@/components/ui';
 import {
   categoryCover,
-  onSale,
-  useBoutiques,
   useCategories,
-  useProducts,
+  useLiveBoutiques,
+  useStoreHome,
+  useStoreSummary,
 } from '@/lib/catalog';
 import { colors, fonts } from '@/theme';
 
 export default function Home() {
   const go = useGo();
-  const products = useProducts();
+  // The rows (New arrivals, a random Handpicked mix, On sale) in one call,
+  // and which categories / boutiques have pieces - not the whole catalogue
+  // (website 21806a4).
+  const home = useStoreHome();
+  const summary = useStoreSummary();
   const { data: categories = [] } = useCategories();
-  const { data: boutiques = [] } = useBoutiques();
-  const all = useMemo(() => products.data ?? [], [products.data]);
-
-  const newest = all.slice(0, 12);
-  // A fresh mix each time the catalogue loads, not on every render.
-  const handpicked = useMemo(() => {
-    const pool = all.length > 18 ? all.slice(12) : all;
-    return [...pool].sort(() => Math.random() - 0.5).slice(0, 12);
-  }, [all]);
-  const sale = all.filter(onSale).slice(0, 12);
+  const liveBoutiques = useLiveBoutiques();
+  const newest = home.data?.newest ?? [];
+  const handpicked = home.data?.handpicked ?? [];
+  const sale = home.data?.sale ?? [];
   // The categories the admin picked for the home page (Admin > Categories),
   // as the website's "Shop by category" tiles - here only those with pieces.
   const homeCategories = categories.filter(
-    c => c.show_on_home !== false && all.some(p => p.category_id === c.id),
+    c => c.show_on_home !== false && summary.data?.categories.has(c.id),
   );
+  const refreshing = home.isRefetching || summary.isRefetching;
+  const refresh = () => {
+    home.refetch();
+    summary.refetch();
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -62,8 +64,8 @@ export default function Home() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={products.isRefetching}
-            onRefresh={() => void products.refetch()}
+            refreshing={refreshing}
+            onRefresh={refresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -81,7 +83,7 @@ export default function Home() {
             style={styles.circleBand}
           >
             {homeCategories.map(c => {
-              const src = c.image_url || categoryCover(c.id, all);
+              const src = categoryCover(c, summary.data);
               return (
                 <Touch
                   key={c.id}
@@ -112,7 +114,7 @@ export default function Home() {
 
         {/* The boutique boards are the first section under the banner
             (website, client corrections 15 Nov 2026, 2.1.3). */}
-        <BoutiqueBoards boutiques={boutiques} products={all} />
+        <BoutiqueBoards live={liveBoutiques.data} />
 
         <FlashSales />
 
@@ -135,7 +137,7 @@ export default function Home() {
           title="New"
           accent="arrivals"
           products={newest}
-          loading={products.isLoading}
+          loading={home.isLoading}
           action="View all"
           onAction={() => go('/category/all?sort=newest')}
         />
@@ -172,7 +174,7 @@ export default function Home() {
           title="Handpicked"
           accent="pieces"
           products={handpicked}
-          loading={products.isLoading}
+          loading={home.isLoading}
           action="Shop all"
           onAction={() => go('/category/all')}
         />
@@ -188,7 +190,7 @@ export default function Home() {
           />
         ) : null}
 
-        {products.isError ? (
+        {home.isError ? (
           <Sans style={styles.error}>
             Couldn't load the shop. Pull down to try again.
           </Sans>

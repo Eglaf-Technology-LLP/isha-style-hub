@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Listing } from '@/components/Listing';
 import { Button, Eyebrow, Placeholder, Sans, Serif } from '@/components/ui';
-import { useBoutiques, useCategories, useProducts } from '@/lib/catalog';
+import { useBoutiques, useCategories, useStoreSummary } from '@/lib/catalog';
 import { formatINR } from '@/lib/format';
 import { emptyFilters } from '@/lib/listing';
 import {
@@ -42,22 +42,21 @@ function useStoreShipping(vendorId: string | undefined, charged: boolean) {
 // logo overlaps the banner; the code line, name and description sit below.
 export default function StoreScreen() {
   const { slug } = useParams<'Store'>();
-  const { data: boutiques = [], isLoading } = useBoutiques();
-  const products = useProducts();
+  const { data: boutiques = [], isSuccess: boutiquesLoaded } = useBoutiques();
+  const summary = useStoreSummary();
   const b = boutiques.find(x => x.slug === slug);
   const { data: categories = [] } = useCategories();
   // One return window for every boutique, set by AllBoutiqs.
   const windowHours = useReturnWindowHours();
   const { data: shippingCharged = false } = useShippingCharged();
   const { data: shipping } = useStoreShipping(b?.id, shippingCharged);
-  // Only this boutique's pieces; its categories can be ticked in Filter.
-  const own = (products.data ?? []).filter(p => p.vendor_id === b?.id);
-  const ownCategories = categories.filter(c =>
-    own.some(p => p.category_id === c.id),
-  );
+  // Only this boutique's pieces (the listing's scope); the categories it
+  // sells in can be ticked in Filter.
+  const live = b ? summary.data?.boutiques.get(b.id) : undefined;
+  const ownCategories = categories.filter(c => live?.categories.includes(c.id));
   // A boutique with no live product isn't shown to shoppers (client, 24 Nov
   // 2026) - an old link or a shared one lands here.
-  const noLivePieces = !!b && products.isSuccess && own.length === 0;
+  const noLivePieces = !!b && summary.isSuccess && !live?.pieces;
   const go = useGo();
 
   // The website's store promises. No "Free shipping on every order" line and
@@ -114,12 +113,11 @@ export default function StoreScreen() {
       <AppHeader back title={b?.name ?? ''} />
       <Listing
         key={b?.id ?? 'loading'}
-        products={own}
-        loading={products.isLoading || isLoading}
+        scope={{ categoryId: null, vendorId: b?.id ?? null }}
+        ready={!!b}
+        notFound={boutiquesLoaded && !b}
         initial={emptyFilters()}
         categories={ownCategories}
-        onRefresh={() => void products.refetch()}
-        refreshing={products.isRefetching}
         header={
           b ? (
             <View>

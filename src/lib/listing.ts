@@ -1,16 +1,17 @@
 import {
-  canBeOrdered,
-  colorOf,
-  displayPrice,
-  inStock,
-  onSale,
-  Product,
-  sizeOf,
-} from './catalog';
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { Product, toProducts } from './catalog';
+import { supabase } from './supabase';
 
-// Listing filters and sorting - the website's useListing.ts (Live-Vendor),
-// same rules and the same link parameters:
+// Listing filters and sorting - the website's useListing.ts
+// (allboutiqs.com-Main 21806a4), same rules and the same link parameters:
 // ?search= &sort= &min= &max= &cat= &boutique= &size= &color= &availability= &stock=1 &sale=1
+// The database filters, sorts and counts (storefront_listing) and sends 24
+// pieces at a time; "load more" brings the next 24.
 
 export type SortKey =
   | 'featured'
@@ -126,147 +127,190 @@ export const emptyFilters = (
   ...keep,
 });
 
-type Facet =
-  | 'categories'
-  | 'boutiques'
-  | 'sizes'
-  | 'colors'
-  | 'price'
-  | 'availability'
-  | 'inStock'
-  | 'sale';
+export const activeFilterCount = (f: ListingFilters) =>
+  f.categories.length +
+  f.boutiques.length +
+  f.sizes.length +
+  f.colors.length +
+  (f.min != null || f.max != null ? 1 : 0) +
+  (f.availability !== 'all' ? 1 : 0) +
+  (f.inStock ? 1 : 0) +
+  (f.sale ? 1 : 0);
 
-// Every filter except `skip` (so a facet's counts show what picking one of
-// its options would give).
-function applyFilters(
-  products: Product[],
-  f: ListingFilters,
-  scopeCategoryId: string | null,
-  skip?: Facet,
-) {
-  const q = f.search.trim().toLowerCase();
-  return products.filter(p => {
-    if (q) {
-      const hay = `${p.name} ${p.description ?? ''} ${
-        p.vendor?.name ?? ''
-      }`.toLowerCase();
-      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
-    }
-    if (skip !== 'categories') {
-      // On a category page its own category is always in; ticking others adds them.
-      const allowed = new Set([
-        ...(scopeCategoryId ? [scopeCategoryId] : []),
-        ...f.categories,
-      ]);
-      if (allowed.size > 0 && !(p.category_id && allowed.has(p.category_id)))
-        return false;
-    }
-    if (
-      skip !== 'boutiques' &&
-      f.boutiques.length &&
-      !(p.vendor_id && f.boutiques.includes(p.vendor_id))
-    )
-      return false;
-    if (skip !== 'price') {
-      const price = displayPrice(p);
-      if (f.min != null && price < f.min) return false;
-      if (f.max != null && price > f.max) return false;
-    }
-    if (
-      skip !== 'sizes' &&
-      f.sizes.length &&
-      !p.variants.some(v => f.sizes.includes(sizeOf(v) ?? ''))
-    )
-      return false;
-    if (
-      skip !== 'colors' &&
-      f.colors.length &&
-      !p.variants.some(v => f.colors.includes(colorOf(v) ?? ''))
-    )
-      return false;
-    if (skip !== 'availability') {
-      if (f.availability === 'ready' && p.made_to_order) return false;
-      if (f.availability === 'made-to-order' && !p.made_to_order) return false;
-    }
-    if (skip !== 'inStock' && f.inStock && !inStock(p)) return false;
-    if (skip !== 'sale' && f.sale && !onSale(p)) return false;
-    return true;
-  });
+// Pieces per page (2 cards a row come out even).
+export const LISTING_PAGE = 24;
+const STALE = 5 * 60 * 1000;
+
+// The page a listing belongs to: a category page's own category (always
+// included; ticked categories add to it), or a boutique's shop (only its
+// pieces, in the counts too). Neither = Shop all / search.
+export interface ListingScope {
+  categoryId: string | null;
+  vendorId: string | null;
 }
 
-function sortProducts(products: Product[], sort: SortKey): Product[] {
-  const arr = [...products];
-  const discount = (p: Product) =>
-    onSale(p)
-      ? (p.compare_at_price! - displayPrice(p)) / p.compare_at_price!
-      : 0;
-  switch (sort) {
-    case 'newest':
-      return arr.sort(
-        (a, b) => +new Date(b.created_at) - +new Date(a.created_at),
-      );
-    case 'price-asc':
-      return arr.sort((a, b) => displayPrice(a) - displayPrice(b));
-    case 'price-desc':
-      return arr.sort((a, b) => displayPrice(b) - displayPrice(a));
-    case 'discount':
-      return arr.sort((a, b) => discount(b) - discount(a));
-    default:
-      // Featured: pieces that can be ordered (in stock or made to order)
-      // with photos first, then newest.
-      return arr.sort(
-        (a, b) =>
-          Number(canBeOrdered(b)) - Number(canBeOrdered(a)) ||
-          Number(!!b.images[0]) - Number(!!a.images[0]) ||
-          +new Date(b.created_at) - +new Date(a.created_at),
-      );
-  }
+// Filter counts. Each leaves out its own filter, so it shows what ticking
+// that option would give.
+export interface ListingFacets {
+  categories: Map<string, number>;
+  boutiques: Map<string, number>;
+  sizes: Map<string, number>;
+  colors: Map<string, number>;
+  ready: number;
+  madeToOrder: number;
+  inStock: number;
+  sale: number;
 }
 
-const countBy = <T>(products: Product[], keys: (p: Product) => T[]) => {
-  const m = new Map<T, number>();
-  for (const p of products)
-    for (const k of new Set(keys(p))) m.set(k, (m.get(k) ?? 0) + 1);
-  return m;
+const NO_FACETS: ListingFacets = {
+  categories: new Map(),
+  boutiques: new Map(),
+  sizes: new Map(),
+  colors: new Map(),
+  ready: 0,
+  madeToOrder: 0,
+  inStock: 0,
+  sale: 0,
 };
 
-export function runListing(
-  products: Product[],
-  filters: ListingFilters,
-  scopeCategoryId: string | null,
-) {
-  const results = sortProducts(
-    applyFilters(products, filters, scopeCategoryId),
-    filters.sort,
+type RawFacets = Record<
+  'categories' | 'boutiques' | 'sizes' | 'colors',
+  Record<string, number> | null
+> &
+  Record<'ready' | 'made_to_order' | 'in_stock' | 'sale', number>;
+
+const toMap = (o: Record<string, number> | null | undefined) =>
+  new Map(
+    Object.entries(o ?? {}).map(([k, n]) => [k, Number(n)] as [string, number]),
   );
-  const without = (f: Facet) =>
-    applyFilters(products, filters, scopeCategoryId, f);
-  const facets = {
-    categories: countBy(without('categories'), p =>
-      p.category_id ? [p.category_id] : [],
-    ),
-    boutiques: countBy(without('boutiques'), p =>
-      p.vendor_id ? [p.vendor_id] : [],
-    ),
-    sizes: countBy(without('sizes'), p =>
-      p.variants.map(sizeOf).filter((s): s is string => !!s),
-    ),
-    colors: countBy(without('colors'), p =>
-      p.variants.map(colorOf).filter((c): c is string => !!c),
-    ),
-    ready: without('availability').filter(p => !p.made_to_order).length,
-    madeToOrder: without('availability').filter(p => p.made_to_order).length,
-    inStock: without('inStock').filter(inStock).length,
-    sale: without('sale').filter(onSale).length,
+
+const toFacets = (f: RawFacets): ListingFacets => ({
+  categories: toMap(f.categories),
+  boutiques: toMap(f.boutiques),
+  sizes: toMap(f.sizes),
+  colors: toMap(f.colors),
+  ready: Number(f.ready) || 0,
+  madeToOrder: Number(f.made_to_order) || 0,
+  inStock: Number(f.in_stock) || 0,
+  sale: Number(f.sale) || 0,
+});
+
+interface ListingPage {
+  total: number;
+  items: Product[];
+  facets: ListingFacets | null;
+}
+
+// One call to storefront_listing: `limit` pieces from `offset`, the total,
+// and the filter counts when asked.
+async function fetchListing(
+  scope: ListingScope,
+  f: ListingFilters,
+  limit: number,
+  offset: number,
+  withFacets: boolean,
+): Promise<ListingPage> {
+  const { data, error } = await supabase.rpc('storefront_listing', {
+    p_scope_category: scope.categoryId ?? undefined,
+    p_scope_vendor: scope.vendorId ?? undefined,
+    p_search: f.search.trim(),
+    p_categories: f.categories,
+    p_boutiques: f.boutiques,
+    p_min: f.min ?? undefined,
+    p_max: f.max ?? undefined,
+    p_sizes: f.sizes,
+    p_colors: f.colors,
+    p_availability: f.availability,
+    p_in_stock: f.inStock,
+    p_sale: f.sale,
+    p_sort: f.sort,
+    p_limit: limit,
+    p_offset: offset,
+    p_with_facets: withFacets,
+  });
+  if (error) throw error;
+  const r = data as { total: number; items: unknown; facets: RawFacets | null };
+  return {
+    total: Number(r.total) || 0,
+    items: toProducts(r.items),
+    facets: r.facets ? toFacets(r.facets) : null,
   };
-  const activeCount =
-    filters.categories.length +
-    filters.boutiques.length +
-    filters.sizes.length +
-    filters.colors.length +
-    (filters.min != null || filters.max != null ? 1 : 0) +
-    (filters.availability !== 'all' ? 1 : 0) +
-    (filters.inStock ? 1 : 0) +
-    (filters.sale ? 1 : 0);
-  return { results, facets, activeCount };
+}
+
+const listingKey = (scope: ListingScope, f: ListingFilters) => [
+  scope.categoryId,
+  scope.vendorId,
+  JSON.stringify(f),
+];
+
+// A listing's pieces a page at a time: the first page brings the total and
+// the filter counts, loadMore the next 24. While new filters load, the
+// pieces already shown stay up.
+export function useListingPage(
+  scope: ListingScope,
+  filters: ListingFilters,
+  enabled = true,
+) {
+  const query = useInfiniteQuery({
+    queryKey: ['storefront', 'listing', ...listingKey(scope, filters)],
+    enabled,
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      fetchListing(scope, filters, LISTING_PAGE, pageParam, pageParam === 0),
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      return last.items.length > 0 && loaded < pages[0].total
+        ? loaded
+        : undefined;
+    },
+  });
+  const pages = query.data?.pages;
+  const results = useMemo(() => {
+    // A piece can move between pages when the catalogue changes in between.
+    const seen = new Set<string>();
+    return (pages ?? [])
+      .flatMap(p => p.items)
+      .filter(p => !seen.has(p.id) && !!seen.add(p.id));
+  }, [pages]);
+  return {
+    results,
+    total: pages?.[0]?.total ?? 0,
+    facets: pages?.[0]?.facets ?? NO_FACETS,
+    // First load (nothing to show yet).
+    loading: enabled && query.isPending,
+    error: query.isError,
+    hasMore: !!query.hasNextPage,
+    loadMore: () => {
+      if (query.hasNextPage && !query.isFetchingNextPage)
+        query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    refetch: () => {
+      query.refetch();
+    },
+    refreshing: query.isRefetching && !query.isFetchingNextPage,
+  };
+}
+
+// The filter screen's live counts for the filters being chosen (before
+// Apply): only the total and the counts, no pieces.
+export function useListingCounts(
+  scope: ListingScope,
+  filters: ListingFilters,
+  enabled: boolean,
+) {
+  const query = useQuery({
+    queryKey: ['storefront', 'listing-counts', ...listingKey(scope, filters)],
+    enabled,
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchListing(scope, filters, 0, 0, true),
+  });
+  return {
+    total: query.data?.total ?? null,
+    facets: query.data?.facets ?? NO_FACETS,
+    loading: query.isFetching,
+  };
 }

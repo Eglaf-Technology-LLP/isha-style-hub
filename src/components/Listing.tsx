@@ -1,5 +1,5 @@
 import { Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react-native';
-import { ReactElement, ReactNode, useMemo, useState } from 'react';
+import { ReactElement, ReactNode, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,20 +11,23 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Boutique, Category, Product } from '@/lib/catalog';
+import { Boutique, Category } from '@/lib/catalog';
 import { tap } from '@/lib/haptics';
 import {
+  activeFilterCount,
   BUDGETS,
   emptyFilters,
   ListingFilters,
-  runListing,
+  ListingScope,
   SORT_LABELS,
   SortKey,
   sortSizes,
+  useListingCounts,
+  useListingPage,
 } from '@/lib/listing';
 import { colors, fonts } from '@/theme';
 import { ProductGrid } from './ProductLists';
-import { Button, Serif, Touch } from './ui';
+import { Button, Sans, Serif, Touch } from './ui';
 
 type Facet =
   | 'category'
@@ -38,40 +41,38 @@ type Facet =
 // A product listing in the Myntra / Ajio layout: category chips, quick
 // filter chips, the grid, the sticky Sort | Filter bar, a sort sheet and a
 // full-screen two-pane filter (facets left, options right, Apply at the
-// bottom). Filters, counts and sorting are the website's (src/lib/listing.ts).
+// bottom). Filters, counts and sorting are the website's, done by the
+// database 24 pieces at a time (src/lib/listing.ts, storefront_listing).
 export function Listing({
-  products,
-  loading,
+  scope,
+  ready = true,
+  notFound = false,
   initial,
-  scopeCategoryId = null,
   categories,
   boutiques,
   onCategory,
   header,
-  onRefresh,
-  refreshing,
 }: {
-  products: Product[];
-  loading: boolean;
+  scope: ListingScope;
+  // False while the page's category / boutique isn't known yet.
+  ready?: boolean;
+  // The category / boutique of the link doesn't exist (any more).
+  notFound?: boolean;
   initial: ListingFilters;
-  scopeCategoryId?: string | null;
   // Chips across the top (category pages) - tapping one opens that category.
   categories?: Category[];
   // Boutiques offered in the Boutique filter (left out on a boutique's own page).
   boutiques?: Boutique[];
   onCategory?: (c: Category | null) => void;
   header?: ReactElement;
-  onRefresh?: () => void;
-  refreshing?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [f, setF] = useState<ListingFilters>(initial);
   const [sortOpen, setSortOpen] = useState(false);
   const [filterAt, setFilterAt] = useState<Facet | null>(null);
-  const { results, activeCount } = useMemo(
-    () => runListing(products, f, scopeCategoryId),
-    [products, f, scopeCategoryId],
-  );
+  const scopeCategoryId = scope.categoryId;
+  const listing = useListingPage(scope, f, ready && !notFound);
+  const activeCount = activeFilterCount(f);
 
   const quick: { facet: Facet; label: string; on: boolean }[] = [
     { facet: 'size', label: 'Size', on: f.sizes.length > 0 },
@@ -87,10 +88,19 @@ export function Listing({
   return (
     <View style={styles.flex}>
       <ProductGrid
-        products={results}
-        loading={loading}
-        onRefresh={onRefresh}
-        refreshing={refreshing}
+        products={listing.results}
+        loading={!notFound && (!ready || listing.loading)}
+        onRefresh={listing.refetch}
+        refreshing={listing.refreshing}
+        onEndReached={listing.loadMore}
+        loadingMore={listing.loadingMore}
+        empty={
+          listing.error ? (
+            <Sans style={styles.error}>
+              Couldn't load these pieces. Pull down to try again.
+            </Sans>
+          ) : undefined
+        }
         bottomInset={56 + insets.bottom}
         header={
           <View>
@@ -149,7 +159,7 @@ export function Listing({
               </Touch>
             </ScrollView>
             <Text style={styles.count}>
-              {results.length} {results.length === 1 ? 'piece' : 'pieces'}
+              {listing.total} {listing.total === 1 ? 'piece' : 'pieces'}
               {f.search ? ` for "${f.search}"` : ''}
             </Text>
           </View>
@@ -204,8 +214,7 @@ export function Listing({
       <FilterScreen
         open={filterAt}
         applied={f}
-        products={products}
-        scopeCategoryId={scopeCategoryId}
+        scope={scope}
         categories={categories}
         boutiques={boutiques}
         onClose={() => setFilterAt(null)}
@@ -219,12 +228,12 @@ export function Listing({
 }
 
 // Full-screen filters: facets on the left, options on the right, live count
-// on Apply. Choices are a draft until Apply (Close throws them away).
+// on Apply (the database counts the draft; no pieces are fetched for it).
+// Choices are a draft until Apply (Close throws them away).
 function FilterScreen({
   open,
   applied,
-  products,
-  scopeCategoryId,
+  scope,
   categories,
   boutiques,
   onClose,
@@ -232,8 +241,7 @@ function FilterScreen({
 }: {
   open: Facet | null;
   applied: ListingFilters;
-  products: Product[];
-  scopeCategoryId: string | null;
+  scope: ListingScope;
   categories?: Category[];
   boutiques?: Boutique[];
   onClose: () => void;
@@ -252,10 +260,9 @@ function FilterScreen({
     }
   }
 
-  const { results, facets } = useMemo(
-    () => runListing(products, draft, scopeCategoryId),
-    [products, draft, scopeCategoryId],
-  );
+  const scopeCategoryId = scope.categoryId;
+  const counts = useListingCounts(scope, draft, !!open);
+  const facets = counts.facets;
   const set = (next: Partial<ListingFilters>) =>
     setDraft(cur => ({ ...cur, ...next }));
   const toggle = (
@@ -495,7 +502,7 @@ function FilterScreen({
             onPress={onClose}
           />
           <Button
-            label={`Apply (${results.length})`}
+            label={counts.total == null ? 'Apply' : `Apply (${counts.total})`}
             style={styles.flex}
             onPress={() => onApply(draft)}
           />
@@ -672,6 +679,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 4,
+  },
+  error: {
+    textAlign: 'center',
+    color: colors.destructive,
+    marginTop: 48,
+    paddingHorizontal: 24,
   },
   bar: {
     position: 'absolute',
