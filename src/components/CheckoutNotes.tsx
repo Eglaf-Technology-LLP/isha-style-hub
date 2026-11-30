@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LEGAL_PATHS } from '@/content/legal';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { CUSTOMER_CANCEL_WINDOW_HOURS } from '@/lib/orders';
+import { UNBOXING_RULE } from '@/lib/problemReport';
 import { returnWindowAdjective } from '@/lib/settings';
 import { useShipsBy } from '@/lib/shipsBy';
 import { CartItem } from '@/lib/stores';
@@ -80,11 +81,19 @@ export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
         {link(LEGAL_PATHS.privacy, 'Privacy Policy')}.
       </Text>
       {!compact ? (
-        <Text style={styles.termsText}>
-          You can cancel within {CUSTOMER_CANCEL_WINDOW_HOURS} hours of placing
-          the order - no cancellation fee, full refund. If the boutique or
-          AllBoutiqs cancels it, you get a full refund too.
-        </Text>
+        <>
+          <Text style={styles.termsText}>
+            You can cancel within {CUSTOMER_CANCEL_WINDOW_HOURS} hours of
+            placing the order, until the courier picks it up - no cancellation
+            fee, full refund. If the boutique or AllBoutiqs cancels it, you get
+            a full refund too.
+          </Text>
+          {/* The 24-hour unboxing rule (client, 27 Nov 2026), also in the
+              Delivered email / bell and on the order. */}
+          <Text style={[styles.termsText, styles.unboxing]}>
+            {UNBOXING_RULE}
+          </Text>
+        </>
       ) : null}
     </View>
   );
@@ -106,5 +115,6 @@ const styles = StyleSheet.create({
     color: colors.mutedForeground,
   },
   compact: { fontSize: 10, lineHeight: 14 },
+  unboxing: { fontFamily: fonts.sansMedium, color: colors.foreground },
   link: { textDecorationLine: 'underline', color: colors.mutedForeground },
 });

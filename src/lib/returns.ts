@@ -370,3 +370,73 @@ export async function uploadPhoto(
   return supabase.storage.from('category-images').getPublicUrl(path).data
     .publicUrl;
 }
+
+// ---------- videos (Report a problem's unboxing video) ----------
+// The website's video rule (src/lib/uploadPrep.ts): MP4 or MOV, up to 50 MB.
+// The website compresses a larger one in the browser; here the picker
+// records / exports at medium quality (iOS) and a video still over 50 MB is
+// refused with a plain message.
+export const VIDEO_FORMATS = 'MP4 or MOV';
+export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+
+export async function pickVideo(fromCamera: boolean): Promise<Asset | null> {
+  const opts = {
+    mediaType: 'video' as const,
+    videoQuality: 'medium' as const,
+    formatAsMp4: true,
+  };
+  const r = fromCamera
+    ? await launchCamera({ ...opts, saveToPhotos: false, durationLimit: 300 })
+    : await launchImageLibrary({ ...opts, selectionLimit: 1 });
+  if (r.didCancel || r.errorCode) return null;
+  return r.assets?.[0] ?? null;
+}
+
+const videoKind = (a: Asset): 'mp4' | 'mov' | null => {
+  const type = (a.type ?? '').toLowerCase();
+  const name = (a.fileName ?? a.uri ?? '').toLowerCase();
+  if (type === 'video/mp4' || name.endsWith('.mp4')) return 'mp4';
+  if (type === 'video/quicktime' || name.endsWith('.mov')) return 'mov';
+  // Android cameras sometimes report a generic type for an MP4 recording.
+  if (type.startsWith('video/') && !type.includes('webm')) return 'mp4';
+  return null;
+};
+
+// Why a picked video can't be used, in the website's words; null when fine.
+export function videoProblem(asset: Asset): string | null {
+  if (!asset.uri) return "Couldn't prepare the video - please try again";
+  if (!videoKind(asset))
+    return `This video isn't a format we take. Please use ${VIDEO_FORMATS}.`;
+  if ((asset.fileSize ?? 0) > VIDEO_MAX_BYTES)
+    return `The video is over ${
+      VIDEO_MAX_BYTES / 1024 / 1024
+    } MB. Please record a shorter one or choose a smaller video.`;
+  return null;
+}
+
+// The customer's own folder in the public bucket, like uploadPhoto, but the
+// file goes up straight from its path (a 50 MB video as base64 would not fit
+// in the app's memory).
+export async function uploadVideo(
+  asset: Asset,
+  subfolder: string,
+): Promise<string | null> {
+  const userId = useSession.getState().user?.id;
+  const kind = videoKind(asset);
+  if (!userId || !asset.uri || !kind) return null;
+  const type = kind === 'mov' ? 'video/quicktime' : 'video/mp4';
+  const path = `${userId}/${subfolder}/${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}.${kind}`;
+  const form = new FormData();
+  form.append('', { uri: asset.uri, name: `video.${kind}`, type } as any);
+  const { error } = await supabase.storage
+    .from('category-images')
+    .upload(path, form, { contentType: type });
+  if (error) {
+    friendly(error, '');
+    return null;
+  }
+  return supabase.storage.from('category-images').getPublicUrl(path).data
+    .publicUrl;
+}
