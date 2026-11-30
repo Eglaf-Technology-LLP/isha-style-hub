@@ -19,8 +19,8 @@ import type { AiContentStatus } from "@/lib/aiContent";
 // saved. A problem in any row stops that whole product (its main row and all
 // its colour rows), so a product is never half uploaded.
 
-const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"];
-const FREE_SIZE = "Free Size";
+export const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"];
+export const FREE_SIZE = "Free Size";
 
 type Field =
   | "sr"
@@ -133,8 +133,8 @@ const SOLD_OUT_COLUMNS = READY_TO_SHIP_ONLY;
 const NOT_NEEDED_RE = /^[—–-]+\s*not needed$/i;
 // "Other – write in Note": the real value is in the boutique's note, not here.
 const OTHER_RE = /^other(\s*[–—-].*)?$/i;
-const MAIN_SR_RE = /^\d+$/;
-const COLOUR_SR_RE = /^(\d+)\s*-?\s*([A-Za-z]{1,2})$/;
+export const MAIN_SR_RE = /^\d+$/;
+export const COLOUR_SR_RE = /^(\d+)\s*-?\s*([A-Za-z]{1,2})$/;
 
 export interface ListingRowError {
   rowNumber: number; // the Excel row number; 0 = the whole file
@@ -165,12 +165,12 @@ export interface ListingParseResult {
   rowsRead: number;
 }
 
-interface CellValue {
+export interface CellValue {
   raw: unknown;
   text: string; // trimmed; "" for an empty or "— not needed" cell
 }
 
-interface SheetLayout {
+export interface SheetLayout {
   ws: WorkSheet;
   headerRow: number;
   firstDataRow: number;
@@ -188,15 +188,15 @@ interface SheetRow {
   details: { key: string; label: string; cell: CellValue }[];
 }
 
-const EMPTY: CellValue = { raw: null, text: "" };
+export const EMPTY: CellValue = { raw: null, text: "" };
 
-const headerKey = (text: string) =>
+export const headerKey = (text: string) =>
   text.replace(/[*▼₹]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-const headerLabel = (text: string) => text.replace(/[*▼]/g, " ").replace(/\s+/g, " ").trim();
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+export const headerLabel = (text: string) => text.replace(/[*▼]/g, " ").replace(/\s+/g, " ").trim();
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 // For matching names: case, spacing and dash style don't matter.
-const nameKey = (text: string) => oneLine(text).toLowerCase().replace(/[–—]/g, "-");
-const skuKey = (text: string) => text.trim().toLowerCase();
+export const nameKey = (text: string) => oneLine(text).toLowerCase().replace(/[–—]/g, "-");
+export const skuKey = (text: string) => text.trim().toLowerCase();
 
 function columnName(c: number): string {
   let s = "";
@@ -212,14 +212,14 @@ function decodeAddress(address: string): { r: number; c: number } {
   return { r: Number(m[2]) - 1, c: c - 1 };
 }
 
-function sheetEnd(ws: WorkSheet): { lastRow: number; lastCol: number } {
+export function sheetEnd(ws: WorkSheet): { lastRow: number; lastCol: number } {
   const ref = ws["!ref"];
   if (!ref) return { lastRow: -1, lastCol: -1 };
   const end = decodeAddress(ref.split(":")[1] ?? ref.split(":")[0]);
   return { lastRow: end.r, lastCol: end.c };
 }
 
-function readCell(ws: WorkSheet, r: number, c: number): CellValue {
+export function readCell(ws: WorkSheet, r: number, c: number): CellValue {
   const cell = ws[`${columnName(c)}${r + 1}`];
   if (!cell || cell.v == null || cell.t === "e") return EMPTY;
   // Text cells as typed (keeps line breaks in a description); numbers as
@@ -378,9 +378,9 @@ export function expandSizeRange(text: string): string[] | null {
   return unique.includes(FREE_SIZE) && unique.length > 1 ? null : unique;
 }
 
-type Parsed<T> = { value: T | null } | { error: string };
+export type Parsed<T> = { value: T | null } | { error: string };
 
-function parseNumber(cell: CellValue): Parsed<number> {
+export function parseNumber(cell: CellValue): Parsed<number> {
   if (!cell.text) return { value: null };
   if (typeof cell.raw === "number") return { value: cell.raw };
   const cleaned = cell.text.replace(/^rs\.?/i, "").replace(/[₹,\s]/g, "");
@@ -390,7 +390,7 @@ function parseNumber(cell: CellValue): Parsed<number> {
 
 // The 4 AI options (client corrections 15 Nov 2026, 3.3.5), dash style and
 // case aside.
-function parseAi(cell: CellValue): Parsed<AiContentStatus> {
+export function parseAi(cell: CellValue): Parsed<AiContentStatus> {
   if (!cell.text) return { value: null };
   const t = cell.text.toLowerCase().replace(/[–—-]/g, " ").replace(/\s+/g, " ").trim();
   if (/ai ?made|not allowed|fully ai/.test(t)) return { value: "fully_ai" };
@@ -402,7 +402,7 @@ function parseAi(cell: CellValue): Parsed<AiContentStatus> {
   };
 }
 
-const AI_MADE_ROW =
+export const AI_MADE_ROW =
   `AI in photos is "AI-made product – not allowed" - AI-made products can't be listed on AllBoutiqs, so this product is not uploaded`;
 
 function parseYesNo(cell: CellValue, label: string): Parsed<boolean> {
@@ -412,9 +412,9 @@ function parseYesNo(cell: CellValue, label: string): Parsed<boolean> {
   return { error: `${label} must be Yes or No (found "${oneLine(cell.text)}")` };
 }
 
-type ListingType = "mto" | "rts";
+export type ListingType = "mto" | "rts";
 
-function parseListingType(cell: CellValue): Parsed<ListingType> {
+export function parseListingType(cell: CellValue): Parsed<ListingType> {
   if (!cell.text) return { error: "Listing type is empty - pick Made to Order or Ready to Ship" };
   const t = cell.text.replace(/\s+/g, "").toLowerCase();
   if (t === "madetoorder" || t === "mto") return { value: "mto" };

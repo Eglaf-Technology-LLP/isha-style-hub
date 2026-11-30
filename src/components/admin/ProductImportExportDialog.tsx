@@ -17,14 +17,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Category } from "@/hooks/useCategories";
 import { insertProductRecord, applyProductUpdate, approveProduct } from "@/hooks/useProducts";
 import { readWorkbook, workbookRows, buildWorkbook } from "@/lib/excelImportExport";
-import {
-  parseImportRows,
-  productsToRows,
-  sampleProductTemplateRows,
-  ImportRowError,
-  ImportExportProduct,
-} from "@/lib/productImportExport";
+import { parseImportRows, productsToRows, ImportRowError, ImportExportProduct } from "@/lib/productImportExport";
 import { isListingWorkbook, listingBoutiqueCode, parseListingWorkbook } from "@/lib/listingSheetImport";
+import { isListingV12, parseListingV12 } from "@/lib/listingSheetV12";
+import { downloadListingTemplate } from "@/lib/listingTemplate";
+import { loadCategoryGstRules } from "@/lib/gst";
 
 interface Props {
   products: ImportExportProduct[];
@@ -81,6 +78,7 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
   // Admin only: which boutique a listing sheet is for (default: the
   // Boutique code written at the top of the sheet).
   const [listingVendorId, setListingVendorId] = useState(FROM_SHEET);
+  const [downloading, setDownloading] = useState(false);
   const [results, setResults] = useState<ImportResults | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -101,8 +99,25 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
   );
   const boutiqueCodeById = new Map(vendors.map((v) => [v.id, v.boutique_code ?? ""]));
 
+  // The AllBoutiqs listing sheet to fill in, with the boutique's name and
+  // code at the top (vendor: their own; admin: the boutique chosen above).
   const downloadSample = async () => {
-    await buildWorkbook(sampleProductTemplateRows(!vendorId), "product-import-sample.xlsx");
+    setDownloading(true);
+    try {
+      let boutique: { name?: string | null; code?: string | null } | undefined;
+      if (vendorId) {
+        const { data } = await supabase.from("vendors").select("name, boutique_code").eq("id", vendorId).maybeSingle();
+        if (data) boutique = { name: data.name, code: data.boutique_code };
+      } else if (listingVendorId !== FROM_SHEET) {
+        const v = vendors.find((x) => x.id === listingVendorId);
+        if (v) boutique = { name: v.name, code: v.boutique_code };
+      }
+      await downloadListingTemplate(boutique);
+    } catch (e) {
+      toast.error((e as { message?: string })?.message || "Could not download the listing sheet");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const downloadCurrent = async () => {
@@ -142,12 +157,22 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
 
     setProgress("Checking the sheet...");
     const existingSkus = await fetchVendorSkus(targetVendorId);
-    const parsed = parseListingWorkbook(workbook, {
-      categories,
-      existingSkus,
-      vendorId: targetVendorId,
-      approvalStatus: vendorId ? (isVendorTrusted ? "approved" : "pending_review") : undefined,
-    });
+    const approvalStatus = vendorId ? (isVendorTrusted ? "approved" : "pending_review") : undefined;
+    // v12 (MRP with GST inside, the sheet downloaded above); older v11 files
+    // (Product value) still upload.
+    let parsed: ReturnType<typeof parseListingWorkbook>;
+    if (isListingV12(workbook)) {
+      const gstRules = await loadCategoryGstRules();
+      parsed = parseListingV12(workbook, {
+        categories,
+        gstRuleFor: (id) => gstRules.get(id) ?? null,
+        existingSkus,
+        vendorId: targetVendorId,
+        approvalStatus,
+      });
+    } else {
+      parsed = parseListingWorkbook(workbook, { categories, existingSkus, vendorId: targetVendorId, approvalStatus });
+    }
     const errors: ImportRowError[] = parsed.errors.map((e) => ({
       handle: e.rowNumber === 0 ? "file" : [e.sr && `Sr ${e.sr}`, e.sku].filter(Boolean).join(" · ") || "no Sr / SKU",
       rowNumber: e.rowNumber,
@@ -270,15 +295,15 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
           <DialogHeader>
             <DialogTitle>Import / Export Products</DialogTitle>
             <DialogDescription>
-              Upload the AllBoutiqs product listing sheet (one row per colour) to add new products, or an
-              export / sample-template file (one row per variant) to add and update them.
+              Download the AllBoutiqs listing sheet, fill one row per product (other colours as 1A, 1B...) and
+              upload it to add new products. An Export file (one row per variant) adds and updates them.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             {!vendorId && (
               <div className="space-y-1.5">
-                <Label className="text-xs">Boutique for a listing sheet</Label>
+                <Label className="text-xs">Boutique (filled in the listing sheet, and used for its upload)</Label>
                 <Select value={listingVendorId} onValueChange={setListingVendorId}>
                   <SelectTrigger>
                     <SelectValue />
@@ -297,8 +322,8 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" onClick={downloadSample} className="gap-2">
-                <Download className="h-4 w-4" /> Sample Template
+              <Button variant="outline" onClick={downloadSample} disabled={downloading} className="gap-2">
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Listing Sheet
               </Button>
               <Button variant="outline" onClick={downloadCurrent} className="gap-2">
                 <Download className="h-4 w-4" /> Export Current
