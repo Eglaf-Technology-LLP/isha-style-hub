@@ -90,6 +90,16 @@ export function BoutiqueBoards({
   );
   if (live.length === 0) return null;
   const cardWidth = Math.round(width * 0.78);
+  // Two rows that swipe together (website 68480bf): the top row has the
+  // first half of the boutiques, the bottom row the rest, so each row reads
+  // left to right. Under 4 boutiques a single row looks better.
+  const half = Math.ceil(live.length / 2);
+  const columns =
+    live.length >= 4
+      ? Array.from({ length: half }, (_, i) =>
+          [live[i], live[i + half]].filter(Boolean),
+        )
+      : live.map(x => [x]);
 
   return (
     <View style={styles.boards}>
@@ -111,15 +121,19 @@ export function BoutiqueBoards({
         snapToInterval={cardWidth + 12}
         contentContainerStyle={styles.boardsRow}
       >
-        {live.map(({ b, pieces, cover }) => (
-          <BoutiqueBoard
-            key={b.id}
-            boutique={b}
-            pieces={pieces}
-            cover={b.banner_url || cover}
-            width={cardWidth}
-            onPress={() => go(`/store/${b.slug}`)}
-          />
+        {columns.map(column => (
+          <View key={column[0].b.id} style={styles.boardsColumn}>
+            {column.map(({ b, pieces, cover }) => (
+              <BoutiqueBoard
+                key={b.id}
+                boutique={b}
+                pieces={pieces}
+                cover={b.banner_url || cover}
+                width={cardWidth}
+                onPress={() => go(`/store/${b.slug}`)}
+              />
+            ))}
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -316,6 +330,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   boardsRow: { gap: 12, paddingHorizontal: 16 },
+  boardsColumn: { gap: 12 },
   board: { overflow: 'hidden', backgroundColor: colors.maroonDeep },
   boardText: {
     position: 'absolute',
