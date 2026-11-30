@@ -129,4 +129,11 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // PushMessagingService.kt extends React Native Firebase's messaging
+    // service, so the app compiles against Firebase Messaging too. The same
+    // BOM as @react-native-firebase/app 27.1.1 (its package.json
+    // sdkVersions.android.firebase); change both together.
+    implementation platform("com.google.firebase:firebase-bom:35.0.2")
+    implementation "com.google.firebase:firebase-messaging"
 }

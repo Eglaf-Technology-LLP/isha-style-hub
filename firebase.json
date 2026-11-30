@@ -1,6 +1,12 @@
 {
   "react-native": {
     "messaging_android_notification_channel_id": "order_updates",
-    "messaging_android_notification_color": "@color/maroon"
+    "messaging_android_notification_color": "@color/maroon",
+    "messaging_ios_foreground_presentation_options": [
+      "badge",
+      "sound",
+      "list",
+      "banner"
+    ]
   }
 }
