@@ -4926,6 +4926,7 @@ export type Database = {
           p_scope_category?: string
           p_scope_vendor?: string
           p_search?: string
+          p_seed?: string
           p_sizes?: string[]
           p_sort?: string
           p_with_facets?: boolean

@@ -28,3 +28,12 @@ export function seededRank(seed: string, key: string): number {
   h ^= h >>> 16;
   return h >>> 0;
 }
+
+// A new random seed each time the site is loaded (a refresh); the same one
+// while the customer moves around inside the shop, so "Load more" and the
+// Back button keep the order they had.
+export const PAGE_LOAD_SEED = newSeed();
+
+export function newSeed(): string {
+  return Math.random().toString(36).slice(2, 10);
+}

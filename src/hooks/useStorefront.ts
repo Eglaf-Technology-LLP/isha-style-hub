@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mapDbVariant, Product, ProductVariant } from "@/hooks/useProducts";
-import { seededRank } from "@/lib/shuffleArray";
+import { newSeed, seededRank } from "@/lib/shuffleArray";
 
 // Storefront data: what shoppers can see (live, approved products from
 // approved boutiques). The database filters, sorts and counts, and sends only
@@ -199,7 +199,7 @@ export function useLiveBoutiques() {
   const summary = useStoreSummary();
   const ready = boutiques.isSuccess && summary.isSuccess;
   // One seed per visit (each time the page opens).
-  const [seed] = useState(() => Math.random().toString(36).slice(2));
+  const [seed] = useState(newSeed);
   const data = useMemo((): LiveBoutique[] => {
     if (!ready) return [];
     const live = summary.data!.boutiques;
@@ -222,12 +222,15 @@ export interface StoreHome {
 }
 
 // The home page rows in one call (storefront_home: New arrivals, a random
-// Handpicked mix, On sale, up to 10 random video reels). Kept for the visit,
-// so the random rows don't reshuffle while the page is open.
+// Handpicked mix, On sale, up to 10 random video reels). Fetched once per
+// page load: the random rows get new pieces on a refresh, not each time the
+// customer comes back to the home page (client, 30 Nov 2026) - and coming
+// back costs no call. Use useVisitOrder for a new order on each visit.
 export function useStoreHome() {
   return useQuery({
     queryKey: ["storefront", "home"],
-    staleTime: STALE,
+    staleTime: Infinity,
+    gcTime: Infinity,
     queryFn: async (): Promise<StoreHome> => {
       const { data, error } = await supabase.rpc("storefront_home");
       if (error) throw error;
@@ -241,6 +244,13 @@ export function useStoreHome() {
       };
     },
   });
+}
+
+// The same pieces in a new order each time the page opens (a visit), and
+// that order kept while it is open. Done in the browser: no call.
+export function useVisitOrder<T extends { id: string }>(items: T[]): T[] {
+  const [seed] = useState(newSeed);
+  return useMemo(() => [...items].sort((a, b) => seededRank(seed, a.id) - seededRank(seed, b.id)), [items, seed]);
 }
 
 // The 12 newest pieces (e.g. under an empty wishlist).

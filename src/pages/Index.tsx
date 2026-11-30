@@ -11,15 +11,16 @@ import { BudgetTiles } from "@/components/storefront/home/BudgetTiles";
 import { PromiseBand } from "@/components/storefront/home/PromiseBand";
 import { SellBand } from "@/components/storefront/home/SellBand";
 import { ProductRail } from "@/components/storefront/ProductRail";
-import { useStoreHome } from "@/hooks/useStorefront";
+import { useStoreHome, useVisitOrder } from "@/hooks/useStorefront";
 
 export default function Index() {
   // The rows come from the database in one call (storefront_home), not the
-  // whole catalogue. "Handpicked" is a fresh mix on every visit (there's no
-  // best-seller data to rank by yet).
+  // whole catalogue. "Handpicked" is a random mix (there's no best-seller
+  // data to rank by yet): new pieces on every refresh, the same pieces in a
+  // new order each time the customer comes back to the home page.
   const { data: home, isLoading } = useStoreHome();
   const newest = home?.newest ?? [];
-  const handpicked = home?.handpicked ?? [];
+  const handpicked = useVisitOrder(home?.handpicked ?? []);
   const onSale = home?.sale ?? [];
 
   return (
