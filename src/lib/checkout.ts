@@ -296,7 +296,7 @@ export async function checkCoupon(
     coveredSubtotal = covered.coveredSubtotal;
   }
   if (coveredSubtotal < coupon.min_order_amount) {
-    const amt = `₹${coupon.min_order_amount.toLocaleString('en-IN')}`;
+    const amt = formatINR(coupon.min_order_amount);
     return {
       coupon: null,
       error: `Minimum order of ${amt}${
@@ -668,8 +668,8 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
         kind: 'error',
         message: pricedError
           ? 'Could not save your order. Please try again.'
-          : `Your order now comes to ₹${Number(priced.total).toLocaleString(
-              'en-IN',
+          : `Your order now comes to ${formatINR(
+              priced.total,
             )} - prices changed. Please check your bag and place the order again.`,
       };
     }

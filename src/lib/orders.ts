@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSession } from './auth';
 import type { CustomisationChoice } from './customisation';
 import { formatDateInWords, formatDateTimeInWords } from './dates';
+import { formatMoney } from './format';
 import {
   AWAITING_CONFIRMATION_LABEL,
   buildOrderTimeline,
@@ -431,11 +432,8 @@ export async function cancelParts(
     (n, c) => n + Number(c.refund_charge ?? 0),
     0,
   );
-  const money = (n: number) =>
-    `₹${n.toLocaleString('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+  // ₹1,00,000.00 on every phone (Hermes' toLocaleString varies).
+  const money = formatMoney;
   const walletNote =
     wallet > 0 ? ` ${money(wallet)} has been added to your wallet.` : '';
   const chargeNote =

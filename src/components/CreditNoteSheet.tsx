@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COMPANY } from '@/content/company';
 import { formatDateInWords } from '@/lib/dates';
+import { formatMoney } from '@/lib/format';
 import { invoiceLineDescription } from '@/lib/invoiceLine';
 import { amountInWords } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
@@ -62,11 +63,8 @@ const REASON_LABEL: Record<string, string> = {
   undelivered: 'Not delivered',
 };
 
-const money = (n: number) =>
-  `₹${Number(n).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+// ₹1,00,000.00 on every phone (Hermes' toLocaleString varies; website 9648e74).
+const money = formatMoney;
 
 export function useCreditNotes(vendorOrderId: string, enabled = true) {
   return useQuery({
