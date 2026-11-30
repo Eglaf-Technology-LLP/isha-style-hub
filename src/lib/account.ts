@@ -343,3 +343,40 @@ export function useWallet() {
     },
   });
 }
+
+// ---------- delete account ----------
+// The customer deletes their own account (App Store 5.1.1(v), Google Play).
+// The database function delete_my_account (migration 20261130100000) checks,
+// clears personal data and removes the sign-in in one transaction; orders,
+// invoices and payments are kept unlinked, as tax law requires.
+const DELETE_REFUSED: Record<string, string> = {
+  business_account:
+    'Boutique and team accounts are closed by AllBoutiqs. Please contact us.',
+  active_orders:
+    "You have an order that's still on its way. You can delete your account once it's delivered or cancelled.",
+  active_returns:
+    'You have a return in progress. You can delete your account once it is completed.',
+};
+
+export async function deleteMyAccount(): Promise<{ error: string | null }> {
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) {
+    const known = Object.keys(DELETE_REFUSED).find(k =>
+      error.message?.includes(k),
+    );
+    if (known) return { error: DELETE_REFUSED[known] };
+    // The database doesn't have the function yet (PGRST202).
+    if (error.code === 'PGRST202')
+      return {
+        error:
+          "Account deletion isn't available right now. Please try again later or contact us.",
+      };
+    return {
+      error: friendly(error, "Couldn't delete your account. Please try again."),
+    };
+  }
+  // The user no longer exists, so only this phone's session is cleared; the
+  // SIGNED_OUT event takes the app to Home (SignOutToHome).
+  await supabase.auth.signOut({ scope: 'local' });
+  return { error: null };
+}

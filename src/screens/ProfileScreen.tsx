@@ -12,6 +12,7 @@ import {
   Shield,
   KeyRound,
   MapPin,
+  Trash2,
   Truck,
   UserRound,
   Wallet,
@@ -152,10 +153,28 @@ export default function ProfileScreen() {
             </Touch>
           ))}
           {signedIn ? (
-            <Touch style={styles.row} onPress={confirmSignOut}>
-              <LogOut size={18} color={colors.destructive} strokeWidth={1.6} />
-              <Text style={[styles.label, styles.danger]}>Sign out</Text>
-            </Touch>
+            <>
+              <Touch style={styles.row} onPress={confirmSignOut}>
+                <LogOut
+                  size={18}
+                  color={colors.destructive}
+                  strokeWidth={1.6}
+                />
+                <Text style={[styles.label, styles.danger]}>Sign out</Text>
+              </Touch>
+              {/* App Store 5.1.1(v) / Google Play: deletion inside the app. */}
+              <Touch style={styles.row} onPress={() => go('/account/delete')}>
+                <Trash2
+                  size={18}
+                  color={colors.destructive}
+                  strokeWidth={1.6}
+                />
+                <Text style={[styles.label, styles.danger]}>
+                  Delete account
+                </Text>
+                <ChevronRight size={16} color={colors.mutedForeground} />
+              </Touch>
+            </>
           ) : null}
         </View>
         <CompanyFooter />

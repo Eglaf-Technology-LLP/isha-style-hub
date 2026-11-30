@@ -44,6 +44,7 @@ export type RootParams = {
   MyProfile: undefined;
   Addresses: undefined;
   Wallet: undefined;
+  DeleteAccount: undefined;
   Invoice: { id: string };
   Notifications: undefined;
   Legal: { doc: LegalDocKey };
@@ -84,6 +85,7 @@ export const linking: LinkingOptions<RootParams> = {
       MyProfile: 'account/profile',
       Addresses: 'account/addresses',
       Wallet: 'account/wallet',
+      DeleteAccount: 'account/delete',
       Invoice: 'invoice/:id',
       Notifications: 'notifications',
       Checkout: 'checkout',
@@ -145,11 +147,12 @@ export function useGo() {
         return true;
       }
       const [, section, id] = path.split('/');
-      // /account/profile, /account/addresses, /account/wallet
+      // /account/profile, /account/addresses, /account/wallet, /account/delete
       const ACCOUNT: Record<string, keyof RootParams> = {
         profile: 'MyProfile',
         addresses: 'Addresses',
         wallet: 'Wallet',
+        delete: 'DeleteAccount',
       };
       if (section === 'account' && id && ACCOUNT[id]) {
         navigation.dispatch(StackActions.push(ACCOUNT[id]));

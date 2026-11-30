@@ -23,6 +23,7 @@ import PasswordScreen from '@/screens/PasswordScreen';
 import MyProfileScreen from '@/screens/MyProfileScreen';
 import AddressesScreen from '@/screens/AddressesScreen';
 import WalletScreen from '@/screens/WalletScreen';
+import DeleteAccountScreen from '@/screens/DeleteAccountScreen';
 import InvoiceScreen from '@/screens/InvoiceScreen';
 import NotificationsScreen from '@/screens/NotificationsScreen';
 import LegalScreen from '@/screens/LegalScreen';
@@ -164,6 +165,10 @@ export default function App() {
             <Stack.Screen name="MyProfile" component={MyProfileScreen} />
             <Stack.Screen name="Addresses" component={AddressesScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
+            <Stack.Screen
+              name="DeleteAccount"
+              component={DeleteAccountScreen}
+            />
             <Stack.Screen name="Invoice" component={InvoiceScreen} />
             <Stack.Screen
               name="Notifications"
