@@ -51,9 +51,11 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos of an item you're returning or exchanging.</string>
+	<string>Take photos of an item you're returning or exchanging, or record the unboxing video and photos when you report a problem with an order.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record sound with the unboxing video when you report a problem with an order.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos of an item you're returning or exchanging, or for a review.</string>
+	<string>Choose photos of an item you're returning or exchanging, or for a review, and the unboxing video and photos when you report a problem with an order.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>
