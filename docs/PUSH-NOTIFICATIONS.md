@@ -53,7 +53,9 @@ App behaviour:
    SELECT platform, updated_at FROM public.push_tokens ORDER BY updated_at DESC LIMIT 5;
    ```
 
-Projects: stage `eytbtryvrerjayrrczjf` (app testing), live `whycxtnjhdbewgyugfax` (Live-Vendor owners deploy; the mobile app branch does not).
+Projects: stage `eytbtryvrerjayrrczjf` (app testing), live `whycxtnjhdbewgyugfax`.
+
+Done on 30 Nov 2026 (live at the user's request): stage and live both have send-push and both migrations, and the Vault secrets. Stage has `FIREBASE_SERVICE_ACCOUNT`; **live still needs it** (step 2) before any push goes out. The two migrations are not recorded in `supabase_migrations.schema_migrations` (they are not in the website repo). send-push and these migrations live only in this branch: a website deploy with `functions deploy --prune` would delete send-push.
 
 ## Test (stage, real Android phone)
 
@@ -81,7 +83,8 @@ Then in code:
 
 ## Go-live checklist
 
-- [ ] Live Supabase: steps 1 to 5 above (Live-Vendor owners)
+- [x] Live Supabase: send-push deployed, both migrations, Vault secrets (30 Nov 2026)
+- [ ] Live Supabase: secret `FIREBASE_SERVICE_ACCOUNT` (step 2)
 - [ ] `APP_ENV = 'live'`, versionCode bumped
 - [ ] Play Console > Data safety: device or other IDs (push token), for app functionality
 - [ ] Privacy policy mentions push notifications (website, then `npm run legal:sync`)
