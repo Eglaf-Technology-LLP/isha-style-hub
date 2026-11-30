@@ -102,7 +102,7 @@ export default function ComplaintScreen() {
             ) : (
               "We couldn't email you a confirmation, so please note your ticket number."
             )}{' '}
-            We'll get back to you within 48 hours.
+            We aim to acknowledge within 24 hours and resolve within 7 days.
           </Sans>
           <Button label="Done" onPress={back} style={styles.doneButton} />
         </ScrollView>
@@ -121,8 +121,8 @@ export default function ComplaintScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Sans style={styles.intro}>
-          Tell us what went wrong. You'll get a ticket number by email, and
-          we'll get back to you within 48 hours.
+          Tell us what went wrong. You'll get a ticket number by email. We aim
+          to acknowledge within 24 hours and resolve within 7 days.
         </Sans>
 
         <Field

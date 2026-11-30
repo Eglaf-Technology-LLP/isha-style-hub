@@ -28,7 +28,8 @@ export function CompanyFooter() {
   const care = [
     {
       icon: Phone,
-      text: `Call ${COMPANY.supportPhone}`,
+      // With the hours the line is answered, as the website's footer.
+      text: `Call ${COMPANY.supportPhone} (${COMPANY.callHours})`,
       href: telHref(COMPANY.supportPhone),
     },
     {

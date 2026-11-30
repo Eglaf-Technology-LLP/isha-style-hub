@@ -518,7 +518,8 @@ export default function CheckoutScreen() {
         </View>
 
         <View style={styles.block}>
-          <Eyebrow style={styles.head}>Coupon</Eyebrow>
+          {/* "Coupon code" - there are no gift cards (website d2f6850). */}
+          <Eyebrow style={styles.head}>Coupon code</Eyebrow>
           {coupon ? (
             <View style={styles.applied}>
               <Tag size={15} color={colors.success} />
@@ -544,6 +545,7 @@ export default function CheckoutScreen() {
                 autoCapitalize="characters"
                 autoCorrect={false}
                 placeholder="Enter coupon code"
+                accessibilityLabel="Coupon code"
                 placeholderTextColor={colors.mutedForeground}
                 style={[styles.input, styles.flex1]}
                 onSubmitEditing={applyCoupon}
