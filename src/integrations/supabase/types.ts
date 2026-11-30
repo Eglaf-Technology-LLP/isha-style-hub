@@ -4166,6 +4166,7 @@ export type Database = {
           is_trusted: boolean
           is_verified: boolean
           logo_url: string | null
+          mobile_banner_url: string | null
           name: string
           owner_user_id: string | null
           pan_number: string | null
@@ -4205,6 +4206,7 @@ export type Database = {
           is_trusted?: boolean
           is_verified?: boolean
           logo_url?: string | null
+          mobile_banner_url?: string | null
           name: string
           owner_user_id?: string | null
           pan_number?: string | null
@@ -4244,6 +4246,7 @@ export type Database = {
           is_trusted?: boolean
           is_verified?: boolean
           logo_url?: string | null
+          mobile_banner_url?: string | null
           name?: string
           owner_user_id?: string | null
           pan_number?: string | null
