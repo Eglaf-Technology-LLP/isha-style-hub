@@ -1,7 +1,9 @@
-"""Turn the website's policy and info pages (Live-Vendor JSX) into plain data for the app.
+"""Turn the website's policy and info pages (JSX) into plain data for the app.
 
-Run: npm run legal:sync (after `git fetch origin Live-Vendor`). Reads the
-website's files with `git show`, so the app's text is exactly the website's.
+Run: npm run legal:sync (after `git fetch origin`). Reads the website's files
+with `git show` from origin/allboutiqs.com-Main, the live allboutiqs.com
+branch (Live-Vendor until 29 Nov 2026), so the app's text is exactly the
+website's. Another branch: LEGAL_BRANCH=origin/<branch> npm run legal:sync.
 
 Output:
 - src/content/legal.ts: Terms & Conditions, Privacy Policy, Shipping Policy,
@@ -21,7 +23,7 @@ import shutil
 import subprocess
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-BRANCH = "origin/Live-Vendor"
+BRANCH = os.environ.get("LEGAL_BRANCH", "origin/allboutiqs.com-Main")
 
 # key in the app -> the website's page
 PAGES = {
@@ -99,6 +101,11 @@ LEGAL_UPDATED = re.search(r'LEGAL_UPDATED = "([^"]+)"', LEGAL_SRC).group(1)
 STORE_POLICIES_UPDATED = re.search(r'STORE_POLICIES_UPDATED = "([^"]+)"', LEGAL_SRC).group(1)
 CONSTANT_VALUES = {name: str(ts_number(path, name)) for name, path in CONSTANTS.items()}
 CHARGE_FREE = ts_string_list("src/lib/wallet.ts", "CHARGE_FREE_RETURN_REASONS")
+# FAQ: one fixed courier charge per group of categories (src/lib/legal.ts).
+COURIER_RATE_CARD = re.findall(
+    r'charge:\s*"([^"]+)",\s*categories:\s*"([^"]+)"',
+    LEGAL_SRC[LEGAL_SRC.index("export const COURIER_RATE_CARD") :],
+)
 
 
 def company(path):
@@ -221,14 +228,18 @@ def inline(jsx):
 
 
 def blocks(jsx):
-    """Body JSX -> list of {"p": segs} | {"ul": [segs, ...]} | {"grievance": true} | {"complaint": true}."""
+    """Body JSX -> list of {"p": segs} | {"ul": [segs, ...]} | {"q": question} | {"grievance": true} | {"complaint": true}."""
     out = []
     for m in re.finditer(
-        r"<p[^>]*>\s*<RaiseComplaintButton[^>]*/>\s*</p>|<p[^>]*>(.*?)</p>|<ul[^>]*>(.*?)</ul>|<GrievanceContact\s*/>",
+        r"<p[^>]*>\s*<RaiseComplaintButton[^>]*/>\s*</p>|<p[^>]*>(.*?)</p>|<ul[^>]*>(.*?)</ul>|<GrievanceContact\s*/>"
+        r'|<QA\s+q="([^"]*)"\s*>',
         jsx,
         re.S,
     ):
-        if m.group(0).startswith("<p") and "<RaiseComplaintButton" in m.group(0):
+        if m.group(3) is not None:
+            # FAQ: <QA q="..."> - the question; the blocks after it answer it.
+            out.append({"q": entities(m.group(3))})
+        elif m.group(0).startswith("<p") and "<RaiseComplaintButton" in m.group(0):
             out.append({"complaint": True})
         elif m.group(1) is not None:
             out.append({"p": inline(m.group(1))})
@@ -245,14 +256,39 @@ def page(path):
     # JSX kept in a const (Faq: myOrders, shipping, returns) -> put in place.
     for m in re.finditer(r"const (\w+) = \(\s*(<Link[\s\S]*?</Link>)\s*\);", src):
         src = src.replace("{" + m.group(1) + "}", m.group(2))
+    # FAQ helper components (Mail, WhatsApp, Page) -> the plain JSX they render.
+    src = re.sub(
+        r"<Mail\s+to=\{COMPANY\.([\w.]+)\}\s*/>",
+        lambda m: "<a href={`mailto:${COMPANY." + m.group(1) + "}`}>{COMPANY." + m.group(1) + "}</a>",
+        src,
+    )
+    src = re.sub(r'<Mail\s+to="([^"]+)"\s*/>', r'<a href="mailto:\1">\1</a>', src)
+    src = re.sub(
+        r"<WhatsApp\s*/>",
+        'WhatsApp{" "}<a href={COMPANY.whatsappUrl}>{COMPANY.whatsapp}</a>{" "}(WhatsApp only)',
+        src,
+    )
+    src = re.sub(r"<Page(\s+to=[^>]*)>(.*?)</Page>", r"<Link\1>\2</Link>", src, flags=re.S)
+    # FAQ courier charges: {COURIER_RATE_CARD.map((r) => (...))} -> the list.
+    at = src.find("{COURIER_RATE_CARD.map(")
+    if at >= 0:
+        end = at + len(balanced(src, at)) + 2
+        listed = "".join(f'<strong>{charge}</strong> – {cats};{{" "}}' for charge, cats in COURIER_RATE_CARD)
+        src = src[:at] + listed + src[end:]
     sections = []
-    for m in re.finditer(r"id:\s*\"([^\"]+)\",\s*title:\s*\"([^\"]+)\",\s*body:\s*", src):
+    for m in re.finditer(
+        r"id:\s*\"([^\"]+)\",\s*(?:part:\s*\"([^\"]+)\",\s*)?title:\s*\"([^\"]+)\",\s*body:\s*", src
+    ):
         if src[m.end()] == "(":
             body = balanced(src, m.end())
         else:
             # one-element body: body: <p>...</p>,
             body = re.match(r"(<(\w+)[^>]*>.*?</\2>)", src[m.end() :], re.S).group(1)
-        sections.append({"id": m.group(1), "title": m.group(2), "blocks": blocks(body)})
+        section = {"id": m.group(1), "title": entities(m.group(3)), "blocks": blocks(body)}
+        if m.group(2):
+            # Starts a new part of the document ("Part A – For customers").
+            section["part"] = entities(m.group(2))
+        sections.append(section)
     lp = src.index("<LegalPage")
     props = src[lp:]
     eyebrow = entities(re.search(r"eyebrow=\"([^\"]+)\"", props).group(1))
@@ -263,13 +299,16 @@ def page(path):
     updated = {None: LEGAL_UPDATED, "null": None, "STORE_POLICIES_UPDATED": STORE_POLICIES_UPDATED, "LEGAL_UPDATED": LEGAL_UPDATED}[
         upd.group(1) if upd else None
     ]
-    return {"eyebrow": eyebrow, "title": title, "updated": updated, "intro": intro, "sections": sections}
+    doc = {"eyebrow": eyebrow, "title": title, "updated": updated, "intro": intro, "sections": sections}
+    if re.match(r"<LegalPage[^>]*?numbered=\{false\}", props, re.S):
+        doc["numbered"] = False  # FAQ: sections without numbers
+    return doc
 
 
 docs = {key: page(path) for key, path in PAGES.items()}
 
 legal_header = """// AllBoutiqs' policy and info pages, word for word from the website
-// (Live-Vendor src/pages/legal/* and src/pages/info/*), generated by
+// (allboutiqs.com-Main src/pages/legal/* and src/pages/info/*), generated by
 // scripts/legal_from_website.py (npm run legal:sync) - change the website's
 // pages, then regenerate this file rather than editing it.
 // Segments: plain text, {b: bold}, {t: text, href: link (an app path when
@@ -284,6 +323,8 @@ export type Segment =
 export type Block =
   | { p: Segment[] }
   | { ul: Segment[][] }
+  // FAQ: a question; the blocks after it are its answer.
+  | { q: string }
   | { grievance: true }
   | { complaint: true };
 export interface LegalDoc {
@@ -292,7 +333,10 @@ export interface LegalDoc {
   // "Last updated" date; null for About us, Contact us and FAQ.
   updated: string | null;
   intro: Block[];
-  sections: { id: string; title: string; blocks: Block[] }[];
+  // FAQ: sections without numbers.
+  numbered?: false;
+  // part: starts a new part of the document ("Part A – For customers").
+  sections: { id: string; title: string; part?: string; blocks: Block[] }[];
 }
 export type LegalDocKey = keyof typeof LEGAL_DOCS;
 
@@ -317,7 +361,7 @@ legal_body = (
 )
 
 company_src = f"""// AllBoutiqs' own legal and customer-care details - the website's
-// src/lib/company.ts (Live-Vendor), generated by scripts/legal_from_website.py
+// src/lib/company.ts (allboutiqs.com-Main), generated by scripts/legal_from_website.py
 // (npm run legal:sync). Change the website's file, then regenerate.
 
 export const COMPANY = {js(COMPANY)} as const;

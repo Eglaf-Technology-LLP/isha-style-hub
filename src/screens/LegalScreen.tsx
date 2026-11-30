@@ -1,5 +1,5 @@
 import { X } from 'lucide-react-native';
-import { ComponentRef, useRef, useState } from 'react';
+import { ComponentRef, Fragment, useRef, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -105,6 +105,8 @@ export function LegalView({
   onOpenPath: (path: string) => boolean;
 }) {
   const page: LegalDoc = LEGAL_DOCS[kind];
+  // The FAQ's sections aren't numbered (the website's numbered={false}).
+  const numbered = page.numbered !== false;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef<Record<string, number>>({});
   // Read from Admin settings, as on the website.
@@ -160,6 +162,13 @@ export function LegalView({
             </View>
           ))}
         </View>
+      );
+    // FAQ: the question; the blocks after it answer it.
+    if ('q' in b)
+      return (
+        <Text key={i} style={styles.q}>
+          {b.q}
+        </Text>
       );
     // Contact us: "Raise a complaint" opens the complaint form.
     if ('complaint' in b)
@@ -218,36 +227,48 @@ export function LegalView({
       <View style={styles.contents}>
         <Eyebrow style={styles.contentsHead}>Contents</Eyebrow>
         {page.sections.map((s, i) => (
-          <Touch
-            key={s.id}
-            style={styles.contentsRow}
-            onPress={() =>
-              scroll.current?.scrollTo({
-                y: (offsets.current[s.id] ?? 0) - 8,
-                animated: true,
-              })
-            }
-          >
-            <Text style={styles.contentsNum}>{i + 1}.</Text>
-            <Text style={styles.contentsText}>{s.title}</Text>
-          </Touch>
+          <Fragment key={s.id}>
+            {s.part ? <Text style={styles.contentsPart}>{s.part}</Text> : null}
+            <Touch
+              style={styles.contentsRow}
+              onPress={() =>
+                scroll.current?.scrollTo({
+                  y: (offsets.current[s.id] ?? 0) - 8,
+                  animated: true,
+                })
+              }
+            >
+              {numbered ? (
+                <Text style={styles.contentsNum}>{i + 1}.</Text>
+              ) : null}
+              <Text style={styles.contentsText}>{s.title}</Text>
+            </Touch>
+          </Fragment>
         ))}
       </View>
 
       {page.sections.map((s, i) => (
-        <View
-          key={s.id}
-          style={styles.section}
-          onLayout={e => {
-            offsets.current[s.id] = e.nativeEvent.layout.y;
-          }}
-        >
-          <Serif style={styles.h2}>
-            <Text style={styles.num}>{i + 1}. </Text>
-            {s.title}
-          </Serif>
-          {s.blocks.map(renderBlock)}
-        </View>
+        <Fragment key={s.id}>
+          {/* A new part of the document (FAQ: Part A / Part B), as the
+              website's dark band. */}
+          {s.part ? (
+            <View style={styles.partBand}>
+              <Serif style={styles.partText}>{s.part}</Serif>
+            </View>
+          ) : null}
+          <View
+            style={styles.section}
+            onLayout={e => {
+              offsets.current[s.id] = e.nativeEvent.layout.y;
+            }}
+          >
+            <Serif style={styles.h2}>
+              {numbered ? <Text style={styles.num}>{i + 1}. </Text> : null}
+              {s.title}
+            </Serif>
+            {s.blocks.map(renderBlock)}
+          </View>
+        </Fragment>
       ))}
     </ScrollView>
   );
@@ -307,8 +328,33 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.primary,
   },
+  contentsPart: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    color: colors.foreground,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  partBand: {
+    marginTop: 28,
+    marginHorizontal: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: colors.foreground,
+  },
+  partText: { fontSize: 18, color: colors.background },
   section: { paddingHorizontal: 20, paddingTop: 18 },
   h2: { fontSize: 21, marginBottom: 8 },
+  q: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.foreground,
+    marginTop: 8,
+    marginBottom: 4,
+  },
   num: { color: colors.gold },
   p: {
     fontFamily: fonts.sans,

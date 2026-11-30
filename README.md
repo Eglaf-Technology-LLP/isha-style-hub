@@ -50,7 +50,7 @@ Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-
 | Product page, Search, Bag | `src/screens/ProductScreen.tsx`, `SearchScreen.tsx`, `BagScreen.tsx` |
 | Catalogue queries (same as the website's `src/hooks/useStorefront.ts`), Home banner slides (`hero_slides`) | `src/lib/catalog.ts` |
 | Home banner, boutique boards, top strip | `src/components/HeroBanner.tsx`, `HomeExtras.tsx` |
-| Policy and info pages (Terms, Privacy, Shipping, Return & Refund, About us, Contact us, FAQ) and company details, generated from the website by `npm run legal:sync` | `src/content/legal.ts`, `src/content/company.ts`, `src/screens/LegalScreen.tsx` |
+| Policy and info pages (Terms, Privacy, Shipping, Return & Refund, About us, Contact us, FAQ with its Part A / Part B questions) and company details, generated from the website (`allboutiqs.com-Main`) by `npm run legal:sync` | `src/content/legal.ts`, `src/content/company.ts`, `src/screens/LegalScreen.tsx` |
 | Complaint form (`submit-complaint` function, ticket number); the website footer's details at the bottom of Profile | `src/screens/ComplaintScreen.tsx`, `src/components/CompanyFooter.tsx` |
 | Admin settings the wording follows (return window, shipping charged) | `src/lib/settings.ts` |
 | Bag (on the phone) and wishlist (phone + account `wishlists` table when signed in); a customised piece is its own bag line (`lineId`) | `src/lib/stores.ts` |
