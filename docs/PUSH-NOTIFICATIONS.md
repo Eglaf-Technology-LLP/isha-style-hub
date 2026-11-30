@@ -55,7 +55,7 @@ App behaviour:
 
 Projects: stage `eytbtryvrerjayrrczjf` (app testing), live `whycxtnjhdbewgyugfax`.
 
-Done on 30 Nov 2026 (live at the user's request): stage and live both have send-push and both migrations, and the Vault secrets. Stage has `FIREBASE_SERVICE_ACCOUNT`; **live still needs it** (step 2) before any push goes out. The two migrations are not recorded in `supabase_migrations.schema_migrations` (they are not in the website repo). send-push and these migrations live only in this branch: a website deploy with `functions deploy --prune` would delete send-push.
+Done on 30 Nov 2026 (live at the user's request): stage and live both have send-push and both migrations, and the Vault secrets. Both have `FIREBASE_SERVICE_ACCOUNT` (live set 30 Nov 2026; that key was pasted into a chat, so rotate it: step 2, then delete the old key in Google Cloud). The two migrations are not recorded in `supabase_migrations.schema_migrations` (they are not in the website repo). send-push and these migrations live only in this branch: a website deploy with `functions deploy --prune` would delete send-push.
 
 ## Test (stage, real Android phone)
 
@@ -84,7 +84,8 @@ Then in code:
 ## Go-live checklist
 
 - [x] Live Supabase: send-push deployed, both migrations, Vault secrets (30 Nov 2026)
-- [ ] Live Supabase: secret `FIREBASE_SERVICE_ACCOUNT` (step 2)
+- [x] Live Supabase: secret `FIREBASE_SERVICE_ACCOUNT` (30 Nov 2026)
+- [ ] Rotate the Firebase service-account key (the one set on 30 Nov was shared in a chat)
 - [ ] `APP_ENV = 'live'`, versionCode bumped
 - [ ] Play Console > Data safety: device or other IDs (push token), for app functionality
 - [ ] Privacy policy mentions push notifications (website, then `npm run legal:sync`)
