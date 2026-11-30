@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { OCCASIONS } from "@/content/storefront";
-import { categoryCover, useStoreCategories, useStoreSummary } from "@/hooks/useStorefront";
+import { categoryCover, useStoreCategories, useStoreHome, useStoreSummary } from "@/hooks/useStorefront";
 import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
 
@@ -9,9 +9,14 @@ import { BrandPlaceholder } from "../BrandPlaceholder";
 export function OccasionSplit() {
   const categoriesQuery = useStoreCategories();
   const summaryQuery = useStoreSummary();
+  // Each tile shows a random piece of its category, new on every refresh
+  // (client, 30 Nov 2026) - from the home page's own call, no extra one.
+  // Waits for it, so a tile doesn't swap its picture after showing.
+  const homeQuery = useStoreHome();
   // Only tiles whose category has a live piece - an empty one opens a
-  // "0 pieces" page (client, 29 Nov 2026). Nothing until both have loaded.
-  if (!categoriesQuery.isSuccess || !summaryQuery.isSuccess) return null;
+  // "0 pieces" page (client, 29 Nov 2026). Nothing until all have loaded.
+  if (!categoriesQuery.isSuccess || !summaryQuery.isSuccess || homeQuery.isPending) return null;
+  const covers = homeQuery.data?.covers;
   const categories = categoriesQuery.data;
   const summary = summaryQuery.data;
   const tiles = OCCASIONS.map((o) => ({ ...o, category: categories.find((c) => c.slug === o.categorySlug) })).filter(
@@ -42,7 +47,7 @@ export function OccasionSplit() {
             <Link key={t.label} to={`/category/${t.categorySlug}`} className="group">
               <div className="relative aspect-[3/4] overflow-hidden bg-background">
                 <SmartImage
-                  src={categoryCover(t.category!, summary)}
+                  src={covers?.get(t.category!.id) ?? categoryCover(t.category!, summary)}
                   alt={t.label}
                   width={600}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"

@@ -21,6 +21,8 @@ export default function Index() {
   const { data: home, isLoading } = useStoreHome();
   const newest = home?.newest ?? [];
   const handpicked = useVisitOrder(home?.handpicked ?? []);
+  // On sale: a new pick on every refresh, the biggest discount first
+  // (storefront_home; client, 30 Nov 2026).
   const onSale = home?.sale ?? [];
 
   return (

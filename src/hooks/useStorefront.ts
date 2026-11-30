@@ -219,6 +219,8 @@ export interface StoreHome {
   sale: StoreProduct[];
   saleTotal: number;
   reels: StoreProduct[];
+  // One random piece's photo per category id (the occasion tiles).
+  covers: Map<string, string>;
 }
 
 // The home page rows in one call (storefront_home: New arrivals, a random
@@ -234,13 +236,17 @@ export function useStoreHome() {
     queryFn: async (): Promise<StoreHome> => {
       const { data, error } = await supabase.rpc("storefront_home");
       if (error) throw error;
-      const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & { sale_total: number };
+      const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & {
+        sale_total: number;
+        covers?: Record<string, string>;
+      };
       return {
         newest: toStoreProducts(h.newest),
         handpicked: toStoreProducts(h.handpicked),
         sale: toStoreProducts(h.sale),
         saleTotal: Number(h.sale_total) || 0,
         reels: toStoreProducts(h.reels),
+        covers: new Map(Object.entries(h.covers ?? {})),
       };
     },
   });
