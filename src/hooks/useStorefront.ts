@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mapDbVariant, Product, ProductVariant } from "@/hooks/useProducts";
+import { newSeed, seededRank } from "@/lib/shuffleArray";
 
 // Storefront data: what shoppers can see (live, approved products from
 // approved boutiques). The database filters, sorts and counts, and sends only
@@ -187,21 +188,26 @@ export interface LiveBoutique {
 
 // Boutiques shown to shoppers (Boutiques page, home page): only ones with at
 // least one live product - a "0 pieces" boutique makes the shop look empty
-// (client, 24 Nov 2026). Most pieces first; the cover is a product photo for
-// boutiques without a banner. Nothing until both lists have loaded. Admins
-// still see every boutique in the admin panel.
+// (client, 24 Nov 2026). The cover is a product photo for boutiques without
+// a banner. Nothing until both lists have loaded. Admins still see every
+// boutique in the admin panel.
+// Order: a new random order on every visit, so no boutique is always first
+// (client, 30 Nov 2026; it was most pieces first). It is shuffled in the
+// browser - no extra download - and stays put while the page is open.
 export function useLiveBoutiques() {
   const boutiques = useStoreBoutiques();
   const summary = useStoreSummary();
   const ready = boutiques.isSuccess && summary.isSuccess;
+  // One seed per visit (each time the page opens).
+  const [seed] = useState(newSeed);
   const data = useMemo((): LiveBoutique[] => {
     if (!ready) return [];
     const live = summary.data!.boutiques;
     return (boutiques.data ?? [])
       .filter((b) => (live.get(b.id)?.pieces ?? 0) > 0)
       .map((b) => ({ boutique: b, pieces: live.get(b.id)!.pieces, cover: live.get(b.id)!.cover }))
-      .sort((a, b) => b.pieces - a.pieces);
-  }, [ready, boutiques.data, summary.data]);
+      .sort((a, b) => seededRank(seed, a.boutique.id) - seededRank(seed, b.boutique.id));
+  }, [ready, boutiques.data, summary.data, seed]);
   return { data, ready, isLoading: boutiques.isLoading || summary.isLoading };
 }
 
@@ -213,28 +219,44 @@ export interface StoreHome {
   sale: StoreProduct[];
   saleTotal: number;
   reels: StoreProduct[];
+  // One random piece's photo per category id (the occasion tiles).
+  covers: Map<string, string>;
 }
 
 // The home page rows in one call (storefront_home: New arrivals, a random
-// Handpicked mix, On sale, up to 10 random video reels). Kept for the visit,
-// so the random rows don't reshuffle while the page is open.
+// Handpicked mix, On sale, up to 10 random video reels). Fetched once per
+// page load: the random rows get new pieces on a refresh, not each time the
+// customer comes back to the home page (client, 30 Nov 2026) - and coming
+// back costs no call. Use useVisitOrder for a new order on each visit.
 export function useStoreHome() {
   return useQuery({
     queryKey: ["storefront", "home"],
-    staleTime: STALE,
+    staleTime: Infinity,
+    gcTime: Infinity,
     queryFn: async (): Promise<StoreHome> => {
       const { data, error } = await supabase.rpc("storefront_home");
       if (error) throw error;
-      const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & { sale_total: number };
+      const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & {
+        sale_total: number;
+        covers?: Record<string, string>;
+      };
       return {
         newest: toStoreProducts(h.newest),
         handpicked: toStoreProducts(h.handpicked),
         sale: toStoreProducts(h.sale),
         saleTotal: Number(h.sale_total) || 0,
         reels: toStoreProducts(h.reels),
+        covers: new Map(Object.entries(h.covers ?? {})),
       };
     },
   });
+}
+
+// The same pieces in a new order each time the page opens (a visit), and
+// that order kept while it is open. Done in the browser: no call.
+export function useVisitOrder<T extends { id: string }>(items: T[]): T[] {
+  const [seed] = useState(newSeed);
+  return useMemo(() => [...items].sort((a, b) => seededRank(seed, a.id) - seededRank(seed, b.id)), [items, seed]);
 }
 
 // The 12 newest pieces (e.g. under an empty wishlist).

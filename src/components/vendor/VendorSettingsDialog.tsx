@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { Vendor } from "@/hooks/useVendor";
 import { SingleImageDropzone } from "@/components/ImageDropzone";
+import { StoreBannerFields } from "@/components/vendor/StoreBannerFields";
 import { titleCase } from "@/lib/text";
 import { STORE_SHIPPING_RETURNS_ENABLED } from "@/lib/hiddenFeatures";
 import { changedIdentity, findTakenIdentity, firstOnPage, takenMessage, type IdentityField } from "@/lib/vendorIdentity";
@@ -54,6 +55,7 @@ export function VendorSettingsDialog({ open, onOpenChange, vendor, onSaved }: Pr
   });
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [mobileBannerUrl, setMobileBannerUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function VendorSettingsDialog({ open, onOpenChange, vendor, onSaved }: Pr
     });
     setLogoUrl(vendor.logo_url);
     setBannerUrl(vendor.banner_url);
+    setMobileBannerUrl(vendor.mobile_banner_url ?? null);
     setTaken({});
   }, [open, vendor]);
 
@@ -196,6 +199,9 @@ export function VendorSettingsDialog({ open, onOpenChange, vendor, onSaved }: Pr
             : {}),
           logo_url: logoUrl,
           banner_url: bannerUrl,
+          // Sent only when changed, so Save keeps working on a database
+          // without the column yet (migration 20261130120000).
+          ...(mobileBannerUrl !== (vendor.mobile_banner_url ?? null) ? { mobile_banner_url: mobileBannerUrl } : {}),
         })
         .eq("id", vendor.id);
 
@@ -231,10 +237,16 @@ export function VendorSettingsDialog({ open, onOpenChange, vendor, onSaved }: Pr
               <Label>Store logo</Label>
               <SingleImageDropzone folder="vendor-uploads" value={logoUrl} onChange={setLogoUrl} />
             </div>
-            <div className="space-y-2">
-              <Label>Store banner</Label>
-              <SingleImageDropzone folder="vendor-uploads" value={bannerUrl} onChange={setBannerUrl} />
-            </div>
+          </div>
+
+          <div className="rounded-lg border border-border p-4 space-y-3 bg-muted/30">
+            <h4 className="font-semibold">Store banners</h4>
+            <StoreBannerFields
+              bannerUrl={bannerUrl}
+              mobileBannerUrl={mobileBannerUrl}
+              onBannerChange={setBannerUrl}
+              onMobileBannerChange={setMobileBannerUrl}
+            />
           </div>
 
           <div className="space-y-2">

@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { SingleImageDropzone } from "@/components/ImageDropzone";
+import { StoreBannerFields } from "@/components/vendor/StoreBannerFields";
 import { Loader2, ShieldCheck, Truck, Landmark, ExternalLink, FileCheck2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -87,6 +88,7 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
   const [returnsEnabled, setReturnsEnabled] = useState(true);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [mobileBannerUrl, setMobileBannerUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [payoutAccount, setPayoutAccount] = useState<PayoutAccount | null>(null);
   const [ownerProfile, setOwnerProfile] = useState<OwnerProfile | null>(null);
@@ -113,6 +115,7 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
     setReturnsEnabled(vendor.returns_enabled);
     setLogoUrl(vendor.logo_url);
     setBannerUrl(vendor.banner_url);
+    setMobileBannerUrl(vendor.mobile_banner_url ?? null);
     setFieldErrors({});
 
     setLoadingExtra(true);
@@ -228,6 +231,9 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
           returns_enabled: returnsEnabled,
           logo_url: logoUrl,
           banner_url: bannerUrl,
+          // Sent only when changed, so Save keeps working on a database
+          // without the column yet (migration 20261130120000).
+          ...(mobileBannerUrl !== (vendor.mobile_banner_url ?? null) ? { mobile_banner_url: mobileBannerUrl } : {}),
         })
         .eq("id", vendor.id);
       if (error) throw error;
@@ -331,10 +337,14 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
                   <Label>Logo</Label>
                   <SingleImageDropzone folder="vendor-uploads" value={logoUrl} onChange={setLogoUrl} />
                 </div>
-                <div className="space-y-2">
-                  <Label>Banner</Label>
-                  <SingleImageDropzone folder="vendor-uploads" value={bannerUrl} onChange={setBannerUrl} />
-                </div>
+              </div>
+              <div className="mt-4">
+                <StoreBannerFields
+                  bannerUrl={bannerUrl}
+                  mobileBannerUrl={mobileBannerUrl}
+                  onBannerChange={setBannerUrl}
+                  onMobileBannerChange={setMobileBannerUrl}
+                />
               </div>
             </section>
 

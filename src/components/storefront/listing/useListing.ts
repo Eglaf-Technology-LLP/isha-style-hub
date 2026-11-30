@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { STOREFRONT_STALE, toStoreProducts, type StoreProduct } from "@/hooks/useStorefront";
+import { PAGE_LOAD_SEED } from "@/lib/shuffleArray";
 
 // Listing filters, kept in the URL so a filtered page can be shared/bookmarked:
 // ?search= &sort= &min= &max= &cat= &boutique= &size= &color= &availability= &stock=1 &sale=1
@@ -197,6 +198,10 @@ export function useListing(scope: ListingScope, enabled = true) {
         p_limit: LISTING_PAGE,
         p_offset: pageParam,
         p_with_facets: pageParam === 0,
+        // Featured in a new random order on every refresh, one boutique at a
+        // time (no brand in a row), and "Load more" brings the pieces not
+        // shown yet. A boutique's own page keeps its fixed order.
+        p_seed: filters.sort === "featured" && !scope.vendorId ? PAGE_LOAD_SEED : undefined,
       });
       if (error) throw error;
       const r = data as unknown as { total: number; items: unknown; facets: RawFacets | null };

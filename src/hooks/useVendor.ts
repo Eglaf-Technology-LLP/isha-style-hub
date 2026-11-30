@@ -13,6 +13,9 @@ export interface Vendor {
   slug: string;
   logo_url: string | null;
   banner_url: string | null;
+  // Store banner on phones and in the app; null = banner_url. Undefined
+  // until migration 20261130120000 is on the database.
+  mobile_banner_url?: string | null;
   description: string | null;
   contact_email: string | null;
   contact_phone: string | null;

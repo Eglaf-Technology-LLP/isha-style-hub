@@ -47,11 +47,17 @@ export function BoutiqueCard({ boutique, pieces, cover }: { boutique: StoreBouti
   );
 }
 
+// At most this many boutiques on the home page; "All boutiques" has the rest
+// (client, 30 Nov 2026). They come in a random order on every visit, so
+// each visit shows a different 20 once there are more.
+const HOME_BOUTIQUES = 20;
+
 // "Meet the boutiques": the marketplace's independent labels, each with its
 // banner (or a product photo), logo and live piece count.
 export function BoutiqueSpotlight() {
   // Only boutiques with at least one live product.
-  const { data: live } = useLiveBoutiques();
+  const { data: all } = useLiveBoutiques();
+  const live = all.slice(0, HOME_BOUTIQUES);
   if (live.length === 0) return null;
 
   const heading = (

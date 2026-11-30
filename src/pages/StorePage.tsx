@@ -12,6 +12,7 @@ import { useStoreBoutiques, useStoreCategories, useStoreSummary } from "@/hooks/
 import { ProductListing } from "@/components/storefront/listing/ProductListing";
 import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
 import { formatINR } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useStaffRole } from "@/hooks/useStaffRole";
 import { isStaffProductView } from "@/lib/staffMode";
 
@@ -23,6 +24,8 @@ interface StoreVendor {
   description: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  // On phones instead of banner_url (StoreBannerFields.tsx).
+  mobile_banner_url?: string | null;
   is_trusted: boolean;
   is_verified: boolean;
   is_founding: boolean;
@@ -52,16 +55,16 @@ export default function StorePage() {
       if (!slug) return;
       setLoading(true);
       try {
-        const { data: v, error } = await supabase
-          .from("vendors")
-          .select(
-            "id, name, slug, boutique_code, description, logo_url, banner_url, is_trusted, is_verified, is_founding, rating, shipping_flat_rate, free_shipping_threshold, return_window_days"
-          )
-          .eq("slug", slug)
-          .eq("status", "approved")
-          .maybeSingle();
+        const columns =
+          "id, name, slug, boutique_code, description, logo_url, banner_url, is_trusted, is_verified, is_founding, rating, shipping_flat_rate, free_shipping_threshold, return_window_days";
+        const fetchVendor = (cols: string) =>
+          supabase.from("vendors").select(cols).eq("slug", slug).eq("status", "approved").maybeSingle();
+        let { data: v, error } = await fetchVendor(`${columns}, mobile_banner_url`);
+        // A database without migration 20261130120000 has no phone banner
+        // column (42703): load the store without it rather than not at all.
+        if (error?.code === "42703") ({ data: v, error } = await fetchVendor(columns));
         if (error) throw error;
-        setVendor((v as StoreVendor) ?? null);
+        setVendor((v as unknown as StoreVendor) ?? null);
       } catch (e) {
         console.error("store load error:", e);
       } finally {
@@ -121,10 +124,24 @@ export default function StorePage() {
         </p>
       )}
       <main>
-        {/* Banner */}
-        <section className="relative h-56 overflow-hidden bg-maroon-deep md:h-80">
-          {vendor.banner_url ? (
-            <img src={vendor.banner_url} alt={`${vendor.name} banner`} className="h-full w-full object-cover" />
+        {/* Banner. On phones the boutique's phone banner, if it has one, in
+            a box of its own 3:2 shape so a 1080 x 720 photo isn't cut;
+            otherwise the wide banner, as before. */}
+        <section
+          className={cn(
+            "relative overflow-hidden bg-maroon-deep md:aspect-auto md:h-80",
+            vendor.mobile_banner_url ? "aspect-[3/2]" : "h-56",
+          )}
+        >
+          {vendor.banner_url || vendor.mobile_banner_url ? (
+            <picture>
+              {vendor.mobile_banner_url && <source media="(max-width: 767px)" srcSet={vendor.mobile_banner_url} />}
+              <img
+                src={vendor.banner_url || vendor.mobile_banner_url!}
+                alt={`${vendor.name} banner`}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </picture>
           ) : (
             <BrandPlaceholder tone="dark" />
           )}
