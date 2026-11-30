@@ -14,30 +14,7 @@ import { SignOutToHome } from '@/components/SignOutToHome';
 import { ToastHost } from '@/components/ToastHost';
 import { startSession } from '@/lib/auth';
 import { syncWishlist } from '@/lib/stores';
-import BagScreen from '@/screens/BagScreen';
-import BoutiquesScreen from '@/screens/BoutiquesScreen';
-import CategoriesScreen from '@/screens/CategoriesScreen';
-import CategoryScreen from '@/screens/CategoryScreen';
 import HomeScreen from '@/screens/HomeScreen';
-import OrderScreen from '@/screens/OrderScreen';
-import OrdersScreen from '@/screens/OrdersScreen';
-import PasswordScreen from '@/screens/PasswordScreen';
-import MyProfileScreen from '@/screens/MyProfileScreen';
-import AddressesScreen from '@/screens/AddressesScreen';
-import WalletScreen from '@/screens/WalletScreen';
-import DeleteAccountScreen from '@/screens/DeleteAccountScreen';
-import InvoiceScreen from '@/screens/InvoiceScreen';
-import NotificationsScreen from '@/screens/NotificationsScreen';
-import LegalScreen from '@/screens/LegalScreen';
-import CheckoutScreen from '@/screens/CheckoutScreen';
-import ComplaintScreen from '@/screens/ComplaintScreen';
-import OrderPlacedScreen from '@/screens/OrderPlacedScreen';
-import ProductScreen from '@/screens/ProductScreen';
-import ProfileScreen from '@/screens/ProfileScreen';
-import SearchScreen from '@/screens/SearchScreen';
-import SignInScreen from '@/screens/SignInScreen';
-import StoreScreen from '@/screens/StoreScreen';
-import WishlistScreen from '@/screens/WishlistScreen';
 import { colors, fonts } from '@/theme';
 
 const queryClient = new QueryClient({
@@ -51,9 +28,15 @@ startSession();
 // The splash (ivory with the app icon) stays until the first page is drawn,
 // so there's no blank screen after it: hidden when navigation is ready (its
 // first screen mounted, a link or push already read), or after 6 seconds
-// whatever happens.
+// whatever happens (a safety net only - a slow phone's first page can take
+// that long, and hiding earlier would show a blank screen).
+//
+// To keep it short (user, 30 Nov 2026): only Home is loaded with the app;
+// every other screen loads the first time it opens (getComponent below), so
+// start-up doesn't run the code of ~25 screens first. And no fade: the page
+// is already drawn underneath, so the splash just goes (saves 250 ms).
 const hideSplash = () => {
-  BootSplash.hide({ fade: true }).catch(() => undefined);
+  BootSplash.hide({ fade: false }).catch(() => undefined);
 };
 setTimeout(hideSplash, 6000);
 
@@ -116,22 +99,22 @@ function Tabs() {
       />
       <Tab.Screen
         name="Categories"
-        component={CategoriesScreen}
+        getComponent={() => require('@/screens/CategoriesScreen').default}
         options={{ tabBarIcon: icon(LayoutGrid) }}
       />
       <Tab.Screen
         name="Boutiques"
-        component={BoutiquesScreen}
+        getComponent={() => require('@/screens/BoutiquesScreen').default}
         options={{ tabBarIcon: icon(Store) }}
       />
       <Tab.Screen
         name="Wishlist"
-        component={WishlistScreen}
+        getComponent={() => require('@/screens/WishlistScreen').default}
         options={{ tabBarIcon: icon(Heart, true) }}
       />
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
+        getComponent={() => require('@/screens/ProfileScreen').default}
         options={{ tabBarIcon: icon(User) }}
       />
     </Tab.Navigator>
@@ -156,49 +139,91 @@ export default function App() {
             }}
           >
             <Stack.Screen name="Tabs" component={Tabs} />
-            <Stack.Screen name="Product" component={ProductScreen} />
-            <Stack.Screen name="Category" component={CategoryScreen} />
-            <Stack.Screen name="Store" component={StoreScreen} />
+            <Stack.Screen
+              name="Product"
+              getComponent={() => require('@/screens/ProductScreen').default}
+            />
+            <Stack.Screen
+              name="Category"
+              getComponent={() => require('@/screens/CategoryScreen').default}
+            />
+            <Stack.Screen
+              name="Store"
+              getComponent={() => require('@/screens/StoreScreen').default}
+            />
             <Stack.Screen
               name="Search"
-              component={SearchScreen}
+              getComponent={() => require('@/screens/SearchScreen').default}
               options={{ animation: 'fade_from_bottom' }}
             />
             <Stack.Screen
               name="Bag"
-              component={BagScreen}
+              getComponent={() => require('@/screens/BagScreen').default}
               options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="SignIn"
-              component={SignInScreen}
+              getComponent={() => require('@/screens/SignInScreen').default}
               options={{ animation: 'slide_from_bottom' }}
             />
-            <Stack.Screen name="Orders" component={OrdersScreen} />
-            <Stack.Screen name="Order" component={OrderScreen} />
-            <Stack.Screen name="Password" component={PasswordScreen} />
-            <Stack.Screen name="MyProfile" component={MyProfileScreen} />
-            <Stack.Screen name="Addresses" component={AddressesScreen} />
-            <Stack.Screen name="Wallet" component={WalletScreen} />
+            <Stack.Screen
+              name="Orders"
+              getComponent={() => require('@/screens/OrdersScreen').default}
+            />
+            <Stack.Screen
+              name="Order"
+              getComponent={() => require('@/screens/OrderScreen').default}
+            />
+            <Stack.Screen
+              name="Password"
+              getComponent={() => require('@/screens/PasswordScreen').default}
+            />
+            <Stack.Screen
+              name="MyProfile"
+              getComponent={() => require('@/screens/MyProfileScreen').default}
+            />
+            <Stack.Screen
+              name="Addresses"
+              getComponent={() => require('@/screens/AddressesScreen').default}
+            />
+            <Stack.Screen
+              name="Wallet"
+              getComponent={() => require('@/screens/WalletScreen').default}
+            />
             <Stack.Screen
               name="DeleteAccount"
-              component={DeleteAccountScreen}
+              getComponent={() =>
+                require('@/screens/DeleteAccountScreen').default
+              }
             />
-            <Stack.Screen name="Invoice" component={InvoiceScreen} />
+            <Stack.Screen
+              name="Invoice"
+              getComponent={() => require('@/screens/InvoiceScreen').default}
+            />
             <Stack.Screen
               name="Notifications"
-              component={NotificationsScreen}
+              getComponent={() =>
+                require('@/screens/NotificationsScreen').default
+              }
             />
-            <Stack.Screen name="Legal" component={LegalScreen} />
+            <Stack.Screen
+              name="Legal"
+              getComponent={() => require('@/screens/LegalScreen').default}
+            />
             <Stack.Screen
               name="Complaint"
-              component={ComplaintScreen}
+              getComponent={() => require('@/screens/ComplaintScreen').default}
               options={{ animation: 'slide_from_bottom' }}
             />
-            <Stack.Screen name="Checkout" component={CheckoutScreen} />
+            <Stack.Screen
+              name="Checkout"
+              getComponent={() => require('@/screens/CheckoutScreen').default}
+            />
             <Stack.Screen
               name="OrderPlaced"
-              component={OrderPlacedScreen}
+              getComponent={() =>
+                require('@/screens/OrderPlacedScreen').default
+              }
               options={{ gestureEnabled: false, animation: 'fade' }}
             />
           </Stack.Navigator>

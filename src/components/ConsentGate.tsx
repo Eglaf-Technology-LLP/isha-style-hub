@@ -32,6 +32,11 @@ export function ConsentGate() {
     markConsented();
   };
 
+  // Only while the Terms are asked: otherwise its card (SignInScreen's
+  // Checkbox, the policies' text and screen) isn't loaded at every app
+  // start, which keeps the splash short.
+  if (!needed) return null;
+
   return (
     <Modal
       visible={needed}
