@@ -50,7 +50,7 @@ import {
 // (HSN, courier, GST, selling price, product value) are never read.
 // Pure: no database calls. A problem in any row stops its whole product.
 
-type Col =
+export type Col =
   | "sr"
   | "listingType"
   | "sku"
@@ -128,7 +128,7 @@ const COL_BY_HEADER: Record<string, Col> = {
 };
 
 // "Customisation ▼ (own measurements & specific parts)".
-const colForHeader = (key: string): Col | undefined =>
+export const colForHeader = (key: string): Col | undefined =>
   COL_BY_HEADER[key] ?? (/^customisation\b/.test(key) ? "customisation" : undefined);
 
 const COL_LABEL: Record<Col, string> = {
@@ -168,6 +168,24 @@ const COL_LABEL: Record<Col, string> = {
   ai: "AI in photos",
   confirm: "I confirm",
 };
+
+// The sheet's own working-out (grey "AUTOMATIC" boxes; v11's too) - never
+// product data.
+export const AUTOMATIC_HEADERS = new Set([
+  "hsn",
+  "courier",
+  "courier (free delivery)",
+  "discount",
+  "selling price (after discount)",
+  "gst %",
+  "gst",
+  "product value (incl. courier, without gst)",
+  "before gst",
+  "customer",
+  "shows on website as",
+  "status",
+  "image / video folder name",
+]);
 
 const REQUIRED_COLS: Col[] = ["sr", "listingType", "sku", "category", "fabric", "mrp", "dispatchDays", "description"];
 
@@ -236,7 +254,7 @@ interface Row {
   sizes: { size: string; cell: CellValue }[];
 }
 
-interface Columns {
+export interface Columns {
   cols: Partial<Record<Col, number>>;
   sizes: { col: number; size: string }[];
 }
@@ -262,7 +280,7 @@ interface CategoryDefaults {
 const get = (row: Row, col: Col): CellValue => row.cells.get(col) ?? EMPTY;
 const txt = (row: Row, col: Col) => oneLine(get(row, col).text);
 
-function readColumns(ws: WorkSheet, headerRow: number): Columns {
+export function readColumns(ws: WorkSheet, headerRow: number): Columns {
   const { lastCol } = sheetEnd(ws);
   const found: Columns = { cols: {}, sizes: [] };
   for (let c = 0; c <= lastCol; c++) {
