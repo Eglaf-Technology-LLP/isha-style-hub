@@ -9,3 +9,22 @@ export function shuffleArray<T>(items: T[]): T[] {
   }
   return result;
 }
+
+// A random-looking but repeatable rank for `key`: the same seed always gives
+// the same order. Sort by it to shuffle a list once per visit and keep that
+// order while the page is open, even when the data behind it refreshes.
+export function seededRank(seed: string, key: string): number {
+  const s = `${seed}:${key}`;
+  let h = 2166136261; // FNV-1a
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // Final mix, so ids that differ only near the end still land far apart.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}

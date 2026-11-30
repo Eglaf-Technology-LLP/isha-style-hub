@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mapDbVariant, Product, ProductVariant } from "@/hooks/useProducts";
+import { seededRank } from "@/lib/shuffleArray";
 
 // Storefront data: what shoppers can see (live, approved products from
 // approved boutiques). The database filters, sorts and counts, and sends only
@@ -187,21 +188,26 @@ export interface LiveBoutique {
 
 // Boutiques shown to shoppers (Boutiques page, home page): only ones with at
 // least one live product - a "0 pieces" boutique makes the shop look empty
-// (client, 24 Nov 2026). Most pieces first; the cover is a product photo for
-// boutiques without a banner. Nothing until both lists have loaded. Admins
-// still see every boutique in the admin panel.
+// (client, 24 Nov 2026). The cover is a product photo for boutiques without
+// a banner. Nothing until both lists have loaded. Admins still see every
+// boutique in the admin panel.
+// Order: a new random order on every visit, so no boutique is always first
+// (client, 30 Nov 2026; it was most pieces first). It is shuffled in the
+// browser - no extra download - and stays put while the page is open.
 export function useLiveBoutiques() {
   const boutiques = useStoreBoutiques();
   const summary = useStoreSummary();
   const ready = boutiques.isSuccess && summary.isSuccess;
+  // One seed per visit (each time the page opens).
+  const [seed] = useState(() => Math.random().toString(36).slice(2));
   const data = useMemo((): LiveBoutique[] => {
     if (!ready) return [];
     const live = summary.data!.boutiques;
     return (boutiques.data ?? [])
       .filter((b) => (live.get(b.id)?.pieces ?? 0) > 0)
       .map((b) => ({ boutique: b, pieces: live.get(b.id)!.pieces, cover: live.get(b.id)!.cover }))
-      .sort((a, b) => b.pieces - a.pieces);
-  }, [ready, boutiques.data, summary.data]);
+      .sort((a, b) => seededRank(seed, a.boutique.id) - seededRank(seed, b.boutique.id));
+  }, [ready, boutiques.data, summary.data, seed]);
   return { data, ready, isLoading: boutiques.isLoading || summary.isLoading };
 }
 
