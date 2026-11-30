@@ -28,6 +28,7 @@ import {
 import { OrderStatusTimeline } from '@/components/OrderStatusTimeline';
 import { ReturnRequests, ReturnSheet } from '@/components/ReturnSheet';
 import { returnWindow, useReturnRequests } from '@/lib/returns';
+import { useSession } from '@/lib/auth';
 import { Eyebrow, Placeholder, Sans, Touch } from '@/components/ui';
 import { CONFIG } from '@/config';
 import { formatDateInWordsWithDay, formatDateTimeInWords } from '@/lib/dates';
@@ -62,7 +63,11 @@ import { TONE } from './OrdersScreen';
 export default function OrderScreen() {
   const { id } = useParams<'Order'>();
   const go = useGo();
-  const { data: orders, isLoading } = useMyOrders();
+  const { data: orders, isLoading: ordersLoading } = useMyOrders();
+  // Opened from a push or a link at app start: the saved sign-in is still
+  // being read, so the order isn't known yet.
+  const sessionLoading = useSession(st => st.status === 'loading');
+  const isLoading = ordersLoading || sessionLoading;
   const { data: returns = [] } = useReturnRequests(id);
   // Product value / customisation / GST, as checkout showed them.
   const splitGoods = useGoodsSplitter(true);

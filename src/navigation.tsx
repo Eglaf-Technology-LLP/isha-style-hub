@@ -9,8 +9,11 @@ import {
   RouteProp,
 } from '@react-navigation/native';
 import { useCallback } from 'react';
+import { Linking } from 'react-native';
 import { CONFIG } from '@/config';
 import { LEGAL_DOCS, LEGAL_PATHS, LegalDocKey } from '@/content/legal';
+import { notificationPath } from '@/lib/notifications';
+import { initialPush, markPushRead, onPushOpened, PushData } from '@/lib/push';
 
 // The website's path of each policy / info page the app has ("/faq" -> "faq").
 export const LEGAL_DOC_BY_PATH: Record<string, LegalDocKey> =
@@ -54,8 +57,19 @@ export type RootParams = {
   OrderPlaced: { id: string };
 };
 
+// A tapped push notification opens what its bell notice links to: an order
+// notice opens that order, anything else the bell. The notice is read.
+function pushUrl(d: PushData): string {
+  if (d.notificationId) markPushRead(d.notificationId);
+  const path = notificationPath(d.link);
+  return path?.startsWith('/order/')
+    ? `allboutiqs://${path.slice(1)}`
+    : 'allboutiqs://notifications';
+}
+
 // https://allboutiqs.com/product/<id> (and allboutiqs://...) open the same
-// screen in the app - the website's own URLs.
+// screen in the app - the website's own URLs. A push notification opened
+// from the tray goes the same way (getInitialURL / subscribe below).
 export const linking: LinkingOptions<RootParams> = {
   prefixes: [
     CONFIG.siteUrl,
@@ -101,6 +115,22 @@ export const linking: LinkingOptions<RootParams> = {
     const page = path.replace(/^\/+/, '').split(/[?#]/)[0];
     const doc = LEGAL_DOC_BY_PATH[`/${page}`];
     return getStateFromPath(doc ? `legal/${doc}` : path, options);
+  },
+  // Started from a link, else from a push notification (app was closed).
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    if (url) return url;
+    const push = await initialPush();
+    return push ? pushUrl(push) : null;
+  },
+  // Links and pushes tapped while the app is running in the background.
+  subscribe(listener) {
+    const link = Linking.addEventListener('url', ({ url }) => listener(url));
+    const stopPush = onPushOpened(d => listener(pushUrl(d)));
+    return () => {
+      link.remove();
+      stopPush();
+    };
   },
 };
 

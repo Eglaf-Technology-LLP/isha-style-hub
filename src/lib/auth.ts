@@ -1,5 +1,6 @@
 import type { AuthError, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { unregisterPushToken } from './push';
 import { supabase } from './supabase';
 
 // Customer sign-in for the app - the same three ways as the website
@@ -352,7 +353,12 @@ export function startSession() {
   });
 }
 
-export const signOut = () => supabase.auth.signOut();
+// The phone stops getting this account's push notifications first (that
+// needs the session).
+export async function signOut() {
+  await unregisterPushToken();
+  return supabase.auth.signOut();
+}
 
 // ---------- the other email / mobile number (My profile) ----------
 // Registered with a mobile number: the email is added / changed here.

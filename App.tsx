@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { tap } from '@/lib/haptics';
 import { linking, RootParams, TabParams } from '@/navigation';
 import { ConsentGate } from '@/components/ConsentGate';
+import { PushPrompt } from '@/components/PushPrompt';
 import { SignOutToHome } from '@/components/SignOutToHome';
 import { ToastHost } from '@/components/ToastHost';
 import { startSession } from '@/lib/auth';
@@ -188,6 +189,7 @@ export default function App() {
             />
           </Stack.Navigator>
           <ConsentGate />
+          <PushPrompt />
           <SignOutToHome />
         </NavigationContainer>
         <ToastHost />

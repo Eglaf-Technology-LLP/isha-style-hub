@@ -10,6 +10,8 @@ import os
 
 from PIL import Image, ImageChops
 
+from monogram import monogram_mask
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IVORY = (0xFC, 0xFB, 0xF8)
 MAROON = (0x4E, 0x1D, 0x13)  # ink of the Android ic_launcher / splash_logo
@@ -30,31 +32,9 @@ def bbox_ratio(path, bg):
     return (box[2] - box[0]) / w, (box[3] - box[1]) / h, box
 
 
-# 1. The monogram, as an alpha mask, from the black-on-white wordmark logo.
-logo = Image.open("assets/logo.png").convert("RGBA").getchannel("A")  # ink = alpha
-W, H = logo.size
-dark = logo.point(lambda v: 255 if v > 128 else 0)
-cols = [dark.crop((x, 0, x + 1, H)).getbbox() is not None for x in range(W)]
-# first run of 12+ empty columns after the mark starts = gap before "AllBoutiqs"
-start = cols.index(True)
-x, gap_at = start, None
-while x < W:
-    if not any(cols[x:x + 12]):
-        gap_at = x
-        break
-    x += 1
-assert gap_at and gap_at < W * 0.45, gap_at
-region = logo.crop((0, 0, gap_at, H))
-# alpha = coverage; drop faint specks
-alpha = region.point(lambda v: 0 if v < 12 else v)
-mbox = alpha.getbbox()
-alpha = alpha.crop(mbox)
-print("monogram from logo.png:", mbox, "size", alpha.size)
-
-# Upscale the mask once (high quality) and reuse it for every size.
-MASTER = 2048
-scale = MASTER / max(alpha.size)
-master = alpha.resize((round(alpha.size[0] * scale), round(alpha.size[1] * scale)), Image.LANCZOS)
+# 1. The monogram, as an alpha mask, from the black-on-white wordmark logo
+# (scripts/monogram.py, shared with the Android notification icon).
+master = monogram_mask()
 
 
 def mark_on(canvas_px, width_ratio, bg):

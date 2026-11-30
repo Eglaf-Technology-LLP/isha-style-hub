@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "790917306769",
+    "project_id": "allboutiqs",
+    "storage_bucket": "allboutiqs.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:790917306769:android:6a633679a6670dc37e6230",
+        "android_client_info": {
+          "package_name": "com.allboutiqs.marketplace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBzkaq-5KaSY4Jpnpbmt9me4hCdcr-wKM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -111,3 +111,9 @@ verify_jwt = true
 # against vendor_order_acceptance_tokens before any status change.
 [functions.accept-vendor-order]
 verify_jwt = false
+
+# Push notifications (mobile app): called only by the database
+# (push_new_notification trigger, through invoke_edge_function) with the
+# service-role key; any other token is rejected in the function.
+[functions.send-push]
+verify_jwt = true
