@@ -1,20 +1,29 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { categoryCover, useStoreCategories, useStoreSummary } from "@/hooks/useStorefront";
+import { categoryCover, useStoreCategories, useStoreHome, useStoreSummary } from "@/hooks/useStorefront";
 import { SectionHeading } from "../SectionHeading";
 import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
 
 // "Shop by category": the categories the admin picked for the home page
 // (Admin > Categories), each in an Indian arch frame, using its own image,
-// else a product photo from it, else the pattern design.
+// else a random piece's photo from it, new on every refresh (client, 30 Nov
+// 2026), else the pattern design.
 export function CategoryArches() {
   const { data: all = [] } = useStoreCategories();
   const categories = all.filter((c) => c.show_on_home !== false);
   const { data: summary } = useStoreSummary();
+  // The random photos come with the home page's own call (no extra one).
+  // Until it answers, an arch without its own image stays plain rather
+  // than showing one photo and then swapping it.
+  const homeQuery = useStoreHome();
   if (categories.length === 0) return null;
 
   const count = (id: string) => summary?.categories.get(id)?.pieces ?? 0;
+  // A second random pick, so the categories that are also in "Dressed for
+  // every moment" (covers) don't show the same photo twice; then the newest
+  // piece's photo if the home call failed.
+  const randomCover = (id: string) => homeQuery.data?.archCovers.get(id) ?? homeQuery.data?.covers.get(id);
 
   return (
     <section className="py-16 md:py-24">
@@ -24,13 +33,15 @@ export function CategoryArches() {
           {categories.map((c) => (
             <Link key={c.id} to={`/category/${c.slug}`} className="group w-[42vw] shrink-0 snap-start sm:w-auto">
               <div className="arch relative aspect-[3/4] overflow-hidden bg-ivory ring-1 ring-gold/30 ring-offset-4 ring-offset-background">
-                <SmartImage
-                  src={categoryCover(c, summary)}
-                  alt={c.name}
-                  width={600}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
-                  fallback={<BrandPlaceholder label={c.name} />}
-                />
+                {(c.image_url || !homeQuery.isPending) && (
+                  <SmartImage
+                    src={c.image_url || randomCover(c.id) || categoryCover(c, summary)}
+                    alt={c.name}
+                    width={600}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
+                    fallback={<BrandPlaceholder label={c.name} />}
+                  />
+                )}
               </div>
               <div className="mt-5 text-center">
                 <p className="font-serif text-xl group-hover:text-primary">{c.name}</p>
