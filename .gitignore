@@ -55,6 +55,11 @@ yarn-error.log
 
 # Bundle artifact
 *.jsbundle
+# The Android JS bundle made by hand (react-native bundle --bundle-output
+# android/app/src/main/assets/index.android.bundle) for a debug APK without
+# Metro. Release builds make their own (npm run apk / npm run aab).
+android/app/src/main/assets/index.android.bundle
+android/app/src/main/assets/index.android.bundle.map
 
 # Ruby / CocoaPods
 **/Pods/
