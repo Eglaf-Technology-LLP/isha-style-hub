@@ -90,11 +90,15 @@ export interface BudgetTile {
   max?: number;
 }
 
+// Home "Shop by budget" tiles, the price buttons in the shop filters and
+// the first price link in the header menu (client, 30 Nov 2026). A
+// no-break space ( ) before each dash, so a range that wraps always
+// breaks after the dash, never before it.
 export const BUDGETS: BudgetTile[] = [
-  { label: "Under ₹1,999", note: "Everyday finds", max: 1999 },
-  { label: "₹2,000 – ₹4,999", note: "Festive favourites", min: 2000, max: 4999 },
-  { label: "₹5,000 – ₹9,999", note: "Occasion wear", min: 5000, max: 9999 },
-  { label: "₹10,000 & above", note: "Luxe & bridal", min: 10000 },
+  { label: "Up to ₹5,999", note: "Everyday finds", max: 5999 },
+  { label: "₹6,000 – ₹19,999", note: "Festive favourites", min: 6000, max: 19999 },
+  { label: "₹20,000 – ₹49,999", note: "Occasion wear", min: 20000, max: 49999 },
+  { label: "₹50,000 & above", note: "Luxe & bridal", min: 50000 },
 ];
 
 export function budgetHref(b: BudgetTile): string {

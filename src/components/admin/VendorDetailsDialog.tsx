@@ -28,6 +28,8 @@ import { PanCardButton, VendorKycSection } from "./VendorKycSection";
 import { formatDate } from "@/lib/dates";
 import { businessTypeLabel, isValidGstin } from "@/lib/vendorKyc";
 import { titleCase } from "@/lib/text";
+import { VENDOR_DETAILS_PAYOUT_STATUS_ENABLED } from "@/lib/hiddenFeatures";
+import { useShown } from "@/hooks/useSuperAdmin";
 import { changedIdentity, findTakenIdentity, firstOnPage, takenByAnotherMessage } from "@/lib/vendorIdentity";
 
 interface PayoutAccount {
@@ -37,11 +39,6 @@ interface PayoutAccount {
   bank_name: string | null;
   business_type: string;
   razorpay_account_id: string | null;
-}
-
-interface OwnerProfile {
-  full_name: string | null;
-  phone: string | null;
 }
 
 interface Props {
@@ -91,8 +88,9 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
   const [mobileBannerUrl, setMobileBannerUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [payoutAccount, setPayoutAccount] = useState<PayoutAccount | null>(null);
-  const [ownerProfile, setOwnerProfile] = useState<OwnerProfile | null>(null);
   const [loadingExtra, setLoadingExtra] = useState(false);
+  // Hidden for admins since 30 Nov 2026; a super admin still sees it.
+  const showPayoutStatus = useShown(VENDOR_DETAILS_PAYOUT_STATUS_ENABLED);
 
   useEffect(() => {
     if (!open) return;
@@ -119,20 +117,15 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
     setFieldErrors({});
 
     setLoadingExtra(true);
-    Promise.all([
-      supabase
-        .from("vendor_payout_accounts")
-        .select("account_holder_name, bank_account_number, bank_ifsc, bank_name, business_type, razorpay_account_id")
-        .eq("vendor_id", vendor.id)
-        .maybeSingle(),
-      vendor.owner_user_id
-        ? supabase.from("profiles").select("full_name, phone").eq("user_id", vendor.owner_user_id).maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]).then(([payoutRes, profileRes]) => {
-      setPayoutAccount((payoutRes.data as PayoutAccount) ?? null);
-      setOwnerProfile((profileRes.data as OwnerProfile) ?? null);
-      setLoadingExtra(false);
-    });
+    supabase
+      .from("vendor_payout_accounts")
+      .select("account_holder_name, bank_account_number, bank_ifsc, bank_name, business_type, razorpay_account_id")
+      .eq("vendor_id", vendor.id)
+      .maybeSingle()
+      .then((payoutRes) => {
+        setPayoutAccount((payoutRes.data as PayoutAccount) ?? null);
+        setLoadingExtra(false);
+      });
   }, [open, vendor]);
 
   // Contact email / phone, GST and PAN problems, under the field - including
@@ -292,14 +285,16 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
                   value={vendor.approved_at ? formatDate(new Date(vendor.approved_at)) : "Not yet approved"}
                 />
                 <Field label="Rating" value={vendor.rating != null ? `${vendor.rating.toFixed(1)} / 5` : "No ratings yet"} />
-                <Field
-                  label="Payout Account"
-                  value={
-                    <span className="capitalize">
-                      {vendor.payout_account_status.replace(/_/g, " ")}
-                    </span>
-                  }
-                />
+                {showPayoutStatus && (
+                  <Field
+                    label="Payout Account"
+                    value={
+                      <span className="capitalize">
+                        {vendor.payout_account_status.replace(/_/g, " ")}
+                      </span>
+                    }
+                  />
+                )}
                 <Field
                   label="Shiprocket Pickup"
                   value={
@@ -312,15 +307,17 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
                     )
                   }
                 />
+                {/* The bank account number, in place of the login's name, which
+                    showed "Not linked" for every boutique (client, 30 Nov 2026). */}
                 <Field
-                  label="Account Holder"
+                  label="Account Number"
                   value={
                     loadingExtra ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : ownerProfile?.full_name ? (
-                      `${ownerProfile.full_name}${ownerProfile.phone ? ` · ${ownerProfile.phone}` : ""}`
+                    ) : payoutAccount?.bank_account_number ? (
+                      <span className="font-mono">{payoutAccount.bank_account_number}</span>
                     ) : (
-                      "Not linked"
+                      "Not submitted yet"
                     )
                   }
                 />

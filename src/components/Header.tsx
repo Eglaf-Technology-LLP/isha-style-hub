@@ -38,6 +38,7 @@ import { useHomePath } from "@/hooks/useHomePath";
 import { useLiveProductCount } from "@/hooks/useLiveProductCount";
 import { SignInSecurityDialog } from "@/components/auth/SignInSecurity";
 import { cn } from "@/lib/utils";
+import { BUDGETS } from "@/content/storefront";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 
 type MenuKey = string | null;
@@ -530,7 +531,7 @@ function CategoryMega({
       <MegaColumn title={`Shop ${category.name}`}>
         <MegaLink to={base}>All {category.name}</MegaLink>
         <MegaLink to={`${base}?sort=newest`}>New arrivals</MegaLink>
-        <MegaLink to={`${base}?max=1999`}>Under ₹1,999</MegaLink>
+        <MegaLink to={`${base}?max=${BUDGETS[0].max}`}>{BUDGETS[0].label}</MegaLink>
         <MegaLink to={`${base}?sale=1`}>On sale</MegaLink>
         <MegaLink to={`${base}?availability=ready`}>Ready to ship</MegaLink>
         <MegaLink to={`${base}?availability=made-to-order`}>Made to order</MegaLink>

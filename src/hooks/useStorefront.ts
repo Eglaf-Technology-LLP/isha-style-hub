@@ -221,6 +221,9 @@ export interface StoreHome {
   reels: StoreProduct[];
   // One random piece's photo per category id (the occasion tiles).
   covers: Map<string, string>;
+  // Another random photo per category id, for "Shop by category" (migration
+  // 20261130130000; empty before it, when the arches use `covers`).
+  archCovers: Map<string, string>;
 }
 
 // The home page rows in one call (storefront_home: New arrivals, a random
@@ -239,6 +242,7 @@ export function useStoreHome() {
       const h = data as unknown as Record<"newest" | "handpicked" | "sale" | "reels", unknown> & {
         sale_total: number;
         covers?: Record<string, string>;
+        arch_covers?: Record<string, string>;
       };
       return {
         newest: toStoreProducts(h.newest),
@@ -247,6 +251,7 @@ export function useStoreHome() {
         saleTotal: Number(h.sale_total) || 0,
         reels: toStoreProducts(h.reels),
         covers: new Map(Object.entries(h.covers ?? {})),
+        archCovers: new Map(Object.entries(h.arch_covers ?? {})),
       };
     },
   });
