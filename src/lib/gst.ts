@@ -53,7 +53,36 @@ export function gstBreakdown(rule: GstRule | null | undefined, value: number): G
   return { rate, gst: Math.round((price - value) * 100) / 100, price };
 }
 
+// The Product Value (excl. GST) for a boutique that gives its full price
+// (the listing sheet's MRP, GST included): the value whose database price
+// (price_with_gst) is this price - or, when the paise don't allow it
+// (values step by 1.05 / 1.18 paise), the nearest one below it, never above
+// the boutique's MRP. null when no value comes within ₹1: a price just above
+// the GST band has no value of its own (5% / 18% at ₹2,500 before GST:
+// ₹2,626 - ₹2,950).
+export function valueForCustomerPrice(
+  rule: GstRule | null | undefined,
+  price: number,
+): { value: number; price: number } | null {
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const rate = gstRateForInclusive(rule, price);
+  const guess = Math.round((price * 100) / (1 + rate / 100));
+  let best: { value: number; price: number } | null = null;
+  for (const paise of [guess, guess - 1, guess + 1, guess - 2]) {
+    const value = paise / 100;
+    const b = gstBreakdown(rule, value);
+    if (!b) continue;
+    if (Math.abs(b.price - price) < 0.005) return { value, price: b.price };
+    if (b.price < price && price - b.price <= 1 && (!best || b.price > best.price)) best = { value, price: b.price };
+  }
+  return best;
+}
+
 let cached: Promise<Map<string, GstRule | null>> | null = null;
+
+// Each category's GST rule, outside React (the same cached lookup as
+// useCategoryGstRules).
+export const loadCategoryGstRules = () => loadRules();
 
 function loadRules() {
   cached ??= Promise.resolve(
