@@ -600,6 +600,24 @@ export function invoiceState(
   return 'ready';
 }
 
+// Whether a part has an invoice issued (a cancelled part keeps the one it
+// shipped with; website 5b30979). Only asked for cancelled parts.
+export function useIssuedInvoice(vendorOrderId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['issued-invoice', vendorOrderId],
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('invoices')
+        .select('id')
+        .eq('vendor_order_id', vendorOrderId)
+        .limit(1);
+      return (data ?? []).length > 0;
+    },
+  });
+}
+
 // ---------- reorder (src/lib/reorderAvailability.ts) ----------
 
 const UUID_RE =

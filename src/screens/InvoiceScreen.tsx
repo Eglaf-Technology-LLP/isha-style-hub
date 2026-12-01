@@ -11,7 +11,8 @@ import { Eyebrow, Sans, Serif } from '@/components/ui';
 import { COMPANY } from '@/content/company';
 import { formatDateInWords } from '@/lib/dates';
 import { formatMoney } from '@/lib/format';
-import { invoiceLineDescription } from '@/lib/invoiceLine';
+import { invoiceLineName } from '@/lib/invoiceLine';
+import { itemOptionsLabel } from '@/lib/itemOptions';
 import { amountInWords } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
 import { useParams } from '@/navigation';
@@ -55,6 +56,7 @@ interface Invoice {
 interface Line {
   line_no: number;
   description: string;
+  variant_title?: string | null;
   hsn_code: string | null;
   size: string | null;
   color: string | null;
@@ -71,6 +73,18 @@ interface Line {
 
 // ₹1,00,000.00 on every phone (Hermes' toLocaleString varies; website 9648e74).
 const money = formatMoney;
+// The website's src/lib/ewayBill.ts: "1234 5678 9012", and which parcel.
+const formatEwbNumber = (n: string) => n.replace(/(\d{4})(?=\d)/g, '$1 ');
+const EWAY_LEG_LABELS: Record<string, string> = {
+  boutique_to_customer: 'Boutique to customer',
+  boutique_to_warehouse: 'Boutique to AllBoutiqs warehouse',
+  warehouse_to_customer: 'AllBoutiqs warehouse to customer',
+  warehouse_to_boutique: 'AllBoutiqs warehouse back to boutique',
+  customer_to_warehouse: 'Customer return to AllBoutiqs warehouse',
+  customer_to_boutique: 'Customer return to boutique',
+};
+const ewayLegLabel = (leg: string) =>
+  EWAY_LEG_LABELS[leg] ?? leg.replace(/_/g, ' ');
 const addressLines = (a: Address) =>
   a
     ? [
@@ -85,8 +99,16 @@ export default function InvoiceScreen() {
   const { id } = useParams<'Invoice'>();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  // E-way bills the goods travelled on under this invoice; leg and
+  // document_* from generate-invoice since 27 Nov 2026 (website 7ed0165).
   const [ewb, setEwb] = useState<
-    { ewb_number: string; ewb_date: string | null }[]
+    {
+      ewb_number: string;
+      ewb_date: string | null;
+      leg?: string;
+      document_type?: string;
+      document_number?: string;
+    }[]
   >([]);
   // How the customer paid ("UPI", "Cash on Delivery") - from the server.
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
@@ -141,7 +163,21 @@ export default function InvoiceScreen() {
             ) : null}
             {paymentMode ? <Row label="Payment" value={paymentMode} /> : null}
             {ewb.map(b => (
-              <Row key={b.ewb_number} label="E-way bill" value={b.ewb_number} />
+              <Row
+                key={b.ewb_number}
+                label="E-way bill"
+                value={[
+                  formatEwbNumber(b.ewb_number),
+                  b.ewb_date ? formatDateInWords(b.ewb_date) : null,
+                  // Warehouse route: two parcels, two numbers - say which.
+                  ewb.length > 1 && b.leg ? ewayLegLabel(b.leg) : null,
+                  b.document_type === 'delivery_challan' && b.document_number
+                    ? `on challan ${b.document_number}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              />
             ))}
           </View>
 
@@ -173,10 +209,14 @@ export default function InvoiceScreen() {
             <Eyebrow style={styles.head}>Items</Eyebrow>
             {lines.map(l => (
               <View key={l.line_no} style={styles.line}>
-                {/* "Lehnga – XS – Black": name, size, colour once each (A10.2). */}
+                {/* The name, then "Size XS · Colour Red" once (client, 27
+                    Nov 2026; website 4420036). */}
                 <Text style={styles.strong}>
-                  {invoiceLineDescription(l.description, l.color)}
+                  {invoiceLineName(l.description, l.size, l.color)}
                 </Text>
+                {itemOptionsLabel(l) ? (
+                  <Sans style={styles.text}>{itemOptionsLabel(l)}</Sans>
+                ) : null}
                 <Sans style={styles.text}>
                   {l.hsn_code ? `HSN ${l.hsn_code} · ` : ''}Qty {l.quantity} ×{' '}
                   {money(l.unit_price)}

@@ -57,6 +57,7 @@ import {
   openParts,
   customerCancelDeadline,
   invoiceState,
+  useIssuedInvoice,
   isWithinCustomerCancelWindow,
 } from '@/lib/orders';
 import { OrderTimeline } from '@/lib/orderStatus';
@@ -570,7 +571,16 @@ function PartPapers({
   creditNote: boolean;
   onInvoice: () => void;
 }) {
-  const inv = invoiceState(order.payment_status, part.status);
+  // A cancelled part keeps the invoice issued when it shipped - its credit
+  // note cancels it, and the boutique's GST return needs both (client, 27
+  // Nov 2026; website 5b30979). Only one cancelled before invoicing has none.
+  const cancelled = part.status === 'cancelled' || part.status === 'qc_failed';
+  const { data: issued } = useIssuedInvoice(part.id, cancelled);
+  const inv = cancelled
+    ? issued
+      ? 'ready'
+      : 'none'
+    : invoiceState(order.payment_status, part.status);
   return (
     <>
       {inv !== 'none' ? (
