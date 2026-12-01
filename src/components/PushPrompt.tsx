@@ -25,7 +25,7 @@ import { Button, Eyebrow, Serif, Touch } from './ui';
 //   as in the background (Android: PushMessagingService.kt), and the bell
 //   and orders refresh. Each app start re-registers this phone, which
 //   becomes the account's only phone (one FCM token per customer, migration
-//   20261130140000).
+//   20261130170000).
 export function PushPrompt() {
   const ready = useSession(st => st.status === 'signed-in' && !st.needsConsent);
   const userId = useSession(st => st.user?.id ?? null);

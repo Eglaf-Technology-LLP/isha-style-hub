@@ -19,8 +19,8 @@ Boutique and admin notices are not pushed (they use the website, no phone regist
 
 | Piece | File |
 |---|---|
-| Table, RPCs, trigger | `supabase/migrations/20261130120000_push_tokens.sql` |
-| One FCM token per customer | `supabase/migrations/20261130140000_push_one_token_per_user.sql` |
+| Table, RPCs, trigger | `supabase/migrations/20261130160000_push_tokens.sql` |
+| One FCM token per customer | `supabase/migrations/20261130170000_push_one_token_per_user.sql` |
 | Sender | `supabase/functions/send-push/index.ts` (`verify_jwt = true`, service role only) |
 | App: register / unregister phone, tap data | `src/lib/push.ts` |
 | App: "Turn on notifications?" card, refresh on a push while open | `src/components/PushPrompt.tsx` |
@@ -46,7 +46,7 @@ App behaviour:
    ```
    Both rows must come back.
 2. **Secret** `FIREBASE_SERVICE_ACCOUNT`: Firebase console > Project settings > Service accounts > Generate new private key. Dashboard > Edge Functions > Secrets: paste the whole JSON as the value. Do not commit it or paste it into chat / AI tools. If it leaks: delete that key in Google Cloud > IAM > Service accounts and generate a new one.
-3. **Migrations**, in this order: `supabase/migrations/20261130120000_push_tokens.sql`, then `20261130140000_push_one_token_per_user.sql` (SQL editor, or the CLI). Stage has both (30 Nov 2026).
+3. **Migrations**, in this order: `supabase/migrations/20261130160000_push_tokens.sql`, then `20261130170000_push_one_token_per_user.sql` (SQL editor, or the CLI). Stage has both (30 Nov 2026).
 4. **Function**: `npx supabase functions deploy send-push --project-ref <project ref>`.
 5. **Check**: sign in on the app, allow notifications, then:
    ```sql

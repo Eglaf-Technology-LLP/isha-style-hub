@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // every phone its owner is signed in on (push_tokens), through Firebase
 // Cloud Messaging HTTP v1. Called only by the database - the
 // push_new_notification trigger, through invoke_edge_function - with the
-// service-role key (migration 20261130120000_push_tokens).
+// service-role key (migration 20261130160000_push_tokens).
 //
 // Secret FIREBASE_SERVICE_ACCOUNT: Firebase console (project "allboutiqs")
 // > Project settings > Service accounts > Generate new private key - the

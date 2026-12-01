@@ -19,7 +19,7 @@ import { supabase } from './supabase';
 // Push notifications (Firebase Cloud Messaging, Firebase project
 // "allboutiqs"). Every notice in the customer's bell (notifications table) is
 // also sent to the phones in push_tokens by the send-push edge function
-// (migration 20261130120000_push_tokens). This file registers this phone
+// (migration 20261130160000_push_tokens). This file registers this phone
 // for the signed-in customer and reads the notice a push was opened from.
 // The prompt and the listeners are in components/PushPrompt.tsx; opening a
 // push goes through `linking` in navigation.tsx.
@@ -83,7 +83,7 @@ let registered: string | null = null;
 
 // This phone gets the signed-in customer's notices from now on (the
 // database moves a phone over to whoever signed in on it last). One FCM
-// token per customer (migration 20261130140000): registering replaces the
+// token per customer (migration 20261130170000): registering replaces the
 // account's other phones, so a token left by an app deleted without signing
 // out goes as soon as the customer signs in again anywhere.
 export async function registerPushToken(token?: string) {

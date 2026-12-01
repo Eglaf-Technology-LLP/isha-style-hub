@@ -346,7 +346,7 @@ export function useWallet() {
 
 // ---------- delete account ----------
 // The customer deletes their own account (App Store 5.1.1(v), Google Play).
-// The database function delete_my_account (migration 20261130100000) checks,
+// The database function delete_my_account (migration 20261130150000) checks,
 // clears personal data and removes the sign-in in one transaction; orders,
 // invoices and payments are kept unlinked, as tax law requires.
 const DELETE_REFUSED: Record<string, string> = {
