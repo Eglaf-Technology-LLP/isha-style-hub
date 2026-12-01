@@ -355,11 +355,27 @@ export const isWithinCustomerCancelWindow = (
   now: number = Date.now(),
 ) => now <= customerCancelDeadline(orderPlacedAt).getTime();
 
-// The cancel button shows while any boutique part is still before delivery
-// and (warehouse route) not yet in a booked parcel. The function re-checks.
-const NOT_CANCELLABLE = ['delivered', 'cancelled', 'returned'];
+// A part the customer can still cancel: before the courier picks it up
+// (client, 27 Nov 2026; website 547734c) and, on the warehouse route, not yet
+// in the warehouse's booked parcel. Cancel hides as soon as EITHER the 24
+// hours end OR the parcel is with the courier; after delivery a problem goes
+// through Report a problem. Same list as CUSTOMER_CANCELLABLE_STATUSES in
+// supabase/functions/_shared/cancellation.ts (the function re-checks).
+export const CUSTOMER_CANCELLABLE_STATUSES = [
+  'pending',
+  'confirmed',
+  'processing',
+];
 export const cancellableParts = (o: Order) =>
-  o.shipments.filter(s => !NOT_CANCELLABLE.includes(s.status) && !s.inParcel);
+  o.shipments.filter(
+    s => CUSTOMER_CANCELLABLE_STATUSES.includes(s.status) && !s.inParcel,
+  );
+
+// A part still on its way somewhere; once none is, Reorder shows (website
+// OrderHistory hasOpenParts).
+const FINISHED_STATUSES = ['delivered', 'cancelled', 'returned'];
+export const openParts = (o: Order) =>
+  o.shipments.filter(s => !FINISHED_STATUSES.includes(s.status) && !s.inParcel);
 
 // What cancelling one boutique part refunds - the same sum cancel-order-items
 // refunds (supabase/functions/_shared/cancellation.ts): its items and

@@ -54,6 +54,7 @@ import {
   Shipment,
   useMyOrders,
   cancellableParts,
+  openParts,
   customerCancelDeadline,
   invoiceState,
   isWithinCustomerCancelWindow,
@@ -207,7 +208,8 @@ export default function OrderScreen() {
                   Cancel order
                 </Text>
               </Touch>
-            ) : o.shipments.length ? (
+            ) : o.shipments.length && !openParts(o).length ? (
+              // Reorder once nothing is on its way any more (website 547734c).
               <Touch style={styles.action} onPress={() => setSheet('reorder')}>
                 <RefreshCw size={14} color={colors.foreground} />
                 <Text style={styles.actionText}>Reorder</Text>
@@ -225,7 +227,8 @@ export default function OrderScreen() {
           {canCancel ? (
             <Sans style={styles.meta}>
               You can cancel until{' '}
-              {formatDateTimeInWords(customerCancelDeadline(o.created_at))}
+              {formatDateTimeInWords(customerCancelDeadline(o.created_at))}, or
+              until the courier picks it up
             </Sans>
           ) : null}
           {problemWin.items.length ? (

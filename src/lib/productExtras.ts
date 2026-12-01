@@ -172,24 +172,44 @@ export const STANDARD_SIZES = [
   '5XL',
   '6XL',
 ];
+// from: the XS number; step: how much it grows per size. Neck depth and
+// Heel height added 27 Nov 2026 (client corrections Box 3; website
+// src/lib/sizeCharts.ts).
 const STANDARD_ROWS = [
   {
     key: 'bust',
     name: 'Bust',
     hint: 'Around the fullest part of the chest, tape level',
     from: 32,
+    step: 2,
   },
   {
     key: 'waist',
     name: 'Waist',
     hint: 'Around the natural waist, the narrowest part',
     from: 26,
+    step: 2,
   },
   {
     key: 'hip',
     name: 'Hip',
     hint: 'Around the fullest part of the hips',
     from: 36,
+    step: 2,
+  },
+  {
+    key: 'neck_depth',
+    name: 'Neck depth',
+    hint: 'From the base of the neck at the shoulder, straight down to where the front neckline ends',
+    from: 6,
+    step: 0.25,
+  },
+  {
+    key: 'heel_height',
+    name: 'Heel height',
+    hint: 'Height of the heels the length is made for - 0 for flats',
+    from: 2,
+    step: 0,
   },
 ];
 
@@ -233,7 +253,7 @@ function parseTemplate(row: any): ChartTemplate {
   };
 }
 
-// The standard chart: 2 inches up per size from XS.
+// The standard chart: each row from its XS number, step by step up the sizes.
 function standardTemplate(name: string): ChartTemplate {
   return {
     name,
@@ -244,7 +264,7 @@ function standardTemplate(name: string): ChartTemplate {
       name: r.name,
       hint: r.hint,
       values: Object.fromEntries(
-        STANDARD_SIZES.map((size, i) => [size, String(r.from + i * 2)]),
+        STANDARD_SIZES.map((size, i) => [size, String(r.from + i * r.step)]),
       ),
     })),
   };
