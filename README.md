@@ -82,11 +82,11 @@ The app is for shoppers. A boutique (vendor) or admin account that signs in is s
 
 ## Keeping up with the website
 
-Shopper-side changes on `Live-Vendor` are ported here by hand (the website is React for the browser, the app React Native). Last brought up to date with `Live-Vendor` **4783174 (24 Nov 2026)**: to find what's new since, run `git log 4783174..origin/Live-Vendor` and port what a shopper sees (seller, admin, warehouse and GST-report changes don't apply). Copy `supabase/` over at the same time.
+Shopper-side changes on the website are ported here by hand (the website is React for the browser, the app React Native). The live site's branch is `allboutiqs.com-Main` (it took over from `Live-Vendor` on 29 Nov 2026). Last brought up to date with `allboutiqs.com-Main` **b38e2f2 (30 Nov 2026)**: to find what's new since, run `git log b38e2f2..origin/allboutiqs.com-Main` and port what a shopper sees (seller, admin, warehouse and GST-report changes don't apply). Copy `supabase/` over at the same time, keeping this app's own migrations (20261130150000 and later) numbered after the website's.
 
 ## Backend (`supabase/`)
 
-Copied from the `Live-Vendor` branch, which runs on the live project (`allboutiqs-marketplace-live`). It is shared with the website and the seller/admin areas. Deploy backend changes from **one** branch only (today: `Live-Vendor`) and copy them here, so the two copies don't drift. Never run `supabase db push` from this branch against live without checking it matches `Live-Vendor`.
+Copied from `allboutiqs.com-Main`, which runs on the live project (`allboutiqs-marketplace-live`). It is shared with the website and the seller/admin areas. Deploy backend changes from **one** branch only (today: `allboutiqs.com-Main`) and copy them here, so the two copies don't drift. Never run `supabase db push` from this branch against live without checking it matches `allboutiqs.com-Main`. This app's own pieces (delete account, push notifications) are applied by hand and not recorded in `schema_migrations`; see `docs/PUSH-NOTIFICATIONS.md`.
 
 The app uses: `auth-email-otp` (email codes, adding an email), `submit-complaint`, `accept_terms`, `has_role`, `auth_account_exists`, `contact_taken`, and the `products`, `categories`, `vendors`, `hero_slides`, `platform_settings`, `wishlists`, `orders`, `order_items`, `vendor_orders`, `shipments`, `credit_notes`, `credit_note_lines` tables under their row-level security, and `shiprocket-estimate-delivery` for ship and delivery dates.
 
