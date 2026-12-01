@@ -61,6 +61,7 @@ import {
   isWithinCustomerCancelWindow,
 } from '@/lib/orders';
 import { OrderTimeline } from '@/lib/orderStatus';
+import { summariseRefunds, useOrderRefunds } from '@/lib/orderRefunds';
 import { orderPaymentLine, paymentPill } from '@/lib/paymentMode';
 import { madeToOrderOrderNote } from '@/lib/soldOutMadeToOrder';
 import { useGo, useParams } from '@/navigation';
@@ -81,6 +82,9 @@ export default function OrderScreen() {
   const { data: returns = [] } = useReturnRequests(id);
   // Problems reported on this order (Report a problem, 24 h from delivery).
   const { data: problemReports = [] } = useProblemReports(id);
+  // Refunds wherever they went (gateway or wallet): the payment pill of a
+  // cancelled order follows them (website 4b0e1ed).
+  const { data: refunds } = useOrderRefunds(id ? [id] : []);
   // Product value / customisation / GST, as checkout showed them.
   const splitGoods = useGoodsSplitter(true);
   const o = orders?.find(x => x.id === id);
@@ -103,7 +107,7 @@ export default function OrderScreen() {
 
   const tracking = orderTracking(o);
   const status = orderStatus(o, tracking);
-  const pay = paymentPill(o);
+  const pay = paymentPill(o, summariseRefunds(refunds?.get(o.id)));
   // Warehouse route, or a single boutique part: one tracker, at the top.
   // Otherwise each part's tracker sits under its pieces.
   const single = tracking.single;

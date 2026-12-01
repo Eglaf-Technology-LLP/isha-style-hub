@@ -14,6 +14,7 @@ import { LEGAL_PATHS } from '@/content/legal';
 import { useSession } from '@/lib/auth';
 import { formatDateInWords } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
+import { summariseRefunds, useOrderRefunds } from '@/lib/orderRefunds';
 import { orderNumber, orderStatus, useMyOrders } from '@/lib/orders';
 import { paymentPill } from '@/lib/paymentMode';
 import { useGo } from '@/navigation';
@@ -30,6 +31,13 @@ export default function OrdersScreen() {
   const go = useGo();
   const status = useSession(st => st.status);
   const orders = useMyOrders();
+  // A cancelled order's payment pill follows its refunds ("Refunded" when it
+  // went to the wallet) - only those orders are asked about.
+  const { data: refunds } = useOrderRefunds(
+    (orders.data ?? [])
+      .filter(o => o.order_status === 'cancelled')
+      .map(o => o.id),
+  );
 
   if (status !== 'signed-in') {
     return (
@@ -87,7 +95,7 @@ export default function OrdersScreen() {
           // Where it is ("Waiting for boutique confirmation" until the
           // boutique accepts) and how it was paid ("Paid by UPI").
           const label = orderStatus(o);
-          const pay = paymentPill(o);
+          const pay = paymentPill(o, summariseRefunds(refunds?.get(o.id)));
           const first = o.items[0];
           return (
             <Touch style={styles.card} onPress={() => go(`/order/${o.id}`)}>

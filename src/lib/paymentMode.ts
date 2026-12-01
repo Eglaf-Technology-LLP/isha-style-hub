@@ -1,4 +1,5 @@
 import { formatINR } from './format';
+import { REFUND_STATE_LABEL, RefundSummary } from './orderRefunds';
 
 // How the customer paid - the website's src/lib/paymentMode.ts (client, 24
 // Nov 2026): "Paid by UPI / Card / Card EMI / Netbanking"; Cash on Delivery
@@ -78,12 +79,28 @@ export function orderPaymentLine(
 // Delivery" until the courier collects the cash.
 export function paymentPill(
   o: PaymentModeOrder & { payment_status: string; order_status: string },
+  // The order's refunds (src/lib/orderRefunds.ts). A cancelled order's pill
+  // follows them (client, 27 Nov 2026; website 4b0e1ed): one credited to the
+  // AllBoutiqs Wallet is "Refunded" at once though the payment stays "paid".
+  refunds?: RefundSummary | null,
 ): { text: string; tone: 'done' | 'progress' | 'stopped' } {
+  if (o.order_status === 'cancelled' && refunds) {
+    const refunded = refunds.state === 'refunded';
+    return {
+      text: `Payment: ${
+        REFUND_STATE_LABEL[refunded ? 'refunded' : 'processing']
+      }`,
+      tone: refunded ? 'done' : 'progress',
+    };
+  }
   if (o.order_status === 'cancelled' && o.payment_status !== 'refunded') {
     if (o.payment_method === 'cod')
       return { text: 'Payment: Not Required', tone: 'stopped' };
     if (o.payment_status === 'paid')
-      return { text: 'Payment: Refund Processing', tone: 'progress' };
+      return {
+        text: `Payment: ${REFUND_STATE_LABEL.processing}`,
+        tone: 'progress',
+      };
   }
   if (o.payment_method === 'cod' && o.payment_status === 'pending')
     return { text: 'Cash on Delivery', tone: 'progress' };

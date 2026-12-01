@@ -30,8 +30,12 @@ import {
   refundOptions,
   ReorderLine,
   useRefundCharge,
-  useRefunds,
 } from '@/lib/orders';
+import {
+  REFUND_STATE_LABEL,
+  refundDestinationText,
+  useOrderRefunds,
+} from '@/lib/orderRefunds';
 import { useCart } from '@/lib/stores';
 import { toast } from '@/lib/toast';
 import { CONFIG } from '@/config';
@@ -222,7 +226,7 @@ export function CancelSheet({
     setBusy(false);
     if (r.error) return setError(r.error);
     qc.invalidateQueries({ queryKey: ['orders'] });
-    qc.invalidateQueries({ queryKey: ['refunds', order.id] });
+    qc.invalidateQueries({ queryKey: ['refunds'] });
     qc.invalidateQueries({ queryKey: ['wallet'] });
     toast(r.message, { important: true });
     onClose();
@@ -441,37 +445,51 @@ export function ReorderSheet({
 
 // ---------- refund history ----------
 
-const REFUND_STATUS: Record<string, string> = {
-  pending: 'Processing',
-  processed: 'Refunded',
-  failed: 'Failed',
-};
-
+// Every refund on the order, wherever it went (src/lib/orderRefunds.ts):
+// gateway refunds and what each cancelled part was owed - "Refunded to your
+// AllBoutiqs Wallet" at once, "Being refunded to your original payment
+// method" until the gateway has processed it (client, 27 Nov 2026; website
+// RefundHistory, 4b0e1ed). A customer isn't shown "failed": AllBoutiqs sorts
+// it out, the money is still on its way to them.
 export function RefundHistory({ orderId }: { orderId: string }) {
-  const { data = [] } = useRefunds(orderId);
-  if (!data.length) return null;
+  const { data } = useOrderRefunds([orderId]);
+  const entries = data?.get(orderId) ?? [];
+  if (!entries.length) return null;
   return (
     <View>
       <Eyebrow style={styles.head}>Refunds</Eyebrow>
-      {data.map(r => (
-        <View key={r.id} style={styles.refund}>
-          <View style={styles.flex}>
-            <Text style={styles.itemLine}>{formatINR(r.amount)}</Text>
-            <Sans style={styles.small}>
-              {formatDateTimeInWords(r.initiated_at)}
-              {r.reason ? ` · ${r.reason}` : ''}
-            </Sans>
-            {r.status === 'failed' && r.failure_reason ? (
-              <Sans style={[styles.small, styles.bad]}>{r.failure_reason}</Sans>
-            ) : null}
+      {entries.map(e => {
+        const state = e.state === 'failed' ? 'processing' : e.state;
+        const where = e.destination
+          ? refundDestinationText([e.destination])
+          : '';
+        return (
+          <View key={e.id} style={styles.refund}>
+            <View style={styles.flex}>
+              <Text style={styles.itemLine}>{formatINR(e.amount)}</Text>
+              <Sans style={styles.small}>
+                {where
+                  ? `${
+                      state === 'refunded' ? 'Refunded' : 'Being refunded'
+                    } ${where}`
+                  : 'Not sent yet - AllBoutiqs is sorting it out'}
+              </Sans>
+              <Sans style={styles.small}>
+                {formatDateTimeInWords(e.at)}
+                {e.reason ? ` · ${e.reason}` : ''}
+              </Sans>
+            </View>
+            <Text
+              style={[
+                styles.refundStatus,
+                state === 'processing' && styles.refundProcessing,
+              ]}
+            >
+              {REFUND_STATE_LABEL[state]}
+            </Text>
           </View>
-          <Text
-            style={[styles.refundStatus, r.status === 'failed' && styles.bad]}
-          >
-            {REFUND_STATUS[r.status] ?? r.status}
-          </Text>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -617,4 +635,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.success,
   },
+  // Amber while on its way (website REFUND_STATE_STYLE).
+  refundProcessing: { color: '#92400E' },
 });

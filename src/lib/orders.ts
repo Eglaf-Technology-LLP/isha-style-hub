@@ -557,27 +557,13 @@ export function useRefundCharge() {
 
 export interface Refund {
   id: string;
+  order_id: string;
   amount: number;
   status: string;
   reason: string | null;
   speed: string;
   initiated_at: string;
   failure_reason: string | null;
-}
-
-export function useRefunds(orderId: string | undefined) {
-  return useQuery({
-    queryKey: ['refunds', orderId],
-    enabled: !!orderId,
-    queryFn: async (): Promise<Refund[]> => {
-      const { data } = await supabase
-        .from('refunds')
-        .select('*')
-        .eq('order_id', orderId!)
-        .order('initiated_at', { ascending: false });
-      return (data ?? []) as Refund[];
-    },
-  });
 }
 
 // ---------- invoice (generate-invoice) ----------
