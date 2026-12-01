@@ -4,7 +4,7 @@ import { BadgeCheck } from 'lucide-react-native';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Eyebrow, Placeholder, Sans, Serif, Touch } from '@/components/ui';
-import { useLiveBoutiques } from '@/lib/catalog';
+import { boutiqueBanner, useLiveBoutiques } from '@/lib/catalog';
 import { colors, fonts } from '@/theme';
 
 // Every approved boutique with at least one live product, with a cover photo
@@ -19,7 +19,9 @@ export default function Boutiques() {
   const cards = live.data.map(x => ({
     b: x.boutique,
     pieces: x.pieces,
-    cover: x.boutique.banner_url || x.cover,
+    // The phone banner first (website 94474a3), else the wide one, else a
+    // piece's photo.
+    cover: boutiqueBanner(x.boutique) || x.cover,
   }));
 
   return (

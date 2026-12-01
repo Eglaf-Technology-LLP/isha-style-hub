@@ -15,12 +15,14 @@ import {
   useMenuCategories,
   useStoreSummary,
 } from '@/lib/catalog';
+import { budgetHref, BUDGETS } from '@/lib/listing';
 import { colors, fonts } from '@/theme';
 
 // No "New in" or "Sale" here: the website took those links out of its
 // header and phone menu (44e7959).
 const QUICK = [
-  { href: '/category/all?max=1999', label: 'Under ₹1,999', icon: Package },
+  // The first budget ("Up to ₹5,999", website 92ed264).
+  { href: budgetHref(BUDGETS[0]), label: BUDGETS[0].label, icon: Package },
   {
     href: '/category/all?availability=ready',
     label: 'Ready to ship',

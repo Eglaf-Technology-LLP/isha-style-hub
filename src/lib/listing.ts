@@ -4,7 +4,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { Product, toProducts } from './catalog';
+import { APP_START_SEED, Product, toProducts } from './catalog';
 import { supabase } from './supabase';
 
 // Listing filters and sorting - the website's useListing.ts
@@ -43,22 +43,30 @@ export const SORT_LABELS: Record<SortKey, string> = {
   discount: 'Biggest discount',
 };
 
-// The website's budget buckets (src/content/storefront.ts BUDGETS).
+// The website's budget buckets (src/content/storefront.ts BUDGETS): Home
+// "Shop by budget" tiles and the Price filter. New ranges, client 30 Nov
+// 2026 (website 92ed264). A no-break space ( ) before each dash, so a
+// range that wraps breaks after the dash, never before it.
 export const BUDGETS: {
   label: string;
   note: string;
   min?: number;
   max?: number;
 }[] = [
-  { label: 'Under ₹1,999', note: 'Everyday finds', max: 1999 },
+  { label: 'Up to ₹5,999', note: 'Everyday finds', max: 5999 },
   {
-    label: '₹2,000 – ₹4,999',
+    label: '₹6,000 – ₹19,999',
     note: 'Festive favourites',
-    min: 2000,
-    max: 4999,
+    min: 6000,
+    max: 19999,
   },
-  { label: '₹5,000 – ₹9,999', note: 'Occasion wear', min: 5000, max: 9999 },
-  { label: '₹10,000 & above', note: 'Luxe & bridal', min: 10000 },
+  {
+    label: '₹20,000 – ₹49,999',
+    note: 'Occasion wear',
+    min: 20000,
+    max: 49999,
+  },
+  { label: '₹50,000 & above', note: 'Luxe & bridal', min: 50000 },
 ];
 
 export const budgetHref = (b: { min?: number; max?: number }) =>
@@ -201,6 +209,10 @@ interface ListingPage {
   facets: ListingFacets | null;
 }
 
+// A database without migration 20261130100000 has no p_seed (PGRST202):
+// after the first such answer the app stops sending it.
+let seedSupported = true;
+
 // One call to storefront_listing: `limit` pieces from `offset`, the total,
 // and the filter counts when asked.
 async function fetchListing(
@@ -210,7 +222,7 @@ async function fetchListing(
   offset: number,
   withFacets: boolean,
 ): Promise<ListingPage> {
-  const { data, error } = await supabase.rpc('storefront_listing', {
+  const args = {
     p_scope_category: scope.categoryId ?? undefined,
     p_scope_vendor: scope.vendorId ?? undefined,
     p_search: f.search.trim(),
@@ -227,7 +239,22 @@ async function fetchListing(
     p_limit: limit,
     p_offset: offset,
     p_with_facets: withFacets,
+  };
+  // Featured in a new random order on every app start, one boutique at a
+  // time (no brand in a row); "load more" keeps that order (website f4bbe51).
+  // A boutique's own shop keeps its fixed order.
+  const seed =
+    seedSupported && f.sort === 'featured' && !scope.vendorId
+      ? APP_START_SEED
+      : undefined;
+  let { data, error } = await supabase.rpc('storefront_listing', {
+    ...args,
+    ...(seed ? { p_seed: seed } : {}),
   });
+  if (seed && error?.code === 'PGRST202') {
+    seedSupported = false;
+    ({ data, error } = await supabase.rpc('storefront_listing', args));
+  }
   if (error) throw error;
   const r = data as { total: number; items: unknown; facets: RawFacets | null };
   return {
@@ -283,8 +310,7 @@ export function useListingPage(
     error: query.isError,
     hasMore: !!query.hasNextPage,
     loadMore: () => {
-      if (query.hasNextPage && !query.isFetchingNextPage)
-        query.fetchNextPage();
+      if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
     },
     loadingMore: query.isFetchingNextPage,
     refetch: () => {

@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Boutique, LiveBoutique } from '@/lib/catalog';
+import { Boutique, boutiqueBanner, LiveBoutique } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
@@ -115,7 +115,7 @@ export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
                 key={b.id}
                 boutique={b}
                 pieces={pieces}
-                cover={b.banner_url || cover}
+                cover={boutiqueBanner(b) || cover}
                 width={cardWidth}
                 onPress={() => go(`/store/${b.slug}`)}
               />

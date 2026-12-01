@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CONFIG } from '@/config';
 import type { HeroSlide } from '@/content/storefront';
 import { supabase } from './supabase';
@@ -71,10 +71,18 @@ export interface Boutique {
   boutique_code: string | null;
   description: string | null;
   logo_url: string | null;
+  // The wide store banner (about 2400 x 600, computers and tablets).
   banner_url: string | null;
+  // The banner for phones and the app (about 1080 x 720, 3:2), set in Store
+  // settings; null = use banner_url (website 94474a3).
+  mobile_banner_url?: string | null;
   is_verified: boolean;
   is_founding: boolean;
 }
+
+// The banner the app shows for a boutique: its phone banner, else the wide one.
+export const boutiqueBanner = (b: Boutique) =>
+  b.mobile_banner_url || b.banner_url || null;
 
 const STALE = 5 * 60 * 1000;
 const PAGE = 1000;
@@ -231,15 +239,23 @@ export function useBoutiques() {
     queryFn: async (): Promise<Boutique[]> => {
       const snap = await readSnapshot<{ boutiques: Boutique[] }>('menu.json');
       if (snap) return snap.boutiques.map(toBoutique);
-      const { data, error } = await supabase
-        .from('vendors')
-        .select(
-          'id, name, slug, boutique_code, description, logo_url, banner_url, is_verified, is_founding',
-        )
-        .eq('status', 'approved')
-        .order('name');
+      const columns =
+        'id, name, slug, boutique_code, description, logo_url, banner_url, is_verified, is_founding';
+      const fetchBoutiques = (cols: string) =>
+        supabase
+          .from('vendors')
+          .select(cols)
+          .eq('status', 'approved')
+          .order('name');
+      let { data, error } = await fetchBoutiques(
+        `${columns}, mobile_banner_url`,
+      );
+      // A database without migration 20261130120000 has no phone banner
+      // column (42703): load the boutiques without it, as the website does.
+      if (error?.code === '42703')
+        ({ data, error } = await fetchBoutiques(columns));
       if (error) throw error;
-      return ((data || []) as Boutique[]).map(toBoutique);
+      return ((data || []) as unknown as Boutique[]).map(toBoutique);
     },
   });
 }
@@ -328,11 +344,15 @@ export interface LiveBoutique {
 
 // Boutiques shown to shoppers (Boutiques tab, Home): only ones with at least
 // one live product - a "0 pieces" boutique makes the shop look empty
-// (client, 24 Nov 2026). Most pieces first; the cover is a product photo for
-// boutiques without a banner. Nothing until both lists have loaded.
+// (client, 24 Nov 2026). The cover is a product photo for boutiques without
+// a banner. Nothing until both lists have loaded.
+// Order: a new random order on every visit, so no boutique is always first
+// (client, 30 Nov 2026, website 75576f9; it was most pieces first). Shuffled
+// on the phone - no extra call - and kept while the screen is open.
 export function useLiveBoutiques() {
   const boutiques = useBoutiques();
   const summary = useStoreSummary();
+  const [seed] = useState(newSeed);
   const ready = boutiques.isSuccess && summary.isSuccess;
   const data = useMemo((): LiveBoutique[] => {
     if (!ready) return [];
@@ -344,8 +364,11 @@ export function useLiveBoutiques() {
         pieces: live.get(b.id)!.pieces,
         cover: live.get(b.id)!.cover,
       }))
-      .sort((x, y) => y.pieces - x.pieces);
-  }, [ready, boutiques.data, summary.data]);
+      .sort(
+        (x, y) =>
+          seededRank(seed, x.boutique.id) - seededRank(seed, y.boutique.id),
+      );
+  }, [ready, boutiques.data, summary.data, seed]);
   return {
     data,
     ready,
@@ -361,29 +384,81 @@ export interface StoreHome {
   handpicked: Product[];
   sale: Product[];
   saleTotal: number;
+  // Home category circles: a random photo per category (website 5fb9092,
+  // 'arch_covers'); empty on a database without migration 20261130130000.
+  archCovers: Record<string, string>;
 }
 
 // The home rows in one call: New arrivals (12 newest), a random Handpicked
-// mix, On sale (12 newest; the row shows from 4). Kept for the visit, so the
-// random row doesn't reshuffle while Home is open.
+// mix, On sale (a random pick, biggest discount first - website 266fe19),
+// random category photos. Fetched once per app start (and on pull to
+// refresh): the random rows get new pieces then, not each time the customer
+// comes back to Home (website 266fe19). useVisitOrder gives a new order on
+// each visit.
 export function useStoreHome() {
   return useQuery({
     queryKey: ['storefront', 'home'],
-    staleTime: STALE,
+    staleTime: Infinity,
+    gcTime: Infinity,
     queryFn: async (): Promise<StoreHome> => {
       const { data, error } = await supabase.rpc('storefront_home');
       if (error) throw error;
       const h = data as Record<'newest' | 'handpicked' | 'sale', unknown> & {
         sale_total: number;
+        arch_covers?: Record<string, string> | null;
       };
       return {
         newest: toProducts(h.newest),
         handpicked: toProducts(h.handpicked),
         sale: toProducts(h.sale),
         saleTotal: Number(h.sale_total) || 0,
+        archCovers: h.arch_covers ?? {},
       };
     },
   });
+}
+
+// ---------- random order (website src/lib/shuffleArray.ts) ----------
+
+// A random-looking but repeatable rank for `key`: the same seed always gives
+// the same order. Sort by it to shuffle a list once and keep that order while
+// it's on screen, even when the data behind it refreshes.
+/* eslint-disable no-bitwise -- a hash (FNV-1a + final mix) */
+export function seededRank(seed: string, key: string): number {
+  const s = `${seed}:${key}`;
+  let h = 2166136261; // FNV-1a
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // Final mix, so ids that differ only near the end still land far apart.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+/* eslint-enable no-bitwise */
+
+export const newSeed = () => Math.random().toString(36).slice(2, 10);
+
+// A new seed each time the app starts (the website's page load), the same
+// one while the customer moves around, so "load more" and Back keep the
+// order they had (storefront_listing p_seed, src/lib/listing.ts).
+export const APP_START_SEED = newSeed();
+
+// The same items in a new order each time the screen opens (a visit), kept
+// while it's open. On the phone: no call.
+export function useVisitOrder<T extends { id: string }>(items: T[]): T[] {
+  const [seed] = useState(newSeed);
+  return useMemo(
+    () =>
+      [...items].sort(
+        (a, b) => seededRank(seed, a.id) - seededRank(seed, b.id),
+      ),
+    [items, seed],
+  );
 }
 
 // Product page rows: "More from <boutique>" and "You may also like".

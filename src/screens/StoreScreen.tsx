@@ -6,7 +6,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Listing } from '@/components/Listing';
 import { Button, Eyebrow, Placeholder, Sans, Serif } from '@/components/ui';
-import { useBoutiques, useCategories, useStoreSummary } from '@/lib/catalog';
+import {
+  boutiqueBanner,
+  useBoutiques,
+  useCategories,
+  useStoreSummary,
+} from '@/lib/catalog';
 import { formatINR } from '@/lib/format';
 import { emptyFilters } from '@/lib/listing';
 import {
@@ -121,10 +126,18 @@ export default function StoreScreen() {
         header={
           b ? (
             <View>
-              <View style={styles.banner}>
-                {b.banner_url ? (
+              {/* The boutique's phone banner, if it has one, in a box of
+                  its own 3:2 shape so a 1080 x 720 photo isn't cut;
+                  otherwise the wide banner, as before (website 94474a3). */}
+              <View
+                style={[
+                  styles.banner,
+                  b.mobile_banner_url ? styles.bannerPhone : null,
+                ]}
+              >
+                {boutiqueBanner(b) ? (
                   <Image
-                    source={{ uri: b.banner_url }}
+                    source={{ uri: boutiqueBanner(b)! }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                   />
@@ -209,6 +222,7 @@ const styles = StyleSheet.create({
     color: colors.mutedForeground,
   },
   banner: { height: 150, overflow: 'hidden' },
+  bannerPhone: { height: undefined, aspectRatio: 3 / 2 },
   intro: {
     alignItems: 'center',
     paddingHorizontal: 24,

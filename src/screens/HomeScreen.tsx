@@ -27,12 +27,20 @@ import {
 } from '@/components/ui';
 import {
   categoryCover,
+  Product,
   useCategories,
   useLiveBoutiques,
   useStoreHome,
   useStoreSummary,
+  useVisitOrder,
 } from '@/lib/catalog';
 import { colors, fonts } from '@/theme';
+
+// At most this many boutique boards on Home; "All boutiques" has the rest.
+// They come in a random order, so each visit shows a different 20 once there
+// are more (website f4bbe51).
+const HOME_BOUTIQUES = 20;
+const NONE: Product[] = [];
 
 export default function Home() {
   const go = useGo();
@@ -44,7 +52,9 @@ export default function Home() {
   const { data: categories = [] } = useCategories();
   const liveBoutiques = useLiveBoutiques();
   const newest = home.data?.newest ?? [];
-  const handpicked = home.data?.handpicked ?? [];
+  // A random mix (no best-seller data yet): new pieces on every app start or
+  // pull to refresh, the same pieces in a new order on each visit to Home.
+  const handpicked = useVisitOrder(home.data?.handpicked ?? NONE);
   const sale = home.data?.sale ?? [];
   // The categories the admin picked for the home page (Admin > Categories),
   // as the website's "Shop by category" tiles - here only those with pieces.
@@ -83,7 +93,12 @@ export default function Home() {
             style={styles.circleBand}
           >
             {homeCategories.map(c => {
-              const src = categoryCover(c, summary.data);
+              // Its own image, else a random piece's photo, new on every
+              // app start (website 5fb9092), else the newest piece's.
+              const src =
+                c.image_url ||
+                home.data?.archCovers[c.id] ||
+                categoryCover(c, summary.data);
               return (
                 <Touch
                   key={c.id}
@@ -114,7 +129,7 @@ export default function Home() {
 
         {/* The boutique boards are the first section under the banner
             (website, client corrections 15 Nov 2026, 2.1.3). */}
-        <BoutiqueBoards live={liveBoutiques.data} />
+        <BoutiqueBoards live={liveBoutiques.data.slice(0, HOME_BOUTIQUES)} />
 
         <FlashSales />
 
