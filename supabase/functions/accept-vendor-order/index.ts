@@ -1,18 +1,17 @@
 import { corsHeaders, errorMessage, jsonResponse, serviceClient } from "../_shared/auth.ts";
-import { itemOptionsLabel } from "../_shared/itemOptions.ts";
 import { SITE_URL } from "../_shared/urls.ts";
 
-// Confirm an order from the boutique's new-order email (one-time token).
+// Old new-order email links (one-time token) -> the order they were about.
 //
-// Only the boutique confirms an order (client, 27 Nov 2026: no order is ever
-// confirmed on its own). This link used to confirm on a plain GET, so a mail
-// scanner opening links to check them (Outlook Safe Links, Zoho, antivirus)
-// could confirm an order nobody at the boutique had seen. Now:
-//   GET  ?token=  -> redirect to the site's page /vendor/confirm-order, which
-//                    shows the order and a Confirm order button (old emails'
-//                    links land there too). Nothing changes on a GET.
-//   POST { token, action: "check" }   -> the order and whether it can be confirmed
-//   POST { token, action: "confirm" } -> confirms it (accept_vendor_order_from_email)
+// Only the boutique confirms an order, with the Confirm order button in its
+// Seller Dashboard (client, 27 Nov 2026). Since 1 Dec 2026 the email's
+// button just opens the order: /vendor/confirm-order?vo=<part id> on the
+// site, which sends a signed-in boutique to its Orders (the order
+// highlighted), an admin to Admin Orders, and anyone else to sign in. This
+// function only serves emails sent before that, whose links carry a token:
+//   GET  ?token=        -> redirect to /vendor/confirm-order?token= (the site)
+//   POST { token }      -> { vendor_order_id } | { result: "invalid" }
+// Nothing here confirms an order any more.
 
 const TOKEN_RE = /^[a-f0-9]{64}$/;
 
@@ -37,56 +36,20 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const token = String(body.token ?? "");
-    const action = body.action === "confirm" ? "confirm" : "check";
     if (!TOKEN_RE.test(token)) return jsonResponse({ result: "invalid" });
-    const tokenHash = await sha256(token);
+
     const supabase = serviceClient();
-
-    if (action === "confirm") {
-      const { data, error } = await supabase.rpc("accept_vendor_order_from_email", { _token_hash: tokenHash });
-      if (error) throw error;
-      // pending -> confirmed fires the customer's "confirmed" email and bell
-      // and the admins' "boutique confirmed" email, as from the dashboard.
-      const result = (data as { result?: string } | null)?.result ?? "invalid";
-      return jsonResponse({ result: result === "already_used" ? "already_accepted" : result });
-    }
-
-    // check: read only - the token stays unused.
-    const { data: tokenRow, error: tokenErr } = await supabase
+    const { data: tokenRow, error } = await supabase
       .from("vendor_order_acceptance_tokens")
-      .select("vendor_order_id, expires_at, used_at")
-      .eq("token_hash", tokenHash)
+      .select("vendor_order_id")
+      .eq("token_hash", await sha256(token))
       .maybeSingle();
-    if (tokenErr) throw tokenErr;
+    if (error) throw error;
+    // An expired or used link still opens its order (sign-in is needed there).
     if (!tokenRow) return jsonResponse({ result: "invalid" });
-
-    const { data: part, error: partErr } = await supabase
-      .from("vendor_orders")
-      .select("id, order_id, status, created_at")
-      .eq("id", tokenRow.vendor_order_id)
-      .maybeSingle();
-    if (partErr) throw partErr;
-    if (!part) return jsonResponse({ result: "invalid" });
-
-    const { data: items } = await supabase
-      .from("order_items")
-      .select("product_title, variant_title, size, color, quantity")
-      .eq("vendor_order_id", part.id);
-    const order = {
-      order_ref: `#${part.order_id.slice(0, 8).toUpperCase()}`,
-      placed_at: part.created_at,
-      items: (items ?? []).map((i) => ({ title: i.product_title, options: itemOptionsLabel(i), quantity: i.quantity })),
-    };
-
-    let result: string;
-    if (part.status === "confirmed") result = "already_accepted";
-    else if (part.status !== "pending") result = "not_pending";
-    else if (tokenRow.used_at) result = "invalid";
-    else if (new Date(tokenRow.expires_at).getTime() <= Date.now()) result = "expired";
-    else result = "pending";
-    return jsonResponse({ result, ...order });
+    return jsonResponse({ vendor_order_id: tokenRow.vendor_order_id });
   } catch (e) {
     console.error("accept-vendor-order failed", errorMessage(e));
-    return jsonResponse({ error: "Something went wrong. Please confirm the order from the Seller Dashboard." }, 500);
+    return jsonResponse({ error: "Something went wrong. Please open the order from your Seller Dashboard." }, 500);
   }
 });

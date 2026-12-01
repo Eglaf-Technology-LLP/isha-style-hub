@@ -91,24 +91,11 @@ const handler = async (req: Request): Promise<Response> => {
       .select("id, vendor_id, status")
       .eq("order_id", orderId);
 
-    const makeAcceptanceUrl = async (vendorOrderId: string) => {
-      const bytes = crypto.getRandomValues(new Uint8Array(32));
-      const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-      const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const { error } = await supabase.from("vendor_order_acceptance_tokens").upsert({
-        vendor_order_id: vendorOrderId,
-        token_hash: tokenHash,
-        expires_at: expiresAt,
-        used_at: null,
-      }, { onConflict: "vendor_order_id" });
-      if (error) throw error;
-      // The site's page shows the order and a Confirm order button: opening
-      // the link never confirms it (a mail scanner checking links used to),
-      // only the button does (accept-vendor-order).
-      return `${SITE_URL}/vendor/confirm-order?token=${token}`;
-    };
+    // The email's button opens the order (client, 1 Dec 2026): the site's
+    // /vendor/confirm-order sends the signed-in boutique to its Orders with
+    // this order highlighted (an admin to Admin Orders, anyone else to sign
+    // in). Only the Confirm order button there confirms it.
+    const orderLinkUrl = (vendorOrderId: string) => `${SITE_URL}/vendor/confirm-order?vo=${vendorOrderId}`;
 
     const escapeHtml = (value: string) =>
       value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
@@ -128,7 +115,7 @@ const handler = async (req: Request): Promise<Response> => {
         try {
           const vendorOrder = (vendorOrders ?? []).find((vo) => vo.vendor_id === v.id);
           const canAccept = vendorOrder?.status === "pending";
-          const ctaUrl = canAccept ? await makeAcceptanceUrl(vendorOrder.id) : `${SITE_URL}/vendor?tab=orders`;
+          const ctaUrl = vendorOrder ? orderLinkUrl(vendorOrder.id) : `${SITE_URL}/vendor?tab=orders`;
           await sendEmail(
             v.contact_email!,
             `New order received - #${orderId.slice(0, 8)} | AllBoutiqs`,
@@ -138,9 +125,9 @@ const handler = async (req: Request): Promise<Response> => {
               bodyHtml: `
                 <p style="color:#5a5a5a;">A new order from <strong>${order.customer_name}</strong> is waiting to be confirmed.</p>
                 ${itemsHtml(byVendor.get(v.id) ?? [])}
-                ${canAccept ? '<p style="color:#5a5a5a; margin-top:20px;">Open the link and press <strong>Confirm order</strong>. The link expires in 7 days and can only be used once.</p>' : ""}
+                ${canAccept ? '<p style="color:#5a5a5a; margin-top:20px;">The button opens this order in your Seller Dashboard (sign in if asked). Press <strong>Confirm order</strong> there.</p>' : ""}
               `,
-              ctaLabel: canAccept ? "Confirm order" : "View orders",
+              ctaLabel: canAccept ? "Confirm order" : "View order",
               ctaUrl,
             })
           );
