@@ -631,7 +631,9 @@ export default function VendorDashboard() {
       setOrders((previous) => previous.map((item) => item.id === order.id ? { ...item, status: "confirmed" } : item));
       toast.success("Order confirmed. The customer and AllBoutiqs have been told.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not confirm this order");
+      // A database refusal arrives as a plain { message } object, not an Error.
+      const message = (error as { message?: string } | null)?.message;
+      toast.error(message ? `Couldn't confirm this order: ${message}` : "Couldn't confirm this order");
     } finally {
       setAcceptingOrderId(null);
     }
