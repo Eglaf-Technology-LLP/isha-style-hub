@@ -143,15 +143,28 @@ const TAB_PATHS: Record<string, keyof TabParams> = {
   '/profile': 'Profile',
 };
 
-// The screens the header opens from every page (bag, notifications, search)
-// are kept once in the stack: tapping the icon again on that screen does
-// nothing, and from a screen above it goes back to it instead of stacking
-// another copy - so one Back always closes it.
+// A page is never stacked twice (user, 1 Dec 2026): opening the page that is
+// already on screen does nothing, and opening one that is further back goes
+// back to it instead of stacking another copy - so Back never has to step
+// through the same page again. "The same page" is the same screen with the
+// same params (the same product, the same listing and filters); the screens
+// the header opens from every page (bag, notifications, search) match by
+// screen alone.
 const SINGLE_SCREENS: ReadonlySet<keyof RootParams> = new Set([
   'Bag',
   'Notifications',
   'Search',
 ]);
+
+// Params compared by value, with empty values left out (a link's
+// "?sort=" and no sort are the same listing).
+const paramsKey = (p: object | undefined) =>
+  JSON.stringify(
+    Object.entries(p ?? {})
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)])
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
 
 // go("/category/all?sale=1") - open a screen by its website path, so screens
 // can keep using the same links as the website. { replace: true } swaps the
@@ -184,13 +197,10 @@ export function useGo() {
         wallet: 'Wallet',
         delete: 'DeleteAccount',
       };
-      if (section === 'account' && id && ACCOUNT[id]) {
-        navigation.dispatch(StackActions.push(ACCOUNT[id]));
-        return true;
-      }
       let name: keyof RootParams | null = null;
       let routeParams: object | undefined;
-      if (section === 'product' && id)
+      if (section === 'account' && id && ACCOUNT[id]) name = ACCOUNT[id];
+      else if (section === 'product' && id)
         [name, routeParams] = ['Product', { id }];
       else if (section === 'category' && id)
         [name, routeParams] = ['Category', { slug: id, ...params }];
@@ -215,16 +225,31 @@ export function useGo() {
       else if (section === 'password')
         [name, routeParams] = ['Password', params];
       if (!name) return false;
-      if (!opts.replace && SINGLE_SCREENS.has(name)) {
+      if (!opts.replace) {
         // The root stack: from a tab screen, useNavigation gives the tabs.
         const stack =
           navigation.getState()?.type === 'stack'
             ? navigation
             : navigation.getParent();
         const routes = stack?.getState()?.routes ?? [];
-        if (stack && routes.some(r => r.name === name)) {
-          if (routes[routes.length - 1].name !== name)
-            stack.dispatch(StackActions.popTo(name, routeParams));
+        const single = SINGLE_SCREENS.has(name);
+        const want = paramsKey(routeParams);
+        let at = -1;
+        for (let i = routes.length - 1; i >= 0; i--) {
+          const r = routes[i];
+          if (
+            r.name === name &&
+            (single || paramsKey(r.params as object | undefined) === want)
+          ) {
+            at = i;
+            break;
+          }
+        }
+        if (stack && at >= 0) {
+          // Already on screen: nothing. Further back: back to that very
+          // page (the pages above it close).
+          const above = routes.length - 1 - at;
+          if (above > 0) stack.dispatch(StackActions.pop(above));
           return true;
         }
       }
