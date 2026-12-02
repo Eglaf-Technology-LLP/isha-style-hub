@@ -8,11 +8,13 @@ require Pod::Executable.execute_command('node', ['-p',
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
-linkage = ENV['USE_FRAMEWORKS']
-if linkage != nil
-  Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
-  use_frameworks! :linkage => linkage.to_sym
-end
+# Push notifications: React Native Firebase 27 gets the Firebase iOS SDK
+# (13+) through Swift Package Manager, which needs dynamic frameworks (a
+# static linkage fails pod install on purpose). USE_FRAMEWORKS can still
+# override it for a one-off test.
+linkage = ENV['USE_FRAMEWORKS'] || 'dynamic'
+Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
+use_frameworks! :linkage => linkage.to_sym
 
 target 'AllBoutiqs' do
   config = use_native_modules!

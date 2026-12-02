@@ -2,13 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AuthorizationStatus,
   deleteToken,
+  getAPNSToken,
   getInitialNotification,
   getMessaging,
   getToken,
   hasPermission,
+  isDeviceRegisteredForRemoteMessages,
   onMessage,
   onNotificationOpenedApp,
   onTokenRefresh,
+  registerDeviceForRemoteMessages,
   requestPermission,
   setBackgroundMessageHandler,
   type RemoteMessage,
@@ -24,9 +27,9 @@ import { supabase } from './supabase';
 // The prompt and the listeners are in components/PushPrompt.tsx; opening a
 // push goes through `linking` in navigation.tsx.
 
-// iOS joins after the APNs key, Podfile and AppDelegate step (see
-// react-native.config.js); until then Firebase isn't in the iOS build.
-const PUSH_PLATFORMS: readonly string[] = ['android'];
+// iOS: APNs through Firebase (AppDelegate FirebaseApp.configure, Push
+// Notifications capability, the APNs key uploaded in Firebase).
+const PUSH_PLATFORMS: readonly string[] = ['android', 'ios'];
 export const pushSupported = PUSH_PLATFORMS.includes(Platform.OS);
 
 const messaging = () => getMessaging();
@@ -81,6 +84,23 @@ export const markPushAsked = () =>
 
 let registered: string | null = null;
 
+// iOS: Firebase gives an FCM token only once Apple has given the phone its
+// APNs token, which comes a moment after the app starts (React Native
+// Firebase registers with Apple at launch). Wait up to 10 seconds for it,
+// so the first getToken doesn't fail; a token that comes later still
+// arrives through onPushTokenChange.
+async function apnsReady() {
+  if (Platform.OS !== 'ios') return;
+  const m = messaging();
+  if (!isDeviceRegisteredForRemoteMessages(m)) {
+    await registerDeviceForRemoteMessages(m).catch(() => undefined);
+  }
+  for (let i = 0; i < 20; i++) {
+    if (await getAPNSToken(m).catch(() => null)) return;
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 500));
+  }
+}
+
 // This phone gets the signed-in customer's notices from now on (the
 // database moves a phone over to whoever signed in on it last). One FCM
 // token per customer (migration 20261130170000): registering replaces the
@@ -89,6 +109,7 @@ let registered: string | null = null;
 export async function registerPushToken(token?: string) {
   if (!pushSupported) return;
   try {
+    if (!token) await apnsReady();
     const t = token ?? (await getToken(messaging()));
     const { error } = await supabase.rpc('register_push_token', {
       _token: t,
@@ -127,15 +148,15 @@ export function onPushTokenChange(cb: (token: string) => void) {
 // ---------- incoming pushes ----------
 
 // index.js, before the app registers. A push that arrives while the app is
-// closed or in the background is shown by Android itself.
+// closed or in the background is shown by the phone itself (Android, iOS).
 export function setPushBackgroundHandler() {
   if (!pushSupported) return;
   setBackgroundMessageHandler(messaging(), async () => undefined);
 }
 
 // A push while the app is open. Its banner is shown natively, the same as
-// in the background: Android by PushMessagingService.kt; iOS (once Firebase
-// is in the iOS build) by firebase.json messaging_ios_foreground_presentation_options.
+// in the background: Android by PushMessagingService.kt; iOS by
+// firebase.json messaging_ios_foreground_presentation_options.
 // Show it from one place only - adding a JS banner here too would show it
 // twice. This callback only refreshes what's on screen.
 export function onPushWhileOpen(cb: (title: string | null) => void) {

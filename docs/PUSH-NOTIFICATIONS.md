@@ -1,7 +1,7 @@
 # Push notifications (mobile app)
 
 Firebase Cloud Messaging, Firebase project `allboutiqs` (Spark plan, Analytics off).
-Status: **Android done in code; iOS pending** (needs the APNs key, see below).
+Status: **Android done; iOS done in code (2 Dec 2026)**, still needs the APNs key in Firebase and a test on a real iPhone (see iOS below).
 
 ## How it works
 
@@ -68,18 +68,27 @@ Done on 30 Nov 2026 (live at the user's request): stage and live both have send-
 7. Same account on a second phone (or reinstall without signing out): after it opens the app, only that phone gets pushes (`SELECT count(*) FROM push_tokens WHERE user_id = '<id>'` is 1).
 8. Edge function logs (Dashboard > Edge Functions > send-push) show `{ sent, removed }` and any FCM error.
 
-## iOS (pending)
+## iOS
 
-Needs from the Apple Developer account (Team `75573M2V32`):
-1. Keys > "+" > Apple Push Notifications service (APNs), Sandbox & Production. Download the `.p8` (one time only), note the Key ID.
-2. Firebase > Project settings > Cloud Messaging > Apple app > upload the `.p8`, Key ID, Team ID.
-3. Xcode > AllBoutiqs target > Signing & Capabilities: + Push Notifications, + Background Modes > Remote notifications.
+Done in code (2 Dec 2026):
+- `ios/AllBoutiqs/GoogleService-Info.plist` (Firebase iOS app `com.allboutiqs.marketplace`) is in the Xcode target's resources.
+- `AppDelegate.swift`: `import FirebaseCore`, `FirebaseApp.configure()`.
+- `AllBoutiqs.entitlements` (`aps-environment`, set as `CODE_SIGN_ENTITLEMENTS`) and `UIBackgroundModes` > `remote-notification` in `Info.plist`: the Push Notifications and Background Modes > Remote notifications capabilities.
+- Podfile: `use_frameworks! :linkage => :dynamic`. React Native Firebase 27 gets the Firebase iOS SDK (13+) through Swift Package Manager, which refuses static linkage; `pod install` adds the SPM package and the `[RNFB]` build phases. (Not `:static` / `$RNFirebaseAsStaticFramework`: that was the advice for older versions.)
+- `react-native.config.js` no longer leaves Firebase out of iOS; `PUSH_PLATFORMS` in `src/lib/push.ts` has `'ios'`.
+- `src/lib/push.ts` waits up to 10 s for the APNs token before the first `getToken` (on iOS, Firebase has no FCM token until Apple gives one).
+- Banner while the app is open: `messaging_ios_foreground_presentation_options` in `firebase.json` (native; nothing in JS). send-push already sends `apns.payload.aps` (sound, badge).
 
-Then in code:
-- add `ios/AllBoutiqs/GoogleService-Info.plist` to the Xcode target;
-- remove the `ios: null` entries in `react-native.config.js` and add `'ios'` to `PUSH_PLATFORMS` in `src/lib/push.ts`;
-- Podfile: `use_frameworks! :linkage => :static` and `$RNFirebaseAsStaticFramework = true`, then `pod install`;
-- `AppDelegate.swift`: `import FirebaseCore` and `FirebaseApp.configure()`.
+Needs **Xcode 26.2 or later**: Firebase iOS SDK 13 (pinned by React Native Firebase 27.1.1) refuses older Swift; Xcode 26.0.1 stops at "Could not resolve package dependencies: Firebase requires Swift 6.2.3".
+
+Still to do, in the Apple Developer account (Team `75573M2V32`) and Firebase:
+1. developer.apple.com > Certificates, Identifiers & Profiles > Keys > "+": name it, tick Apple Push Notifications service (APNs), environment Sandbox & Production. Download the `.p8` (only once), note the Key ID.
+2. Firebase console > Project settings > Cloud Messaging > Apple app configuration (`com.allboutiqs.marketplace`) > APNs Authentication Key > Upload: the `.p8`, Key ID, Team ID `75573M2V32`.
+3. Xcode > AllBoutiqs target > Signing & Capabilities: check that Push Notifications and Background Modes (Remote notifications ticked) show and that signing has no error (automatic signing turns Push on for the App ID).
+
+Test on a real iPhone (the simulator gets no APNs token): `npm start`, Xcode > Run on the phone, sign in, Turn on > Allow. Metro prints `[push] FCM token ...`; then the Android test steps above (Firebase test message, a stage COD order, app open / background / closed, tap opens the order).
+
+An App Store / TestFlight build uses the production APNs environment by itself (Xcode signs the archive with the distribution profile); the same `.p8` key covers both.
 
 ## Go-live checklist
 
@@ -89,3 +98,4 @@ Then in code:
 - [ ] `APP_ENV = 'live'`, versionCode bumped
 - [ ] Play Console > Data safety: device or other IDs (push token), for app functionality
 - [ ] Privacy policy mentions push notifications (website, then `npm run legal:sync`)
+- [ ] iOS: APNs key in Firebase, tested on a real iPhone; App Store Connect > App Privacy: device ID (push token), app functionality
