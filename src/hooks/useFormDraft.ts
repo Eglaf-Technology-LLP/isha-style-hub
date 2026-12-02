@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { uuid } from "@/lib/uuid";
 
 // Keeps an unfinished form in this browser tab, so nothing typed or uploaded
 // is lost when the page reloads or the tab goes to another page and comes
@@ -52,7 +53,7 @@ function draftKey(name: string): string | null {
   try {
     let tab = sessionStorage.getItem(TAB_ID_KEY);
     if (!tab) {
-      tab = crypto.randomUUID();
+      tab = uuid();
       sessionStorage.setItem(TAB_ID_KEY, tab);
     }
     return `${name}:${tab}`;

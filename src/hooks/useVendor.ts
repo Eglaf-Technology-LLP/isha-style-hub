@@ -5,6 +5,7 @@ import { useAuth } from "./useAuth";
 import { toast } from "sonner";
 import type { BankProofType, BusinessConstitution, DocumentType } from "@/lib/vendorKyc";
 import { ACCESS_CHECK_QUERY, accessCheckState } from "@/lib/accessCheck";
+import { uuid } from "@/lib/uuid";
 
 export interface Vendor {
   id: string;
@@ -174,7 +175,7 @@ export function useVendor() {
       const uploaded = [];
       for (const [i, doc] of documents.entries()) {
         onProgress?.(i, documents.length);
-        const path = `${user.id}/${crypto.randomUUID()}.pdf`;
+        const path = `${user.id}/${uuid()}.pdf`;
         const { error } = await supabase.storage
           .from("vendor-documents")
           .upload(path, doc.file, { contentType: "application/pdf", upsert: false });

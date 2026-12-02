@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uuid } from "@/lib/uuid";
 
 export const PRODUCT_ORIGINALS_BUCKET = "product-originals";
 
@@ -7,7 +8,7 @@ export const PRODUCT_ORIGINALS_BUCKET = "product-originals";
 // bucket's storage policy grants access by matching it to vendor_members.
 export async function uploadProductOriginal(file: File, ownerFolder: string): Promise<string | null> {
   const ext = file.name.split(".").pop() || "jpg";
-  const path = `${ownerFolder}/${crypto.randomUUID()}.${ext}`;
+  const path = `${ownerFolder}/${uuid()}.${ext}`;
   const { error } = await supabase.storage.from(PRODUCT_ORIGINALS_BUCKET).upload(path, file);
   if (error) {
     console.error("uploadProductOriginal failed", error);

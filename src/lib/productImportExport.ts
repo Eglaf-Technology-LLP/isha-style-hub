@@ -1,5 +1,6 @@
 import { parsePairs, stringifyPairs, parseBoolean, parseNumberOrNull } from "@/lib/excelImportExport";
 import { ProductFormData, ProductVariant, ProductSpecification } from "@/hooks/useProducts";
+import { uuid } from "@/lib/uuid";
 
 // Deliberately narrower than useProducts.ts's own Product interface -
 // this is exactly the set of fields import/export actually reads.
@@ -226,7 +227,7 @@ export function parseImportRows(
         const options: Record<string, string> = {};
         optionPairs.forEach((p) => (options[p.label] = p.value));
         variants.push({
-          id: crypto.randomUUID(),
+          id: uuid(),
           name: variantNameFromOptions(optionPairs, sku),
           price: 0,
           product_value: variantPrice,

@@ -69,6 +69,7 @@ import { discountPercent, formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FreeDeliveryBadge } from "@/components/storefront/FreeDeliveryBadge";
 import { colourCodes } from "@/lib/colors";
+import { uuid } from "@/lib/uuid";
 
 export default function ProductDetail() {
   const { handle } = useParams<{ handle: string }>();
@@ -439,7 +440,7 @@ export default function ProductDetail() {
       sku: product.sku || null,
       // A customised piece is its own cart line, priced with its customisation.
       ...(customisation
-        ? { lineId: crypto.randomUUID(), customisation, basePrice: currentPrice.toString() }
+        ? { lineId: uuid(), customisation, basePrice: currentPrice.toString() }
         : {}),
     };
     // Above the stock: a made-to-order line with its extra charge and days

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
+import { uuid } from "@/lib/uuid";
 
 export interface RecentlyViewedItem {
   id: string;
@@ -103,7 +104,7 @@ export function useRecentlyViewed() {
     } else {
       // For non-authenticated users, store in localStorage
       const newItem: RecentlyViewedItem = {
-        id: crypto.randomUUID(),
+        id: uuid(),
         user_id: '',
         product_id: productId,
         viewed_at: new Date().toISOString(),

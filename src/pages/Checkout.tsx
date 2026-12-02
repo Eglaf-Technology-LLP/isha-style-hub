@@ -62,6 +62,7 @@ import { CheckoutLineRules } from "@/components/storefront/checkout/CheckoutLine
 import { useReturnWindowHours } from "@/hooks/useReturnWindowHours";
 import { useWallet } from "@/hooks/useWallet";
 import { Checkbox } from "@/components/ui/checkbox";
+import { uuid } from "@/lib/uuid";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1031,7 +1032,7 @@ export default function Checkout() {
       // Order id is still generated client-side (not read back after
       // insert) - simplest to keep one insert shape rather than a
       // SELECT-back path that isn't needed for anything else here.
-      const newOrderId = crypto.randomUUID();
+      const newOrderId = uuid();
       // Covered wholly by the wallet: nothing else is charged.
       const orderPaymentMethod = paidByWallet ? "wallet" : paymentMethod;
 
@@ -1088,7 +1089,7 @@ export default function Checkout() {
       const vendorOrderRows = vendorGroups
         .filter((g) => g.vendorId)
         .map((g) => {
-          const vendorOrderId = crypto.randomUUID();
+          const vendorOrderId = uuid();
           vendorOrderIdByVendor[g.vendorId!] = vendorOrderId;
           const commissionAmount = g.subtotal * (g.commissionRate / 100);
           return {
