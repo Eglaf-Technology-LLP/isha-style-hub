@@ -3,6 +3,7 @@ import type { ProductFormData, ProductSpecification, ProductVariant } from "@/ho
 import { titleCase } from "@/lib/text";
 import { CUSTOMISATION_PCTS } from "@/lib/customisation";
 import type { AiContentStatus } from "@/lib/aiContent";
+import { uuid } from "@/lib/uuid";
 
 // The AllBoutiqs product listing sheet (the client's Excel, "Product Listing
 // - FINAL - v11") -> new products. One row per colour:
@@ -826,7 +827,7 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
         const sku = colourOnlySku(p);
         madeSkus.add(skuKey(sku));
         variants.push({
-          id: crypto.randomUUID(),
+          id: uuid(),
           name: p.colour,
           price: 0,
           product_value: productValue,
@@ -843,7 +844,7 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
         const sku = variantSku(p.sku, s.size);
         madeSkus.add(skuKey(sku));
         variants.push({
-          id: crypto.randomUUID(),
+          id: uuid(),
           name: `${s.size} / ${p.colour}`,
           price: 0,
           product_value: productValue,

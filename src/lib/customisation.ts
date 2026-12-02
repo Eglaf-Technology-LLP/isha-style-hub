@@ -1,4 +1,6 @@
 import { formatINR } from "@/lib/format";
+import { uuid } from "@/lib/uuid";
+
 // Product customisation: made to the customer's measurements and/or with
 // their note. The boutique sets it up per product: the customisation charge
 // as a % of the piece's price (client corrections 15 Nov 2026, 3.3.3 /
@@ -98,4 +100,4 @@ export function customisationSummary(c: CustomisationChoice | null | undefined):
 
 export const inr = (n: number) => `${formatINR(Number(n))}`;
 
-export const newOptionId = () => crypto.randomUUID().slice(0, 8);
+export const newOptionId = () => uuid().slice(0, 8);

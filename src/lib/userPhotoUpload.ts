@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { uuid } from "@/lib/uuid";
 
 const BUCKET = "category-images";
 
@@ -8,7 +9,7 @@ export async function uploadUserFile(file: File, subfolder: string): Promise<str
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
   const ext = file.name.split(".").pop() || "jpg";
-  const path = `${session.user.id}/${subfolder}/${crypto.randomUUID()}.${ext}`;
+  const path = `${session.user.id}/${subfolder}/${uuid()}.${ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, file);
   if (error) {
     console.error("uploadUserFile failed", error);

@@ -4,6 +4,7 @@ import { CUSTOMISATION_PCTS } from "@/lib/customisation";
 import { formatINR } from "@/lib/format";
 import { valueForCustomerPrice, type GstRule } from "@/lib/gst";
 import { titleCase } from "@/lib/text";
+import { uuid } from "@/lib/uuid";
 import {
   AI_MADE_ROW,
   COLOUR_SR_RE,
@@ -906,7 +907,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
         const sku = colourOnlySku(p);
         madeSkus.add(skuKey(sku));
         variants.push({
-          id: crypto.randomUUID(),
+          id: uuid(),
           name: p.colour,
           price: 0,
           product_value: value,
@@ -923,7 +924,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
         const sku = variantSku(p.sku, s.size);
         madeSkus.add(skuKey(sku));
         variants.push({
-          id: crypto.randomUUID(),
+          id: uuid(),
           name: p.colour ? `${s.size} / ${p.colour}` : s.size,
           price: 0,
           product_value: sizeValue.get(`${p.row.rowNumber}|${s.size}`) ?? value,

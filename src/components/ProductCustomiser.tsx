@@ -19,6 +19,7 @@ import {
 } from "@/lib/customisation";
 import { CUSTOMISATION_EXTRA_OPTIONS_ENABLED, CUSTOMISATION_REFERENCE_PHOTO_ENABLED } from "@/lib/hiddenFeatures";
 import { PHOTO_ACCEPT, preparePhoto, uploadProblemMessage } from "@/lib/uploadPrep";
+import { uuid } from "@/lib/uuid";
 
 // Product page: the customer asks for this piece to be customised - made to
 // their measurements and/or with a note - and sees exactly what it adds to
@@ -150,7 +151,7 @@ export function ProductCustomiser({
         return toast.error(uploadProblemMessage(e, picked.name));
       }
       const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const path = `${userId}/${uuid()}.${ext}`;
       const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type });
       if (error) return toast.error(error.message || "Couldn't upload the photo");
       set("photoPath", path);
