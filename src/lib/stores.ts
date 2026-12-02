@@ -32,7 +32,8 @@ export interface CartItem {
   // A sold-out size the boutique makes to order: its extra charge (already
   // in price.amount; basePrice is the piece's own price) and extra days.
   // The server works them out again when the order is placed. Lines saved
-  // before it was kept have none.
+  // before it was kept have none. Such a line is the made-to-order part of
+  // its piece: lineId = the stock line's id + "::mto" (cartSplit.ts).
   soldOutTerms?: SoldOutTerms | null;
 }
 
@@ -56,29 +57,14 @@ export type VariantChange = Pick<
   | 'customisation'
   | 'soldOutTerms'
 >;
-// A line's new price; a % customisation charge moves with it (see
-// rechargeAt). soldOutTerms: set = now made to order, null = from stock
-// again, left out = unchanged.
-export type LinePrice = {
-  amount: string;
-  basePrice?: string;
-  customisation?: CustomisationChoice | null;
-  soldOutTerms?: SoldOutTerms | null;
-};
 
 interface CartState {
   items: CartItem[];
   addItem: (item: CartItem) => void;
-  setQuantity: (lineKey: string, quantity: number) => void;
-  // Another size of the same piece (maxQuantity: what it has in stock).
-  changeVariant: (
-    lineKey: string,
-    next: VariantChange,
-    maxQuantity?: number,
-  ) => void;
-  // Today's prices / stock terms for some lines, by line key (the
-  // website's setPrices - see syncCartPrices.ts).
-  setPrices: (updates: Record<string, LinePrice>) => void;
+  // The whole bag at once: a piece split into its stock and made-to-order
+  // lines, or joined again, at today's prices (cartSplit.ts,
+  // syncCartPrices.ts) - the website's replaceItems.
+  replaceItems: (items: CartItem[]) => void;
   removeItem: (lineKey: string) => void;
   clear: () => void;
 }
@@ -103,62 +89,7 @@ export const useCart = create<CartState>()(
             : [...get().items, item],
         });
       },
-      setQuantity: (lineKey, quantity) =>
-        set({
-          items:
-            quantity <= 0
-              ? get().items.filter(i => cartLineKey(i) !== lineKey)
-              : get().items.map(i =>
-                  cartLineKey(i) === lineKey ? { ...i, quantity } : i,
-                ),
-        }),
-      // From the bag (website 64af7e4): the line takes the new variant's id,
-      // size, price and photo, keeping its place. If that size is already
-      // in the bag, the two lines become one (a customised line stays its
-      // own). Quantity cut to the stock.
-      changeVariant: (lineKey, next, maxQuantity) => {
-        const items = get().items;
-        const line = items.find(i => cartLineKey(i) === lineKey);
-        if (!line) return;
-        const cap = (q: number) =>
-          maxQuantity != null ? Math.max(1, Math.min(q, maxQuantity)) : q;
-        const twin = line.lineId
-          ? undefined
-          : items.find(
-              i => i !== line && !i.lineId && i.variantId === next.variantId,
-            );
-        set({
-          items: twin
-            ? items
-                .filter(i => i !== line)
-                .map(i =>
-                  i === twin
-                    ? { ...i, quantity: cap(i.quantity + line.quantity) }
-                    : i,
-                )
-            : items.map(i =>
-                i === line
-                  ? { ...line, ...next, quantity: cap(line.quantity) }
-                  : i,
-              ),
-        });
-      },
-      setPrices: updates =>
-        set({
-          items: get().items.map(item => {
-            const p = updates[cartLineKey(item)];
-            if (!p) return item;
-            return {
-              ...item,
-              price: { ...item.price, amount: p.amount },
-              ...(p.basePrice ? { basePrice: p.basePrice } : {}),
-              ...(p.customisation ? { customisation: p.customisation } : {}),
-              ...(p.soldOutTerms !== undefined
-                ? { soldOutTerms: p.soldOutTerms }
-                : {}),
-            };
-          }),
-        }),
+      replaceItems: items => set({ items }),
       removeItem: lineKey =>
         set({ items: get().items.filter(i => cartLineKey(i) !== lineKey) }),
       clear: () => set({ items: [] }),

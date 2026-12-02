@@ -120,11 +120,21 @@ export function madeToOrderLine(
 }
 
 // The cart / checkout note for a sold-out size made to order (the website's
-// MadeToOrderLineNote).
-export const madeToOrderLineNote = (t: SoldOutTerms) =>
-  `This size is sold out, so the boutique makes it for you · ${soldOutChargeLabel(
-    t,
-  )} per piece · ${t.days} extra days · no Cash on Delivery`;
+// MadeToOrderLineNote). fromStock / madeToOrder: the piece is partly in
+// stock - those pieces ship at the normal price and only the rest are made
+// (cartSplit.ts, website f3a5785).
+export const madeToOrderLineNote = (
+  t: SoldOutTerms,
+  fromStock = 0,
+  madeToOrder = 0,
+) =>
+  `${
+    fromStock > 0 && madeToOrder > 0
+      ? `Only ${fromStock} in stock, so the boutique makes the other ${madeToOrder} for you`
+      : 'This size is sold out, so the boutique makes it for you'
+  } · ${soldOutChargeLabel(t)} per made piece · ${
+    t.days
+  } extra days · no Cash on Delivery`;
 
 // What an order line says (the website's MadeToOrderBadge, customer side).
 export function madeToOrderOrderNote(
@@ -134,7 +144,7 @@ export function madeToOrderOrderNote(
   if (!madeToOrder) return null;
   const t = readSoldOutTerms(soldOutTerms);
   return t
-    ? `Size was sold out · ${soldOutChargeLabel(t)} per piece · ${
+    ? `No stock left in this size · ${soldOutChargeLabel(t)} per piece · ${
         t.days
       } extra days`
     : 'Made for you after you order';

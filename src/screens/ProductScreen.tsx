@@ -86,6 +86,13 @@ import { toast } from '@/lib/toast';
 import { useBuyNow } from '@/lib/checkout';
 import { useShipsBy } from '@/lib/shipsBy';
 import {
+  groupKeyOf,
+  groupLines,
+  groupQuantity,
+  replaceGroupLines,
+} from '@/lib/cartSplit';
+import {
+  MADE_TO_ORDER_MAX_QUANTITY,
   readSoldOutSetup,
   soldOutTermsFor,
   takesSoldOutOrders,
@@ -103,7 +110,7 @@ export default function ProductScreen() {
   // "More from <boutique>" and "You may also like", picked by the database
   // (storefront_related) - not from the whole catalogue.
   const { data: related } = useRelatedProducts(id);
-  const addItem = useCart(st => st.addItem);
+  const replaceCartItems = useCart(st => st.replaceItems);
   const setBuyNow = useBuyNow(st => st.set);
   const signedIn = useSession(st => st.status === 'signed-in');
   const wished = useWishlist(st => (id ? st.ids.includes(id) : false));
@@ -196,15 +203,19 @@ export default function ProductScreen() {
   const soldOutSetup = readSoldOutSetup(product);
   // A Made to Order listing has no stock: it's made after every order.
   const listingMadeToOrder = !!product?.made_to_order;
+  // The boutique makes this piece to order once its stock runs out.
+  const makesToOrder =
+    !!product && !listingMadeToOrder && takesSoldOutOrders(soldOutSetup);
+  const stockLeft = Math.max(0, stock);
   // This size has none left, but the boutique makes it to order.
-  const sizeMadeToOrder =
-    !!product &&
-    !listingMadeToOrder &&
-    stock <= 0 &&
-    takesSoldOutOrders(soldOutSetup);
-  const soldOutTerms = sizeMadeToOrder
+  const sizeMadeToOrder = makesToOrder && stock <= 0;
+  // Pieces above the stock are made to order with these terms (client, 2
+  // Dec 2026, website f3a5785): with 2 in stock, a third piece in the bag
+  // is made to order and only it pays the extra (cartSplit.ts).
+  const madeToOrderTerms = makesToOrder
     ? soldOutTermsFor(soldOutSetup, price)
     : null;
+  const soldOutTerms = sizeMadeToOrder ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
   // "Ships in N days" = the days to the "Ships by" date the Delivery date box
   // shows (making + courier to our centre + quality check), so the page has
@@ -323,8 +334,10 @@ export default function ProductScreen() {
       ? sizes.filter(sz => sizeAvailable(sz) || sz === size)
       : sizes;
 
-  // The chosen piece as a bag line - or, when a size / colour is still
-  // missing, the picker slides up (and remembers which button was pressed).
+  // The chosen piece as a bag line from stock - or, when a size / colour is
+  // still missing, the picker slides up (and remembers which button was
+  // pressed). Pieces above the stock become a made-to-order line with its
+  // extra charge and days (groupLines, website f3a5785).
   const chosenItem = (forAction: 'bag' | 'buy'): CartItem | null => {
     const need = [
       sizes.length && !size ? 'size' : null,
@@ -367,18 +380,13 @@ export default function ProductScreen() {
       variantTitle: [size, color].filter(Boolean).join(' / ') || 'Default',
       price: {
         amount: String(
-          price +
-            (customisation ? customisationPrice(customisation) : 0) +
-            madeToOrderExtra,
+          price + (customisation ? customisationPrice(customisation) : 0),
         ),
         currencyCode: 'INR',
       },
       quantity: 1,
       selectedOptions: options,
       sku: product.sku ?? null,
-      // A sold-out size made to order: its extra charge and days (the
-      // server checks them again when the order is placed).
-      ...(soldOutTerms ? { soldOutTerms, basePrice: String(price) } : {}),
       // A customised piece is its own bag line, priced with its
       // customisation (as on the website).
       ...(customisation
@@ -452,11 +460,56 @@ export default function ProductScreen() {
     </View>
   ) : null;
 
+  // How a piece splits: from stock first, the rest made to order when the
+  // boutique makes it (website f3a5785).
+  const splitOptions = {
+    available: stockLeft,
+    terms: madeToOrderTerms,
+    listingMadeToOrder,
+  };
+  // The most of this piece the bag can hold: its stock, or the stock + 10
+  // made to order (a Made to Order listing: 10).
+  const maxQuantity = listingMadeToOrder
+    ? MADE_TO_ORDER_MAX_QUANTITY
+    : makesToOrder
+    ? stockLeft + MADE_TO_ORDER_MAX_QUANTITY
+    : stockLeft;
+
+  // Joins what's already in the bag for this size, never above the most
+  // that can be ordered; the pieces above the stock are made to order.
   const addToBag = () => {
     if (added) return go('/bag');
     const item = chosenItem('bag');
     if (!item) return;
-    addItem(item);
+    const key = groupKeyOf(item);
+    const bag = useCart.getState().items;
+    const inBag = groupQuantity(bag, key);
+    const total = Math.min(inBag + item.quantity, maxQuantity);
+    if (total <= inBag) {
+      toast(
+        `Your bag already has ${inBag} of this${
+          size ? ` in size ${size}` : ''
+        } - that's the most you can order.`,
+      );
+      return;
+    }
+    const madeBefore = bag
+      .filter(i => i.soldOutTerms && groupKeyOf(i) === key)
+      .reduce((s, i) => s + i.quantity, 0);
+    const lines = groupLines(item, total, splitOptions);
+    replaceCartItems(replaceGroupLines(bag, key, lines));
+    const madeAfter = lines.find(l => l.soldOutTerms)?.quantity ?? 0;
+    // The page said "in stock", but the bag already holds all of it: this
+    // one is made to order.
+    if (!sizeMadeToOrder && madeAfter > madeBefore)
+      toast(
+        `Added to bag - made to order. All ${stockLeft} in stock${
+          size ? ` in size ${size}` : ''
+        } ${
+          stockLeft === 1 ? 'is' : 'are'
+        } already in your bag, so the boutique makes this one: check the extra charge and delivery time in your bag.`,
+        { important: true },
+      );
     if (item.customisation) setCustomiser(emptyCustomiser);
     success();
     setAdded(true);
@@ -466,7 +519,7 @@ export default function ProductScreen() {
   const buyNow = () => {
     const item = chosenItem('buy');
     if (!item) return;
-    setBuyNow(item);
+    setBuyNow(groupLines(item, item.quantity, splitOptions));
     tap();
     go(signedIn ? '/checkout?buyNow=1' : '/signin');
   };
@@ -842,7 +895,7 @@ export default function ProductScreen() {
                     [size, color].some(Boolean)
                       ? ` in ${[size, color].filter(Boolean).join(' / ')}`
                       : ''
-                  })`
+                  })${makesToOrder ? ' - more can be made to order' : ''}`
                 : 'Out of stock'}
             </Text>
           </View>

@@ -6,11 +6,17 @@ import { colors, fonts } from '@/theme';
 // A bag / checkout line for a sold-out size the boutique makes to order
 // (the website's MadeToOrderLineNote): a "Made to order" tag, then "This
 // size is sold out, so the boutique makes it for you · +₹210 (10%) per
-// piece · 5 extra days · no Cash on Delivery".
+// made piece · 5 extra days · no Cash on Delivery". fromStock /
+// madeToOrder: part of the piece is in stock ("Only 2 in stock, so the
+// boutique makes the other 3 for you", website f3a5785).
 export function MadeToOrderLineNote({
   terms,
+  fromStock = 0,
+  madeToOrder = 0,
 }: {
   terms: SoldOutTerms | null | undefined;
+  fromStock?: number;
+  madeToOrder?: number;
 }) {
   if (!terms) return null;
   return (
@@ -19,7 +25,9 @@ export function MadeToOrderLineNote({
         <Scissors size={11} color={colors.foreground} strokeWidth={1.8} />
         <Text style={styles.badgeText}>Made to order</Text>
       </View>
-      <Text style={styles.text}>{madeToOrderLineNote(terms)}</Text>
+      <Text style={styles.text}>
+        {madeToOrderLineNote(terms, fromStock, madeToOrder)}
+      </Text>
     </View>
   );
 }

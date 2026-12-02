@@ -64,6 +64,7 @@ import { useCategoryGstRules } from '@/lib/gst';
 import { tap } from '@/lib/haptics';
 import { goodsSplitRows, splitGoods } from '@/lib/orderAmounts';
 import { useReturnWindowHours } from '@/lib/settings';
+import { groupKeyOf } from '@/lib/cartSplit';
 import { CartItem, cartLineKey, useCart } from '@/lib/stores';
 import { cartStockProblemText, useSyncCartPrices } from '@/lib/syncCartPrices';
 
@@ -83,13 +84,14 @@ export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const buyNowMode =
     (useRoute().params as { buyNow?: string } | undefined)?.buyNow === '1';
-  const buyNowItem = useBuyNow(st => st.item);
+  // One piece can be two lines: from stock and made to order (cartSplit.ts).
+  const buyNowItems = useBuyNow(st => st.items);
   const clearBuyNow = useBuyNow(st => st.set);
   const cartItems = useCart(st => st.items);
   const clearCart = useCart(st => st.clear);
   const items = useMemo(
-    () => (buyNowMode ? (buyNowItem ? [buyNowItem] : []) : cartItems),
-    [buyNowMode, buyNowItem, cartItems],
+    () => (buyNowMode ? buyNowItems : cartItems),
+    [buyNowMode, buyNowItems, cartItems],
   );
   const user = useSession(st => st.user);
   const { address } = useDeliveryAddress();
@@ -291,7 +293,7 @@ export default function CheckoutScreen() {
   }, [user?.id]);
 
   const finish = (orderId: string, message: string, wasBuyNow = buyNowMode) => {
-    if (wasBuyNow) clearBuyNow(null);
+    if (wasBuyNow) clearBuyNow([]);
     else clearCart();
     qc.invalidateQueries({ queryKey: ['orders'] });
     qc.invalidateQueries({ queryKey: ['wallet'] });
@@ -508,7 +510,17 @@ export default function CheckoutScreen() {
                     {i.variantTitle !== 'Default' ? `${i.variantTitle} · ` : ''}
                     Qty {i.quantity}
                   </Sans>
-                  <MadeToOrderLineNote terms={i.soldOutTerms} />
+                  <MadeToOrderLineNote
+                    terms={i.soldOutTerms}
+                    // The same piece's line from stock, when part of it is
+                    // in stock (website f3a5785).
+                    fromStock={items
+                      .filter(
+                        x => !x.soldOutTerms && groupKeyOf(x) === groupKeyOf(i),
+                      )
+                      .reduce((s, x) => s + x.quantity, 0)}
+                    madeToOrder={i.quantity}
+                  />
                   {problem ? (
                     <Text style={styles.stockProblem} accessibilityRole="alert">
                       {cartStockProblemText(i, problem)}{' '}

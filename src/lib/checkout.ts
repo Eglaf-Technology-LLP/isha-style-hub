@@ -7,6 +7,7 @@ import { Address, normalizeState } from './account';
 import { useSession } from './auth';
 import { formatINR } from './format';
 import { customisationForOrder } from './customisation';
+import { stockLinesFirst } from './cartSplit';
 import { CartItem, cartLineKey } from './stores';
 import { supabase } from './supabase';
 
@@ -30,13 +31,15 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---------- Buy now: one piece, the bag left as it is ----------
 
+// One piece can be two lines: its pieces from stock and the made-to-order
+// ones above the stock (cartSplit.ts, website f3a5785).
 interface BuyNowState {
-  item: CartItem | null;
-  set: (item: CartItem | null) => void;
+  items: CartItem[];
+  set: (items: CartItem[]) => void;
 }
 export const useBuyNow = create<BuyNowState>(set => ({
-  item: null,
-  set: item => set({ item }),
+  items: [],
+  set: items => set({ items }),
 }));
 
 // ---------- what the totals need ----------
@@ -609,7 +612,9 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
           .in('id', realVariantIds)
       : { data: [] as { id: string; sku: string | null }[] };
     const skuByVariant = new Map((variantSkus ?? []).map(v => [v.id, v.sku]));
-    const lines = items.map(i => ({
+    // Pieces from stock go first: the server counts a made-to-order line
+    // against the stock lines of the same size before it (website f3a5785).
+    const lines = stockLinesFirst(items).map(i => ({
       order_id: orderId,
       product_id: i.productId,
       variant_id: i.variantId,

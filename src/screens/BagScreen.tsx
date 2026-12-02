@@ -33,17 +33,25 @@ import {
   sizeChoices,
   useCartVariants,
 } from '@/lib/cartVariants';
+import {
+  asStockLine,
+  CartGroup,
+  groupCart,
+  groupKeyOf,
+  groupLimit,
+  groupLines,
+  groupQuantity,
+  replaceGroupLines,
+} from '@/lib/cartSplit';
 import { cartDeliveryDate } from '@/lib/checkout';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
-import { MADE_TO_ORDER_MAX_QUANTITY } from '@/lib/soldOutMadeToOrder';
 import {
-  CartItem,
-  cartCount,
-  cartLineKey,
-  cartTotal,
-  useCart,
-} from '@/lib/stores';
+  NO_SOLD_OUT_SETUP,
+  soldOutTermsFor,
+  takesSoldOutOrders,
+} from '@/lib/soldOutMadeToOrder';
+import { CartItem, cartCount, cartTotal, useCart } from '@/lib/stores';
 import { cartStockProblemText, useSyncCartPrices } from '@/lib/syncCartPrices';
 import { toast } from '@/lib/toast';
 import { colors, fonts } from '@/theme';
@@ -51,7 +59,7 @@ import { colors, fonts } from '@/theme';
 export default function Bag() {
   const go = useGo();
   const insets = useSafeAreaInsets();
-  const { items, setQuantity, removeItem, changeVariant } = useCart();
+  const { items, replaceItems } = useCart();
   const count = cartCount(items);
   const total = cartTotal(items);
   // Opening the bag pulls today's prices and stock: lines turn made to
@@ -59,43 +67,80 @@ export default function Bag() {
   // (website c9475fd, 968958f). Only while the bag is on screen - checkout
   // does the same for itself. A sold-out size the boutique doesn't make to
   // order blocks Place order (website 78c3db3).
+  // Each piece is one row: its pieces from stock and, when the boutique
+  // makes the rest to order, those too (cartSplit.ts, website f3a5785). +
+  // stops at the stock, or at the stock + 10 made to order.
   const focused = useIsFocused();
-  const { stockProblem, hasStockProblem } = useSyncCartPrices(focused);
+  const { stockProblem, hasStockProblem, limitFor, setGroupQuantity } =
+    useSyncCartPrices(focused);
+  const groups = groupCart(items);
   // Each piece's sizes (to change a line's size here), its SKU and which
   // products make a sold-out size to order.
   const { data: pieces } = useCartVariants(items.map(i => i.productId));
   const [sizeSheet, setSizeSheet] = useState<{
+    group: CartGroup;
     item: CartItem;
     choices: SizeChoice[];
   } | null>(null);
 
-  const changeSize = (item: CartItem, choice: SizeChoice) => {
+  // The whole piece (its stock and made-to-order pieces) moves to the new
+  // size, split again on that size's stock.
+  const changeSize = (group: CartGroup, item: CartItem, choice: SizeChoice) => {
     setSizeSheet(null);
     const size = choice.size;
     if ((choice.soldOut && !choice.madeToOrder) || size === lineSize(item))
       return;
-    // A size made to order isn't limited by stock.
-    const stock = choice.madeToOrder
-      ? MADE_TO_ORDER_MAX_QUANTITY
-      : choice.variant.stock;
-    // A line already in the bag in that size takes this one in.
-    const twin = item.lineId
-      ? undefined
-      : items.find(
-          i => i !== item && !i.lineId && i.variantId === choice.variant.id,
-        );
-    const wanted = item.quantity + (twin?.quantity ?? 0);
-    changeVariant(
-      cartLineKey(item),
-      lineAsSize(item, choice, pieces?.soldOutSetups.get(item.productId)),
-      stock,
+    const setup =
+      pieces?.soldOutSetups.get(item.productId) ?? NO_SOLD_OUT_SETUP;
+    // A customised piece keeps its own id; a plain one is keyed by its size.
+    const customised = group.key !== item.variantId;
+    const newKey = customised ? group.key : choice.variant.id;
+    const stockLine = asStockLine(item, group.key);
+    const moved = asStockLine(
+      {
+        ...stockLine,
+        ...lineAsSize(stockLine, { ...choice, madeToOrder: false }, setup),
+      },
+      newKey,
     );
+    const base = Number(moved.basePrice ?? moved.price.amount);
+    const terms = takesSoldOutOrders(setup)
+      ? soldOutTermsFor(setup, base)
+      : null;
+    // A plain piece joins the same size already in the bag.
+    const joining = !customised ? groupQuantity(items, newKey) : 0;
+    const stock = Math.max(0, choice.variant.stock);
+    const wanted = group.quantity + joining;
+    const quantity = terms
+      ? Math.min(
+          wanted,
+          groupLimit({
+            available: stock,
+            takesMadeToOrder: true,
+            listingMadeToOrder: false,
+          }),
+        )
+      : Math.max(1, Math.min(wanted, stock));
+    const lines = groupLines(moved, quantity, {
+      available: stock,
+      terms,
+      listingMadeToOrder: false,
+    });
+    const without = joining
+      ? items.filter(i => groupKeyOf(i) !== newKey)
+      : items;
+    replaceItems(replaceGroupLines(without, group.key, lines));
+    const made = lines.find(l => l.soldOutTerms)?.quantity ?? 0;
     toast(
-      choice.madeToOrder
-        ? `Size changed to ${size} - made to order. Check the extra charge and delivery time below.`
-        : wanted > stock
-        ? `Size changed to ${size}. Only ${stock} left in this size, so the quantity is now ${stock}.`
-        : twin
+      made > 0
+        ? `Size changed to ${size} - ${
+            quantity - made > 0
+              ? `${quantity - made} from stock, ${made} made to order`
+              : 'made to order'
+          }. Check the extra charge and delivery time below.`
+        : wanted > quantity
+        ? `Size changed to ${size}. Only ${quantity} left in this size, so the quantity is now ${quantity}.`
+        : joining
         ? `Size changed to ${size} and added to the ${size} already in your cart`
         : `Size changed to ${size}`,
     );
@@ -141,7 +186,7 @@ export default function Bag() {
       ) : (
         <>
           <FlatList
-            data={items}
+            data={groups}
             ListHeaderComponent={
               <>
                 {signedIn ? (
@@ -162,12 +207,22 @@ export default function Bag() {
                 />
               </>
             }
-            keyExtractor={cartLineKey}
+            keyExtractor={group => group.key}
             contentContainerStyle={{
               paddingVertical: 8,
               paddingBottom: 200 + insets.bottom,
             }}
-            renderItem={({ item }) => {
+            renderItem={({ item: group }) => {
+              // The piece's line from stock (or its made-to-order line, when
+              // none is in stock).
+              const item =
+                group.lines.find(l => !l.soldOutTerms) ?? group.lines[0];
+              const limit = limitFor(item);
+              const atLimit = limit != null && group.quantity >= limit.max;
+              const groupTotal = group.lines.reduce(
+                (s, l) => s + Number(l.price.amount) * l.quantity,
+                0,
+              );
               const choices = sizeChoices(
                 item,
                 pieces?.variants.get(item.productId),
@@ -185,7 +240,8 @@ export default function Bag() {
                 ...(sku ? [`SKU: ${sku}`] : []),
               ].join(' · ');
               // Sold out in this size and not made to order: can't check out.
-              const problem = stockProblem(item);
+              const problem =
+                group.lines.map(stockProblem).find(p => p) ?? null;
               return (
                 <View style={styles.line}>
                   <Touch
@@ -211,7 +267,7 @@ export default function Bag() {
                         <Text style={styles.variant}>Size</Text>
                         <Touch
                           style={styles.sizePick}
-                          onPress={() => setSizeSheet({ item, choices })}
+                          onPress={() => setSizeSheet({ group, item, choices })}
                           accessibilityRole="button"
                           accessibilityLabel={`Size of ${
                             item.productName
@@ -225,7 +281,13 @@ export default function Bag() {
                     {details ? (
                       <Text style={styles.variant}>{details}</Text>
                     ) : null}
-                    <MadeToOrderLineNote terms={item.soldOutTerms} />
+                    {group.madeToOrder > 0 ? (
+                      <MadeToOrderLineNote
+                        terms={group.terms}
+                        fromStock={group.fromStock}
+                        madeToOrder={group.madeToOrder}
+                      />
+                    ) : null}
                     {problem ? (
                       <Text
                         style={styles.stockProblem}
@@ -235,9 +297,7 @@ export default function Bag() {
                       </Text>
                     ) : null}
                     <CustomisationDetails customisation={item.customisation} />
-                    <Text style={styles.price}>
-                      {formatINR(Number(item.price.amount) * item.quantity)}
-                    </Text>
+                    <Text style={styles.price}>{formatINR(groupTotal)}</Text>
                     <View style={styles.qtyRow}>
                       <View style={styles.stepper}>
                         <Touch
@@ -245,28 +305,30 @@ export default function Bag() {
                           hitSlop={6}
                           style={styles.step}
                           onPress={() =>
-                            setQuantity(cartLineKey(item), item.quantity - 1)
+                            setGroupQuantity(group.key, group.quantity - 1)
                           }
                           accessibilityLabel="Fewer"
                         >
                           <Minus size={15} color={colors.foreground} />
                         </Touch>
-                        <Text style={styles.qty}>{item.quantity}</Text>
+                        <Text style={styles.qty}>{group.quantity}</Text>
                         <Touch
                           haptic
                           hitSlop={6}
-                          style={styles.step}
+                          disabled={atLimit}
+                          style={[styles.step, atLimit && styles.faint]}
                           onPress={() =>
-                            setQuantity(cartLineKey(item), item.quantity + 1)
+                            setGroupQuantity(group.key, group.quantity + 1)
                           }
                           accessibilityLabel="More"
+                          accessibilityState={{ disabled: atLimit }}
                         >
                           <Plus size={15} color={colors.foreground} />
                         </Touch>
                       </View>
                       <Touch
                         hitSlop={8}
-                        onPress={() => removeItem(cartLineKey(item))}
+                        onPress={() => setGroupQuantity(group.key, 0)}
                         accessibilityLabel="Remove"
                       >
                         <Trash2
@@ -276,6 +338,15 @@ export default function Bag() {
                         />
                       </Touch>
                     </View>
+                    {/* Why + stopped: the stock, or the stock + 10 made to
+                        order (website f3a5785). */}
+                    {atLimit && !problem && limit.max > 0 ? (
+                      <Text style={styles.limitNote}>
+                        {limit.stockOnly
+                          ? `Only ${limit.max} in stock`
+                          : `That's the most you can order: ${limit.max}`}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
               );
@@ -295,7 +366,7 @@ export default function Bag() {
                   key={c.size}
                   disabled={off}
                   style={[styles.sizeOption, off && styles.dim]}
-                  onPress={() => changeSize(sizeSheet.item, c)}
+                  onPress={() => changeSize(sizeSheet.group, sizeSheet.item, c)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on, disabled: off }}
                 >
@@ -466,6 +537,14 @@ const styles = StyleSheet.create({
     color: colors.foreground,
   },
   dim: { opacity: 0.5 },
+  // + at its limit (the website's disabled:opacity-30).
+  faint: { opacity: 0.3 },
+  limitNote: {
+    marginTop: 6,
+    fontFamily: fonts.sans,
+    fontSize: 11,
+    color: colors.mutedForeground,
+  },
   sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   sizePick: {
     flexDirection: 'row',
