@@ -77,16 +77,13 @@ export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
   }));
   if (live.length === 0) return null;
   const cardWidth = Math.round(width * 0.78);
-  // Two rows that swipe together (website 68480bf): the top row has the
-  // first half of the boutiques, the bottom row the rest, so each row reads
-  // left to right. Under 4 boutiques a single row looks better.
+  // Two rows (website 68480bf): the top row has the first half of the
+  // boutiques, the bottom row the rest, so each row reads left to right.
+  // Each row swipes on its own (user, 2 Dec 2026). Under 4 boutiques a
+  // single row looks better.
   const half = Math.ceil(live.length / 2);
-  const columns =
-    live.length >= 4
-      ? Array.from({ length: half }, (_, i) =>
-          [live[i], live[i + half]].filter(Boolean),
-        )
-      : live.map(x => [x]);
+  const rows =
+    live.length >= 4 ? [live.slice(0, half), live.slice(half)] : [live];
 
   return (
     <View style={styles.boards}>
@@ -101,16 +98,17 @@ export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
         Every boutique on AllBoutiqs is verified - shop their full collections
         in one place.
       </Sans>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        decelerationRate="fast"
-        snapToInterval={cardWidth + 12}
-        contentContainerStyle={styles.boardsRow}
-      >
-        {columns.map(column => (
-          <View key={column[0].b.id} style={styles.boardsColumn}>
-            {column.map(({ b, pieces, cover }) => (
+      <View style={styles.boardsRows}>
+        {rows.map(row => (
+          <ScrollView
+            key={row[0].b.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={cardWidth + 12}
+            contentContainerStyle={styles.boardsRow}
+          >
+            {row.map(({ b, pieces, cover }) => (
               <BoutiqueBoard
                 key={b.id}
                 boutique={b}
@@ -120,9 +118,9 @@ export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
                 onPress={() => go(`/store/${b.slug}`)}
               />
             ))}
-          </View>
+          </ScrollView>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -317,7 +315,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   boardsRow: { gap: 12, paddingHorizontal: 16 },
-  boardsColumn: { gap: 12 },
+  // The same 12 px between the two rows as before.
+  boardsRows: { gap: 12 },
   board: { overflow: 'hidden', backgroundColor: colors.maroonDeep },
   boardText: {
     position: 'absolute',
