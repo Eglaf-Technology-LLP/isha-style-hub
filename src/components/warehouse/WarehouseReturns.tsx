@@ -7,7 +7,8 @@ import { ArrowLeftRight, CheckCircle, ExternalLink, PackageOpen, RotateCcw, XCir
 import { toast } from "sonner";
 import { CourierOption } from "@/hooks/useShipments";
 import { EwayBillPreview } from "@/lib/ewayBill";
-import { WhReturn } from "@/hooks/useWarehouseData";
+import { WhReturn, WhSendBack } from "@/hooks/useWarehouseData";
+import { ShipmentTimelineDialog } from "@/components/admin/ShipmentTimelineDialog";
 import { formatShortDate, inr, returnStatusLabels, sendBackReasonLabels } from "@/lib/warehouse";
 import { CourierPickerDialog } from "./CourierPickerDialog";
 import { PromptDialog } from "./PromptDialog";
@@ -252,6 +253,147 @@ export function ReturnsTab({ data }: WarehouseViewProps) {
   );
 }
 
+// ---------- Back to boutiques: what each parcel is and where it has got to ----------
+// (client, 2 Dec 2026: show which item is a return and which a replacement,
+// where it is on its way back, and where the replacement is.)
+
+type SendBackKind = "return" | "replacement" | "cancelled";
+
+const SEND_BACK_KIND: Record<string, SendBackKind> = {
+  return_forward: "return",
+  exchange_forward: "replacement",
+  qc_failed_replacement: "replacement",
+  replacement_qc_failed: "replacement",
+  replacement_unused: "replacement",
+  qc_failed: "cancelled",
+  order_cancelled: "cancelled",
+  rto_cancelled: "cancelled",
+};
+
+const KIND_BADGE: Record<SendBackKind, { label: string; className: string }> = {
+  return: { label: "Return", className: "bg-blue-100 text-blue-800" },
+  replacement: { label: "Replacement", className: "bg-purple-100 text-purple-800" },
+  cancelled: { label: "Cancelled order", className: "bg-gray-100 text-gray-800" },
+};
+
+// What this parcel is, in one line.
+const KIND_NOTE: Record<string, string> = {
+  return_forward: "The customer returned it; it passed our inspection.",
+  exchange_forward: "The customer exchanged it: this is the old piece.",
+  qc_failed_replacement: "Failed our inspection; the boutique sends a replacement.",
+  replacement_qc_failed: "The boutique's replacement failed our inspection.",
+  replacement_unused: "Replacement not needed: the customer's old piece failed inspection.",
+  qc_failed: "Failed our inspection; the item was cancelled and refunded.",
+  order_cancelled: "The order was cancelled after it reached us.",
+  rto_cancelled: "Couldn't be delivered, and the order was cancelled.",
+};
+
+const IN_TRANSIT = ["picked_up", "in_transit", "out_for_delivery"];
+
+// Where the parcel back to the boutique has got to.
+function sendBackStage(sb: WhSendBack): { label: string; className: string; when: string | null } {
+  const s = sb.shipment;
+  if (sb.status === "cancelled") return { label: "Cancelled", className: "bg-gray-100 text-gray-800", when: null };
+  if (sb.status === "delivered" || s?.status === "delivered") {
+    return { label: "Delivered to the boutique", className: "bg-green-100 text-green-800", when: s?.delivered_at ?? null };
+  }
+  if (sb.status === "required" || !s || s.status === "cancelled") {
+    return { label: "At the warehouse - courier not booked", className: "bg-amber-100 text-amber-800", when: null };
+  }
+  const blue = "bg-blue-100 text-blue-800";
+  const indigo = "bg-indigo-100 text-indigo-800";
+  const red = "bg-red-100 text-red-800";
+  switch (s.status) {
+    case "pickup_scheduled":
+      return { label: "Pickup scheduled", className: blue, when: null };
+    case "picked_up":
+      return { label: "Picked up from the warehouse", className: indigo, when: s.picked_up_at };
+    case "in_transit":
+      return { label: "On the way to the boutique", className: indigo, when: s.picked_up_at };
+    case "out_for_delivery":
+      return { label: "Out for delivery to the boutique", className: indigo, when: null };
+    case "ndr":
+      return { label: "Delivery to the boutique failed", className: "bg-orange-100 text-orange-800", when: null };
+    case "rto":
+      return { label: "Coming back to the warehouse", className: red, when: null };
+    case "lost":
+      return { label: "Lost by the courier", className: red, when: null };
+    default:
+      return { label: "Courier booked", className: blue, when: s.created_at };
+  }
+}
+
+type WhData = WarehouseViewProps["data"];
+
+// Where the replacement for this piece has got to (replacement parcels only).
+function replacementStage(sb: WhSendBack, data: WhData): string | null {
+  const toCustomer = (dispatch: WhData["dispatches"][number] | undefined): string | null => {
+    if (!dispatch) return null;
+    const s = dispatch.shipment;
+    if (dispatch.status === "delivered" || s?.status === "delivered") {
+      return `Delivered to the customer${s?.delivered_at ? ` (${formatShortDate(s.delivered_at)})` : ""}`;
+    }
+    if (dispatch.status === "rto") return "Couldn't be delivered - coming back to the warehouse";
+    if (dispatch.status === "shipped" || (s && IN_TRANSIT.includes(s.status))) return "On the way to the customer";
+    if (dispatch.status === "booked") return "Packed and booked to the customer";
+    return "Being packed for the customer";
+  };
+
+  if (sb.reason === "replacement_unused") return null;
+
+  // An exchange: the boutique sends a new piece to the warehouse, which sends it on.
+  if (sb.reason === "exchange_forward" || sb.reason === "replacement_qc_failed") {
+    const rr = data.returns.find((r) => r.id === sb.return_request_id);
+    if (!rr) return null;
+    const shipped = toCustomer(data.dispatches.find((d) => d.return_request_id === rr.id && d.purpose === "exchange_replacement"));
+    if (shipped) return shipped;
+    if (rr.replacement_qc_status === "passed") return "At the warehouse - passed inspection";
+    if (rr.replacement_qc_status === "failed") return "Failed inspection at the warehouse";
+    if (rr.replacement_received_at) return "At the warehouse - awaiting inspection";
+    const inbound = rr.replacements.find((s) => s.status !== "cancelled");
+    if (inbound?.status === "delivered") return "Reached the warehouse";
+    if (inbound && IN_TRANSIT.includes(inbound.status)) return "On the way from the boutique to the warehouse";
+    if (inbound) return "The boutique booked the courier to the warehouse";
+    return "Waiting for the boutique to send it";
+  }
+
+  // Failed inspection: the boutique sends the order's piece again.
+  if (sb.reason === "qc_failed_replacement") {
+    const part = data.vendorOrders.find((v) => v.id === sb.vendor_order_id);
+    if (!part) return null;
+    const shipped = toCustomer(part.dispatch_id ? data.dispatches.find((d) => d.id === part.dispatch_id) : undefined);
+    if (shipped) return shipped;
+    switch (part.status) {
+      case "delivered":
+        return "Delivered to the customer";
+      case "shipped":
+      case "out_for_delivery":
+        return "On the way to the customer";
+      case "at_warehouse":
+        return part.qc_status === "passed" ? "At the warehouse - passed inspection" : "At the warehouse - awaiting inspection";
+      case "qc_failed":
+        return "Failed inspection again";
+      case "in_transit_to_warehouse":
+        return "On the way from the boutique to the warehouse";
+      case "processing":
+        return "The boutique booked the courier to the warehouse";
+      case "cancelled":
+        return "Order cancelled";
+      default:
+        return "Waiting for the boutique to send it";
+    }
+  }
+  return null;
+}
+
+// What an exchanged piece is being swapped for ("Size M · Colour Red").
+function exchangeTarget(sb: WhSendBack, data: WhData, orderItemId: string | undefined): string | null {
+  if (sb.reason !== "exchange_forward" || !orderItemId) return null;
+  const rr = data.returns.find((r) => r.id === sb.return_request_id);
+  const to = rr?.items.find((i) => i.order_item_id === orderItemId)?.exchange_to;
+  return to ? itemOptionsLabel({ size: to.size, color: to.color }) || null : null;
+}
+
 // Items going back from the warehouse to their boutique.
 export function SendBacksTab({ data }: WarehouseViewProps) {
   const rows = [...data.sendBacks].sort((a, b) => {
@@ -279,6 +421,7 @@ export function SendBacksTab({ data }: WarehouseViewProps) {
                   <TableHead>Boutique</TableHead>
                   <TableHead>Why</TableHead>
                   <TableHead>Items</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Courier</TableHead>
                   <TableHead></TableHead>
                 </TableRow>
@@ -295,24 +438,57 @@ export function SendBacksTab({ data }: WarehouseViewProps) {
                       {sb.notes && <div className="text-muted-foreground max-w-[200px]">{sb.notes}</div>}
                     </TableCell>
                     <TableCell className="text-xs">
-                      {sb.items.map((i, idx) => (
-                        <div key={idx}>
-                          {i.product_title} × {i.quantity}
-                          {itemOptionsLabel(i) && <span className="text-muted-foreground"> ({itemOptionsLabel(i)})</span>}
-                        </div>
-                      ))}
+                      {sb.items.map((i, idx) => {
+                        const swappedFor = exchangeTarget(sb, data, i.order_item_id);
+                        return (
+                          <div key={idx}>
+                            {i.product_title} × {i.quantity}
+                            {itemOptionsLabel(i) && <span className="text-muted-foreground"> ({itemOptionsLabel(i)})</span>}
+                            {swappedFor && <div className="text-purple-800">Customer gets instead: {swappedFor}</div>}
+                          </div>
+                        );
+                      })}
+                    </TableCell>
+                    <TableCell className="min-w-[220px] text-xs">
+                      {(() => {
+                        const kind = KIND_BADGE[SEND_BACK_KIND[sb.reason] ?? "cancelled"];
+                        const stage = sendBackStage(sb);
+                        const replacement = SEND_BACK_KIND[sb.reason] === "replacement" ? replacementStage(sb, data) : null;
+                        return (
+                          <div className="space-y-1.5">
+                            <Badge className={kind.className}>{kind.label}</Badge>
+                            {KIND_NOTE[sb.reason] && <div className="text-muted-foreground">{KIND_NOTE[sb.reason]}</div>}
+                            <div>
+                              <span className="text-muted-foreground">Back to boutique: </span>
+                              <Badge className={stage.className}>{stage.label}</Badge>
+                              {stage.when && <span className="ml-1 text-muted-foreground">{formatShortDate(stage.when)}</span>}
+                            </div>
+                            {sb.shipment?.status_raw && sb.status === "booked" && (
+                              <div className="text-[11px] text-muted-foreground">{sb.shipment.status_raw}</div>
+                            )}
+                            {replacement && (
+                              <div>
+                                <span className="text-muted-foreground">Replacement: </span>
+                                <span className="font-medium">{replacement}</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
-                      {sb.status === "delivered" ? (
-                        <Badge className="bg-green-100 text-green-800">Delivered to boutique</Badge>
-                      ) : sb.shipment && sb.status === "booked" ? (
+                      {sb.shipment && sb.status !== "required" && sb.shipment.status !== "cancelled" ? (
                         <div className="space-y-1">
                           <TrackLink shipment={sb.shipment} />
-                          {sb.shipment.label_url && (
-                            <a href={sb.shipment.label_url} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-0.5 hover:underline text-xs">
-                              Label <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {sb.shipment.label_url && sb.status === "booked" && (
+                              <a href={sb.shipment.label_url} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-0.5 hover:underline text-xs">
+                                Label <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                            {/* Every courier scan on the way back (client, 2 Dec 2026). */}
+                            <ShipmentTimelineDialog shipmentId={sb.shipment.id} awbCode={sb.shipment.awb_code} />
+                          </div>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">Not booked</span>

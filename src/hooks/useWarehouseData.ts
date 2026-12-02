@@ -157,7 +157,14 @@ export interface WhSendBack {
   vendor_order_id: string | null;
   return_request_id: string | null;
   reason: string;
-  items: { product_title: string; quantity: number; size?: string | null; color?: string | null; sku?: string | null }[];
+  items: {
+    order_item_id?: string;
+    product_title: string;
+    quantity: number;
+    size?: string | null;
+    color?: string | null;
+    sku?: string | null;
+  }[];
   status: string;
   notes: string | null;
   created_at: string;
