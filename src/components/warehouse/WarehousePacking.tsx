@@ -30,6 +30,7 @@ import { EwayBillPreview } from "@/lib/ewayBill";
 import { DeliveryChallanButton } from "@/components/DeliveryChallanButton";
 import { EwayBillPdfLink } from "@/components/vendor/EwayBillStatusLine";
 import { EwayBillNumbers } from "@/components/EwayBillNumbers";
+import { ShipmentTimelineDialog } from "@/components/admin/ShipmentTimelineDialog";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -566,6 +567,8 @@ export function DispatchedTab({ data, isAdmin, warehouse }: WarehouseViewProps) 
                             label="Slip"
                             data={slipFor(d, order, parts, warehouse, data.returns.find((r) => r.id === d.return_request_id))}
                           />
+                          {/* Every courier scan of this parcel (client, 2 Dec 2026). */}
+                          {d.shipment && <ShipmentTimelineDialog shipmentId={d.shipment.id} awbCode={d.shipment.awb_code} />}
                           {d.status === "booked" && notPickedUp && (
                             <PromptDialog
                               trigger={(open) => (
