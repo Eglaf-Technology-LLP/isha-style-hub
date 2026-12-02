@@ -285,8 +285,11 @@ function PackedParcel({
   );
 }
 
-// Orders with parts at the warehouse: whatever is in and passed is packed
-// and sent at once - no waiting for the other boutiques' parts.
+// Orders with something to ship: parts in and passed (packed and sent at
+// once - no waiting for the other boutiques' parts), or a packed parcel to
+// book. An order whose parts are only waiting for inspection stays in
+// Receive & inspect (client, 2 Dec 2026) - the same orders the tab's count
+// shows (pages/Warehouse.tsx).
 export function PackTab({ data, timing, isAdmin, warehouse }: WarehouseViewProps) {
   const today = istToday();
   const productIds = useMemo(() => data.vendorOrders.flatMap((vo) => vo.items.map((i) => i.product_id)), [data.vendorOrders]);
@@ -294,7 +297,9 @@ export function PackTab({ data, timing, isAdmin, warehouse }: WarehouseViewProps
   const packingDispatches = data.dispatches.filter((d) => d.status === "packing");
   const orderIds = [
     ...new Set([
-      ...data.vendorOrders.filter((vo) => vo.status === "at_warehouse" && !vo.dispatch_id).map((vo) => vo.order_id),
+      ...data.vendorOrders
+        .filter((vo) => vo.status === "at_warehouse" && vo.qc_status === "passed" && !vo.dispatch_id)
+        .map((vo) => vo.order_id),
       ...packingDispatches.map((d) => d.order_id),
     ]),
   ];
