@@ -24,6 +24,7 @@ import { formatWeightKg } from "@/lib/weight";
 import { PackParcelDialog, type ParcelSize } from "./PackParcelDialog";
 import { PackingSlipButton, PackingSlipData } from "./PackingSlip";
 import { PromptDialog } from "./PromptDialog";
+import { dispatchedRows, packOrderIds } from "./tabRows";
 import { EmptyState, orderRef, runAction, runRpc, TrackLink, WarehouseInfo, WarehouseViewProps } from "./shared";
 import { boutiqueDiscountShare } from "@/lib/coupons";
 import { EwayBillPreview } from "@/lib/ewayBill";
@@ -295,14 +296,7 @@ export function PackTab({ data, timing, isAdmin, warehouse }: WarehouseViewProps
   const productIds = useMemo(() => data.vendorOrders.flatMap((vo) => vo.items.map((i) => i.product_id)), [data.vendorOrders]);
   const productParcelData = useProductParcelData(productIds);
   const packingDispatches = data.dispatches.filter((d) => d.status === "packing");
-  const orderIds = [
-    ...new Set([
-      ...data.vendorOrders
-        .filter((vo) => vo.status === "at_warehouse" && vo.qc_status === "passed" && !vo.dispatch_id)
-        .map((vo) => vo.order_id),
-      ...packingDispatches.map((d) => d.order_id),
-    ]),
-  ];
+  const orderIds = packOrderIds(data);
 
   const cards = orderIds
     .map((orderId) => {
@@ -491,9 +485,9 @@ const DISPATCH_STATUS: Record<string, { label: string; className: string }> = {
   delivered: { label: "Delivered", className: "bg-green-100 text-green-800" },
 };
 
-// Parcels that have left (or are booked to leave) the warehouse.
+// Parcels that have left (or are booked to leave) the warehouse - tabRows.ts.
 export function DispatchedTab({ data, isAdmin, warehouse }: WarehouseViewProps) {
-  const rows = data.dispatches.filter((d) => d.status !== "packing");
+  const rows = dispatchedRows(data);
   return (
     <Card>
       <CardHeader>

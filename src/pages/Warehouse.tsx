@@ -31,6 +31,7 @@ import { InlineSignInForm } from "@/components/auth/InlineSignInForm";
 import { AccessCheckFailed } from "@/components/auth/AccessCheckFailed";
 import { IncomingTab, InspectTab } from "@/components/warehouse/WarehouseInbound";
 import { DispatchedTab, PackTab } from "@/components/warehouse/WarehousePacking";
+import { dispatchedRows, incomingRows, inspectRows, packOrderIds } from "@/components/warehouse/tabRows";
 import { ReturnsTab, SendBacksTab } from "@/components/warehouse/WarehouseReturns";
 import { WarehouseSettingsRow, WarehouseSettingsTab } from "@/components/warehouse/WarehouseSettings";
 import { WarehouseInfo } from "@/components/warehouse/shared";
@@ -146,16 +147,16 @@ export default function Warehouse() {
     );
   }
 
-  const v = data.vendorOrders;
+  // Each tab's count is how many entries its list shows, from the same
+  // filters the tabs use (client, 2 Dec 2026: Incoming counted 1 and listed
+  // 5; Dispatched, Returns and Back to boutiques had no count).
   const counts = {
-    incoming: v.filter((vo) => ["confirmed", "processing", "in_transit_to_warehouse"].includes(vo.status) && vo.inbound).length,
-    inspect: v.filter((vo) => (vo.status === "at_warehouse" && vo.qc_status !== "passed" && !vo.dispatch_id) || vo.status === "qc_failed").length,
-    pack: new Set([
-      ...v.filter((vo) => vo.status === "at_warehouse" && vo.qc_status === "passed" && !vo.dispatch_id).map((vo) => vo.order_id),
-      ...data.dispatches.filter((d) => d.status === "packing").map((d) => d.order_id),
-    ]).size,
-    returns: data.returns.filter((r) => ["at_warehouse", "picked_up"].includes(r.status)).length,
-    sendbacks: data.sendBacks.filter((s) => s.status === "required").length,
+    incoming: incomingRows(data).length,
+    inspect: inspectRows(data).length,
+    pack: packOrderIds(data).length,
+    dispatched: dispatchedRows(data).length,
+    returns: data.returns.length,
+    sendbacks: data.sendBacks.length,
   };
   const props = { data, timing, isAdmin, warehouse };
   const count = (n: number) =>
@@ -234,7 +235,7 @@ export default function Warehouse() {
               <PackageCheck className="h-4 w-4" /> Pack &amp; ship {count(counts.pack)}
             </TabsTrigger>
             <TabsTrigger value="dispatched" className="gap-1.5">
-              <Truck className="h-4 w-4" /> Dispatched
+              <Truck className="h-4 w-4" /> Dispatched {count(counts.dispatched)}
             </TabsTrigger>
             <TabsTrigger value="returns" className="gap-1.5">
               <RotateCcw className="h-4 w-4" /> Returns {count(counts.returns)}

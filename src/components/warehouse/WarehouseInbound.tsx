@@ -21,7 +21,7 @@ import { EwayBillNumbers } from "@/components/EwayBillNumbers";
 import { EmptyState, orderRef, runAction, runRpc, TrackLink, WarehouseViewProps } from "./shared";
 import { formatDate, formatDateTime } from "@/lib/dates";
 
-const ON_THE_WAY = ["pending", "confirmed", "processing", "in_transit_to_warehouse"];
+import { incomingRows, inspectRows } from "./tabRows";
 
 function ItemsList({ vo }: { vo: WhVendorOrder }) {
   return (
@@ -68,19 +68,11 @@ function ReceiveButton({ vo, onDone, label = "Receive" }: { vo: WhVendorOrder; o
   );
 }
 
-// Boutique parcels on their way to the warehouse.
+// Boutique parcels really on their way to the warehouse (courier booked) -
+// tabRows.ts.
 export function IncomingTab({ data, timing }: WarehouseViewProps) {
   const today = istToday();
-  const rows = data.vendorOrders
-    .filter(
-      (vo) =>
-        ON_THE_WAY.includes(vo.status) ||
-        (vo.status === "cancelled" &&
-          !vo.received_at_warehouse_at &&
-          vo.inbound &&
-          ["picked_up", "in_transit", "out_for_delivery", "delivered"].includes(vo.inbound.status)),
-    )
-    .sort((a, b) => (a.expected_at_warehouse_on ?? "9999").localeCompare(b.expected_at_warehouse_on ?? "9999"));
+  const rows = incomingRows(data);
 
   return (
     <Card>
@@ -167,9 +159,7 @@ export function IncomingTab({ data, timing }: WarehouseViewProps) {
 
 // Parcels at the warehouse: confirm receipt, then inspect.
 export function InspectTab({ data, timing, isAdmin }: WarehouseViewProps) {
-  const rows = data.vendorOrders
-    .filter((vo) => (vo.status === "at_warehouse" && vo.qc_status !== "passed" && !vo.dispatch_id) || vo.status === "qc_failed")
-    .sort((a, b) => (a.arrived_at_warehouse_at ?? a.updated_at).localeCompare(b.arrived_at_warehouse_at ?? b.updated_at));
+  const rows = inspectRows(data);
 
   return (
     <Card>
