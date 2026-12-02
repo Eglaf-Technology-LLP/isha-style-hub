@@ -1069,6 +1069,10 @@ export default function Checkout() {
           cod_charge: codFee,
           notes: notes || null,
           estimated_delivery_date: deliveryEta,
+          // A copy run on a developer's computer: the boutique's email links
+          // back here, not to the stage site (orders.site_url, 2 Dec 2026).
+          // Never sent by the stage / live websites (production builds).
+          ...(import.meta.env.DEV ? { site_url: window.location.origin } : {}),
         });
 
       if (orderError) throw orderError;

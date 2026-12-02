@@ -1,4 +1,4 @@
-import { SITE_URL } from "../_shared/urls.ts";
+import { orderLinkBase } from "../_shared/urls.ts";
 import { itemOptionsLabel } from "../_shared/itemOptions.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { customisationHtml } from "../_shared/customisation.ts";
@@ -95,6 +95,9 @@ const handler = async (req: Request): Promise<Response> => {
     // /vendor/confirm-order sends the signed-in boutique to its Orders with
     // this order highlighted (an admin to Admin Orders, anyone else to sign
     // in). Only the Confirm order button there confirms it.
+    // The stage / live website, or localhost for an order placed from a
+    // developer's copy of the site (orders.site_url, _shared/urls.ts).
+    const SITE_URL = await orderLinkBase(supabase, orderId);
     const orderLinkUrl = (vendorOrderId: string) => `${SITE_URL}/vendor/confirm-order?vo=${vendorOrderId}`;
 
     const escapeHtml = (value: string) =>

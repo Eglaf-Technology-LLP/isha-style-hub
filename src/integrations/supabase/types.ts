@@ -1823,6 +1823,7 @@ export type Database = {
           razorpay_payment_id: string | null
           shipping_address: Json
           shipping_cost: number
+          site_url: string | null
           subtotal: number
           total: number
           unpaid_alert_sent_at: string | null
@@ -1853,6 +1854,7 @@ export type Database = {
           razorpay_payment_id?: string | null
           shipping_address: Json
           shipping_cost?: number
+          site_url?: string | null
           subtotal: number
           total: number
           unpaid_alert_sent_at?: string | null
@@ -1883,6 +1885,7 @@ export type Database = {
           razorpay_payment_id?: string | null
           shipping_address?: Json
           shipping_cost?: number
+          site_url?: string | null
           subtotal?: number
           total?: number
           unpaid_alert_sent_at?: string | null
