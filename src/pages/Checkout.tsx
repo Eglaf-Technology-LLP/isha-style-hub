@@ -54,6 +54,7 @@ import { useCategoryGstRules } from "@/lib/gst";
 import { splitGoods } from "@/lib/orderAmounts";
 import { customisationPrice } from "@/lib/customisation";
 import { MadeToOrderLineNote } from "@/components/MadeToOrderNote";
+import { groupKeyOf, stockLinesFirst } from "@/lib/cartSplit";
 import { isLimitedCoupon, listNames, splitCouponDiscount, type CouponLine } from "@/lib/coupons";
 import { clearPendingPayment, readPendingPayment, savePendingPayment } from "@/lib/pendingPayment";
 import { OrderPlacedSummary } from "@/components/storefront/checkout/OrderPlacedSummary";
@@ -141,13 +142,19 @@ export default function Checkout() {
   // (Developer Corrections Part 8, 18); otherwise it's the cart.
   const [searchParams] = useSearchParams();
   const cart = useCartStore();
-  const buyNowItem = useBuyNowStore((s) => s.item);
+  // One piece can be two lines: from stock and made to order (lib/cartSplit.ts).
+  const buyNowLines = useBuyNowStore((s) => s.items);
+  const buyNowOldItem = useBuyNowStore((s) => s.item);
+  const buyNowItems = useMemo(
+    () => (buyNowLines?.length ? buyNowLines : buyNowOldItem ? [buyNowOldItem] : []),
+    [buyNowLines, buyNowOldItem],
+  );
   const clearBuyNow = useBuyNowStore((s) => s.clear);
-  const buyNow = searchParams.get("buy") === "now" && !!buyNowItem;
+  const buyNow = searchParams.get("buy") === "now" && buyNowItems.length > 0;
   // The confirmation lives in the address (?placed=<order id>), so a refresh
   // shows the same order summary instead of an empty cart (Extra list G).
   const placedId = searchParams.get("placed");
-  const items = useMemo(() => (buyNow && buyNowItem ? [buyNowItem] : cart.items), [buyNow, buyNowItem, cart.items]);
+  const items = useMemo(() => (buyNow ? buyNowItems : cart.items), [buyNow, buyNowItems, cart.items]);
   const subtotal = items.reduce((sum, i) => sum + parseFloat(i.price.amount) * i.quantity, 0);
   const clearCart = buyNow ? clearBuyNow : cart.clearCart;
   // Meta Pixel InitiateCheckout, once per visit to checkout with something
@@ -1136,8 +1143,10 @@ export default function Checkout() {
           : { data: [] as { id: string; sku: string | null }[] };
       const skuByVariantId = new Map((variantSkuRows || []).map((v) => [v.id, v.sku]));
 
-      // Create order items, linked to their vendor and vendor order
-      const orderItems = items.map((item) => ({
+      // Create order items, linked to their vendor and vendor order. Pieces
+      // from stock go first: the server counts a made-to-order line against
+      // the stock lines of the same size before it.
+      const orderItems = stockLinesFirst(items).map((item) => ({
         order_id: newOrderId,
         product_id: item.productId,
         variant_id: item.variantId,
@@ -1911,7 +1920,17 @@ export default function Checkout() {
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {item.variantTitle && item.variantTitle !== "Default" ? `${item.variantTitle} · ` : ""}Qty: {item.quantity}
                         </p>
-                        {item.soldOutTerms && <MadeToOrderLineNote terms={item.soldOutTerms} className="my-1.5" />}
+                        {item.soldOutTerms && (
+                          <MadeToOrderLineNote
+                            terms={item.soldOutTerms}
+                            // The same piece's line from stock, when part of it is in stock.
+                            fromStock={items
+                              .filter((i) => !i.soldOutTerms && groupKeyOf(i) === groupKeyOf(item))
+                              .reduce((s, i) => s + i.quantity, 0)}
+                            madeToOrder={item.quantity}
+                            className="my-1.5"
+                          />
+                        )}
                         {(() => {
                           const problem = stockProblem(item);
                           return problem ? (
