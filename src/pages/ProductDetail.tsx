@@ -56,6 +56,7 @@ import {
   soldOutTermsFor,
   takesSoldOutOrders,
 } from "@/lib/soldOutMadeToOrder";
+import { groupKeyOf, groupLines, groupQuantity, replaceGroupLines } from "@/lib/cartSplit";
 import { VerifiedBoutiqueBadge } from "@/components/VerifiedBoutiqueBadge";
 import { FoundingBoutiqueBadge } from "@/components/FoundingBoutiqueBadge";
 import { ProductCustomiser, buildCustomisation, emptyCustomiser, type CustomiserState } from "@/components/ProductCustomiser";
@@ -106,8 +107,8 @@ export default function ProductDetail() {
   // One return window for every boutique, set by AllBoutiqs (24 hours by default).
   const windowHours = useReturnWindowHours();
 
-  const addItem = useCartStore((state) => state.addItem);
-  const setBuyNowItem = useBuyNowStore((state) => state.setItem);
+  const replaceCartItems = useCartStore((state) => state.replaceItems);
+  const setBuyNowItems = useBuyNowStore((state) => state.setItems);
   const { trackProductView } = useRecentlyViewed();
   const setBagOpen = useUiStore((s) => s.setBagOpen);
   const { data: boutiques = [] } = useStoreBoutiques();
@@ -328,22 +329,37 @@ export default function ProductDetail() {
   const soldOutSetup = readSoldOutSetup(product);
   // A Made to Order listing has no stock: it's made after every order.
   const listingMadeToOrder = !!product?.made_to_order;
+  // The boutique makes this piece to order once its stock runs out.
+  const makesToOrder = !!product && !listingMadeToOrder && takesSoldOutOrders(soldOutSetup);
+  const stockLeft = Math.max(0, currentStock);
   // This size has none left, but the boutique makes it to order.
-  const sizeMadeToOrder = !!product && !listingMadeToOrder && currentStock <= 0 && takesSoldOutOrders(soldOutSetup);
-  const soldOutTerms = sizeMadeToOrder ? soldOutTermsFor(soldOutSetup, currentPrice) : null;
+  const sizeMadeToOrder = makesToOrder && currentStock <= 0;
+  // Pieces above the stock are made to order (client, 2 Dec 2026): 2 in
+  // stock and 5 wanted = 2 at the normal price + 3 with the made-to-order
+  // charge and days (lib/cartSplit.ts).
+  const madeToOrderQty = makesToOrder ? Math.max(0, quantity - stockLeft) : 0;
+  const fromStockQty = quantity - madeToOrderQty;
+  const madeToOrderTerms = makesToOrder ? soldOutTermsFor(soldOutSetup, currentPrice) : null;
+  const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
   // "Ships in N days" = the days to the "Ships by" date the Delivery date box
   // shows (making + courier to our centre + quality check), so the page has
   // one number (client corrections Part 2: "ships in 35 days" next to a ship
   // date 47 days away). Nothing until the date is known.
   const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
-    enabled: listingMadeToOrder || sizeMadeToOrder,
-    soldOutMadeToOrder: sizeMadeToOrder,
+    enabled: listingMadeToOrder || madeToOrderQty > 0,
+    soldOutMadeToOrder: madeToOrderQty > 0,
   });
   const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
   const shipsInText = shipsInDays != null ? `ships in ${shipsInDays} days` : null;
-  // Stock limits the quantity only for a piece that ships from stock.
-  const maxQuantity = listingMadeToOrder || sizeMadeToOrder ? MADE_TO_ORDER_MAX_QUANTITY : currentStock;
+  // Stock limits the quantity of a piece that ships from stock; when the
+  // boutique makes it to order, up to 10 more are made (a Made to Order
+  // listing: 10).
+  const maxQuantity = listingMadeToOrder
+    ? MADE_TO_ORDER_MAX_QUANTITY
+    : makesToOrder
+      ? stockLeft + MADE_TO_ORDER_MAX_QUANTITY
+      : currentStock;
   // Another size / colour with fewer pieces: the quantity can't stay above them.
   useEffect(() => {
     if (maxQuantity > 0) setQuantity((q) => Math.min(q, maxQuantity));
@@ -366,9 +382,11 @@ export default function ProductDetail() {
   // item that ends up in the cart must be identical either way, since Shop
   // Now still goes through the same cart/checkout flow (add, then jump
   // straight to /checkout) rather than a separate order path.
-  // The chosen size / colour / quantity as a cart line, or null (with the
-  // reason shown) when something still has to be picked.
-  const buildSelectedItem = (): CartItem | null => {
+  // The chosen size / colour / quantity as cart lines - the pieces from stock
+  // and, above the stock, the made-to-order ones (lib/cartSplit.ts) - or null
+  // (with the reason shown) when something still has to be picked.
+  // stockLine: the piece as from stock, for joining what's already in the cart.
+  const buildSelectedLines = (): { stockLine: CartItem; lines: CartItem[] } | null => {
     if (!product) {
       toast.error("Product not available");
       return null;
@@ -404,7 +422,7 @@ export default function ProductDetail() {
     if (selectedSize) selectedOptions.push({ name: "Size", value: selectedSize });
     if (selectedColor) selectedOptions.push({ name: "Colour", value: selectedColor });
 
-    return {
+    const stockLine: CartItem = {
       productId: product.id,
       productName: product.name,
       // The chosen colour's own photo, when it has one.
@@ -413,42 +431,60 @@ export default function ProductDetail() {
       variantId,
       variantTitle,
       price: {
-        amount: (currentPrice + (customisation ? customisationPrice(customisation) : 0) + madeToOrderExtra).toString(),
+        amount: (currentPrice + (customisation ? customisationPrice(customisation) : 0)).toString(),
         currencyCode: "INR",
       },
       quantity,
       selectedOptions,
       sku: product.sku || null,
-      // A sold-out size made to order: its extra charge and days (the
-      // server checks them again when the order is placed).
-      ...(soldOutTerms ? { soldOutTerms, basePrice: currentPrice.toString() } : {}),
       // A customised piece is its own cart line, priced with its customisation.
       ...(customisation
         ? { lineId: crypto.randomUUID(), customisation, basePrice: currentPrice.toString() }
         : {}),
     };
+    // Above the stock: a made-to-order line with its extra charge and days
+    // (the server checks them again when the order is placed).
+    return { stockLine, lines: groupLines(stockLine, quantity, splitOptions) };
   };
+  const splitOptions = { available: stockLeft, terms: madeToOrderTerms, listingMadeToOrder };
 
-  const addSelectedToCart = (): boolean => {
-    const item = buildSelectedItem();
-    if (!item) return false;
-    addItem(item);
-    pixelAddToCart([item]);
-    if (item.customisation) setCustomiser(emptyCustomiser);
-    return true;
+  // Joins what's already in the cart for this size, never above the stock
+  // (or the stock + 10 made to order): the most that can be ordered.
+  // Returns how many were added and how many of the piece are now made to order.
+  const addSelectedToCart = (): { added: number; madeToOrder: number } | null => {
+    const built = buildSelectedLines();
+    if (!built) return null;
+    const key = groupKeyOf(built.stockLine);
+    const cartItems = useCartStore.getState().items;
+    const inCart = groupQuantity(cartItems, key);
+    const total = Math.min(inCart + quantity, maxQuantity);
+    if (total <= inCart) {
+      toast.error(
+        `Your cart already has ${inCart} of this${selectedSize ? ` in size ${selectedSize}` : ""} - that's the most you can order.`,
+        { position: "top-center", action: { label: "View cart", onClick: () => setBagOpen(true) } },
+      );
+      return null;
+    }
+    const lines = groupLines(built.stockLine, total, splitOptions);
+    replaceCartItems(replaceGroupLines(cartItems, key, lines));
+    pixelAddToCart(built.lines);
+    if (built.stockLine.customisation) setCustomiser(emptyCustomiser);
+    return { added: total - inCart, madeToOrder: lines.find((l) => l.soldOutTerms)?.quantity ?? 0 };
   };
 
   const handleAddToCart = () => {
-    if (!product || !addSelectedToCart()) return;
+    if (!product) return;
+    const result = addSelectedToCart();
+    if (!result) return;
 
     const details = [product.name];
     if (selectedSize) details.push(`Size: ${selectedSize}`);
     if (selectedColor) details.push(`Colour: ${selectedColor}`);
     if ("choice" in customised && customised.choice) details.push(`Customised: ${customisationSummary(customised.choice)}`);
-    if (soldOutTerms) details.push("Made to order");
-    details.push(`Qty: ${quantity}`);
+    if (result.madeToOrder > 0) details.push(`${result.madeToOrder} made to order`);
+    details.push(`Qty: ${result.added}`);
 
-    toast.success("Added to cart", {
+    toast.success(result.added < quantity ? `Added ${result.added} to cart - the most you can order` : "Added to cart", {
       description: details.join(" • "),
       position: "top-center",
       action: { label: "View cart", onClick: () => setBagOpen(true) },
@@ -459,10 +495,10 @@ export default function ProductDetail() {
   // regular Add to Cart would add, just skips the "review your cart" step
   // for a customer who already knows they want it now.
   const handleBuyNow = () => {
-    const item = buildSelectedItem();
-    if (!item) return;
+    const built = buildSelectedLines();
+    if (!built) return;
     // Only this item goes to checkout; the cart is left as it is (Part 8, 18).
-    setBuyNowItem(item);
+    setBuyNowItems(built.lines);
     navigate("/checkout?buy=now");
   };
 
@@ -690,7 +726,7 @@ export default function ProductDetail() {
                 {mrp && <span className="text-base text-muted-foreground line-through">{formatINR(mrp)}</span>}
                 {off && <span className="text-sm font-medium text-primary">{off}% off</span>}
               </div>
-              {soldOutTerms && madeToOrderExtra > 0 && (
+              {sizeMadeToOrder && soldOutTerms && madeToOrderExtra > 0 && (
                 <p className="mt-1 text-sm text-muted-foreground">
                   + {inr(madeToOrderExtra)} made-to-order charge{soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
                   <strong className="text-foreground">{inr(piecePrice)}</strong>
@@ -764,9 +800,20 @@ export default function ProductDetail() {
                   <div className="border border-gold/40 bg-ivory p-4" role="note">
                     <p className="flex items-center gap-2 text-sm font-medium">
                       <Scissors className="h-4 w-4 shrink-0 text-gold" />
-                      {selectedSize ? `Size ${selectedSize} is sold out` : "This piece is sold out"} - the boutique will make it for you
+                      {fromStockQty > 0
+                        ? `Only ${fromStockQty} in stock${selectedSize ? ` in size ${selectedSize}` : ""} - the boutique will make the other ${madeToOrderQty} for you`
+                        : `${selectedSize ? `Size ${selectedSize} is sold out` : "This piece is sold out"} - the boutique will make it for you`}
                     </p>
                     <ul className="mt-2.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+                      {fromStockQty > 0 && (
+                        <li>
+                          {fromStockQty} × {inr(currentPrice)} from stock + {madeToOrderQty} × {inr(piecePrice)} made to order ={" "}
+                          <strong className="text-foreground">
+                            {inr(fromStockQty * currentPrice + madeToOrderQty * piecePrice)}
+                          </strong>
+                          , GST included. Only the made-to-order pieces have the extra charge.
+                        </li>
+                      )}
                       <li>
                         {madeToOrderExtra > 0 ? (
                           <>
@@ -782,6 +829,7 @@ export default function ProductDetail() {
                         {shipsInText
                           ? `Ships in ${shipsInDays} days, making and our quality check included.`
                           : `${soldOutTerms.days} extra days to make it.`}{" "}
+                        {fromStockQty > 0 && "The pieces from stock ship with them. "}
                         The delivery date below includes this.
                       </li>
                       <li>Pay online - Cash on Delivery isn't available for made-to-order pieces.</li>
@@ -901,7 +949,7 @@ export default function ProductDetail() {
                 {product.vendor_id && (
                   <div className="border-b border-border p-5">
                     <p className="mb-3 text-[12px] font-medium uppercase tracking-[0.2em]">Delivery date</p>
-                    <DeliveryEstimate vendorId={product.vendor_id} productId={product.id} soldOutMadeToOrder={sizeMadeToOrder} />
+                    <DeliveryEstimate vendorId={product.vendor_id} productId={product.id} soldOutMadeToOrder={madeToOrderQty > 0} />
                     <p className="mt-2.5 text-xs text-muted-foreground">
                       {madeToOrder || sizeMadeToOrder
                         ? `Made for you after you order - these dates include making it and our quality check${shipsInText ? ` (${shipsInText})` : ""}.`
@@ -976,7 +1024,7 @@ export default function ProductDetail() {
                                 [selectedSize, selectedColor].some(Boolean)
                                   ? ` in ${[selectedSize, selectedColor].filter(Boolean).join(" / ")}`
                                   : ""
-                              })`
+                              })${makesToOrder ? " - more can be made to order" : ""}`
                             : "Out of stock"}
                         </dd>
                       </div>

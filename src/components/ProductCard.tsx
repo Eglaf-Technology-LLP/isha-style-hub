@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { ProductVariant } from "@/hooks/useProducts";
 import { useCartStore, type CartItem } from "@/stores/cartStore";
 import { pixelAddToCart } from "@/lib/metaPixel";
+import { groupQuantity } from "@/lib/cartSplit";
+import { MADE_TO_ORDER_MAX_QUANTITY } from "@/lib/soldOutMadeToOrder";
 import { useUiStore } from "@/stores/uiStore";
 import { WishlistButton } from "@/components/WishlistButton";
 import { CompareButton } from "@/components/ProductComparison";
@@ -77,6 +79,28 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
       selectedOptions,
       sku: product.sku || null,
     };
+    // Never more than the stock in the cart (a Made to Order listing: 10);
+    // more of a piece the boutique makes to order comes from its page.
+    const inCart = groupQuantity(useCartStore.getState().items, item.variantId);
+    const limit = product.made_to_order
+      ? MADE_TO_ORDER_MAX_QUANTITY
+      : Math.max(0, variant ? variant.stock ?? 0 : product.stock_quantity ?? 0);
+    if (inCart >= limit) {
+      toast.info(
+        product.made_to_order
+          ? `Your cart already has ${inCart} of this - that's the most you can order.`
+          : `All ${limit} in stock${size ? ` in size ${size}` : ""} are already in your cart.`,
+        {
+          description:
+            !product.made_to_order && product.sold_out_action === "made_to_order"
+              ? "Open the piece to order more - the boutique makes them to order."
+              : undefined,
+          position: "top-center",
+          action: { label: "View cart", onClick: () => setBagOpen(true) },
+        },
+      );
+      return;
+    }
     addItem(item);
     pixelAddToCart([item]);
     toast.success("Added to cart", {

@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ArrowRight, Lock, Minus, Plus, ShieldCheck, ShoppingBag, X } from "lucide-react";
-import { cartLineKey, useCartStore } from "@/stores/cartStore";
+import { useCartStore } from "@/stores/cartStore";
 import { useUiStore } from "@/stores/uiStore";
 import { chargeLabel, customisationPrice, customisationSummary } from "@/lib/customisation";
 import { CartShippingEstimate } from "@/components/CartShippingEstimate";
@@ -12,7 +12,17 @@ import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
 import { formatINR } from "@/lib/format";
 import { cartStockProblemText, useSyncCartPrices } from "@/hooks/useSyncCartPrices";
 import { lineAsSize, lineSize, sizeChoices, useCartSoldOutSetups, useCartVariants, type SizeChoice } from "@/hooks/useCartVariants";
-import { MADE_TO_ORDER_MAX_QUANTITY } from "@/lib/soldOutMadeToOrder";
+import { NO_SOLD_OUT_SETUP, soldOutTermsFor, takesSoldOutOrders } from "@/lib/soldOutMadeToOrder";
+import {
+  asStockLine,
+  groupCart,
+  groupKeyOf,
+  groupLimit,
+  groupLines,
+  groupQuantity,
+  replaceGroupLines,
+  type CartGroup,
+} from "@/lib/cartSplit";
 import { MadeToOrderLineNote } from "@/components/MadeToOrderNote";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -21,10 +31,14 @@ import type { CartItem } from "@/stores/cartStore";
 export function CartDrawer() {
   const { bagOpen: isOpen, setBagOpen: setIsOpen } = useUiStore();
   const navigate = useNavigate();
-  const { items, updateQuantity, changeVariant, removeItem, getTotalItems, getTotalPrice } = useCartStore();
+  const { items, replaceItems, getTotalItems, getTotalPrice } = useCartStore();
   const { data: categories = [] } = useStoreCategories();
   // Today's prices and stock; a sold-out size nobody makes blocks Checkout.
-  const { stockProblem, hasStockProblem } = useSyncCartPrices(isOpen);
+  // Each piece is one row: its pieces from stock and, when the boutique makes
+  // the rest to order, those too (lib/cartSplit.ts). + stops at the stock,
+  // or at the stock + 10 made to order.
+  const { stockProblem, hasStockProblem, limitFor, setGroupQuantity } = useSyncCartPrices(isOpen);
+  const groups = groupCart(items);
   // Each piece's sizes, so the customer can change the size here.
   const { data: variantsByProduct } = useCartVariants(
     items.map((i) => i.productId),
@@ -36,21 +50,36 @@ export function CartDrawer() {
     isOpen,
   );
 
-  const changeSize = (item: CartItem, size: string, choices: SizeChoice[]) => {
+  // The whole piece (its stock and made-to-order pieces) moves to the new
+  // size, split again on that size's stock.
+  const changeSize = (group: CartGroup, item: CartItem, size: string, choices: SizeChoice[]) => {
     const choice = choices.find((c) => c.size === size);
     if (!choice || (choice.soldOut && !choice.madeToOrder) || size === lineSize(item)) return;
-    // A size made to order isn't limited by stock.
-    const stock = choice.madeToOrder ? MADE_TO_ORDER_MAX_QUANTITY : choice.variant.stock ?? 0;
-    // A plain line joins one already in the cart in that size.
-    const twin = item.lineId ? undefined : items.find((i) => i !== item && !i.lineId && i.variantId === choice.variant.id);
-    const wanted = item.quantity + (twin?.quantity ?? 0);
-    changeVariant(cartLineKey(item), lineAsSize(item, choice, soldOutSetups?.get(item.productId)), stock);
+    const setup = soldOutSetups?.get(item.productId) ?? NO_SOLD_OUT_SETUP;
+    // A customised piece keeps its own id; a plain one is keyed by its size.
+    const customised = group.key !== item.variantId;
+    const newKey = customised ? group.key : choice.variant.id;
+    const stockLine = asStockLine(item, group.key);
+    const moved = asStockLine({ ...stockLine, ...lineAsSize(stockLine, { ...choice, madeToOrder: false }, setup) }, newKey);
+    const base = Number(moved.basePrice ?? moved.price.amount);
+    const terms = takesSoldOutOrders(setup) ? soldOutTermsFor(setup, base) : null;
+    // A plain piece joins the same size already in the cart.
+    const joining = !customised ? groupQuantity(items, newKey) : 0;
+    const stock = Math.max(0, choice.variant.stock ?? 0);
+    const wanted = group.quantity + joining;
+    const quantity = terms
+      ? Math.min(wanted, groupLimit({ available: stock, takesMadeToOrder: true, listingMadeToOrder: false }))
+      : Math.max(1, Math.min(wanted, stock));
+    const lines = groupLines(moved, quantity, { available: stock, terms, listingMadeToOrder: false });
+    const without = joining ? items.filter((i) => groupKeyOf(i) !== newKey) : items;
+    replaceItems(replaceGroupLines(without, group.key, lines));
+    const made = lines.find((l) => l.soldOutTerms)?.quantity ?? 0;
     toast.success(
-      choice.madeToOrder
-        ? `Size changed to ${size} - made to order. Check the extra charge and delivery time below.`
-        : wanted > stock
-          ? `Size changed to ${size}. Only ${stock} left in this size, so the quantity is now ${stock}.`
-          : twin
+      made > 0
+        ? `Size changed to ${size} - ${quantity - made > 0 ? `${quantity - made} from stock, ${made} made to order` : "made to order"}. Check the extra charge and delivery time below.`
+        : wanted > quantity
+          ? `Size changed to ${size}. Only ${quantity} left in this size, so the quantity is now ${quantity}.`
+          : joining
             ? `Size changed to ${size} and added to the ${size} already in your cart`
             : `Size changed to ${size}`,
     );
@@ -115,10 +144,16 @@ export function CartDrawer() {
           <>
             <div className="min-h-0 flex-1 overflow-y-auto px-6">
               <ul className="divide-y divide-border">
-                {items.map((item) => {
+                {groups.map((group) => {
+                  // The piece's line from stock (or its made-to-order line, when none is in stock).
+                  const item = group.lines.find((l) => !l.soldOutTerms) ?? group.lines[0];
                   const choices = sizeChoices(item, variantsByProduct?.get(item.productId), soldOutSetups?.get(item.productId));
+                  const limit = limitFor(item);
+                  const atLimit = limit != null && group.quantity >= limit.max;
+                  const problem = group.lines.map(stockProblem).find((p) => p) ?? null;
+                  const groupTotal = group.lines.reduce((s, l) => s + parseFloat(l.price.amount) * l.quantity, 0);
                   return (
-                  <li key={cartLineKey(item)} className="flex gap-4 py-5">
+                  <li key={group.key} className="flex gap-4 py-5">
                     <Link
                       to={`/product/${item.productId}`}
                       onClick={() => setIsOpen(false)}
@@ -143,7 +178,7 @@ export function CartDrawer() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => removeItem(cartLineKey(item))}
+                          onClick={() => setGroupQuantity(group.key, 0)}
                           className="-mr-1 p-1 text-muted-foreground hover:text-destructive"
                           aria-label={`Remove ${item.productName}`}
                         >
@@ -156,7 +191,7 @@ export function CartDrawer() {
                       {choices && (
                         <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                           <span>Size</span>
-                          <Select value={lineSize(item) ?? undefined} onValueChange={(size) => changeSize(item, size, choices)}>
+                          <Select value={lineSize(item) ?? undefined} onValueChange={(size) => changeSize(group, item, size, choices)}>
                             <SelectTrigger
                               className="h-8 w-auto min-w-[5.5rem] gap-2 rounded-none border-foreground/20 bg-background px-2.5 text-xs text-foreground"
                               aria-label={`Size of ${item.productName}`}
@@ -188,15 +223,19 @@ export function CartDrawer() {
                           ...(item.sku ? [`SKU: ${item.sku}`] : []),
                         ].join(" · ")}
                       </p>
-                      {item.soldOutTerms && <MadeToOrderLineNote terms={item.soldOutTerms} className="mt-1" />}
-                      {(() => {
-                        const problem = stockProblem(item);
-                        return problem ? (
-                          <p className="mt-1 text-xs font-medium text-destructive" role="alert">
-                            {cartStockProblemText(item, problem)}
-                          </p>
-                        ) : null;
-                      })()}
+                      {group.terms && group.madeToOrder > 0 && (
+                        <MadeToOrderLineNote
+                          terms={group.terms}
+                          fromStock={group.fromStock}
+                          madeToOrder={group.madeToOrder}
+                          className="mt-1"
+                        />
+                      )}
+                      {problem && (
+                        <p className="mt-1 text-xs font-medium text-destructive" role="alert">
+                          {cartStockProblemText(item, problem)}
+                        </p>
+                      )}
                       {item.customisation && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           <span className="mr-1 bg-gold/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-foreground">Customised</span>
@@ -209,23 +248,30 @@ export function CartDrawer() {
                           <button
                             type="button"
                             className="flex h-8 w-8 items-center justify-center hover:bg-background"
-                            onClick={() => updateQuantity(cartLineKey(item), item.quantity - 1)}
+                            onClick={() => setGroupQuantity(group.key, group.quantity - 1)}
                             aria-label="Decrease quantity"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
-                          <span className="w-8 text-center text-sm">{item.quantity}</span>
+                          <span className="w-8 text-center text-sm">{group.quantity}</span>
                           <button
                             type="button"
-                            className="flex h-8 w-8 items-center justify-center hover:bg-background"
-                            onClick={() => updateQuantity(cartLineKey(item), item.quantity + 1)}
+                            className="flex h-8 w-8 items-center justify-center hover:bg-background disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                            onClick={() => setGroupQuantity(group.key, group.quantity + 1)}
+                            disabled={atLimit}
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
-                        <span className="text-[15px] font-medium">{formatINR(parseFloat(item.price.amount) * item.quantity)}</span>
+                        <span className="text-[15px] font-medium">{formatINR(groupTotal)}</span>
                       </div>
+                      {/* Why + stopped: the stock, or the stock + 10 made to order. */}
+                      {atLimit && !problem && limit.max > 0 && (
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {limit.stockOnly ? `Only ${limit.max} in stock` : `That's the most you can order: ${limit.max}`}
+                        </p>
+                      )}
                     </div>
                   </li>
                   );

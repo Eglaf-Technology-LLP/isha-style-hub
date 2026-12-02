@@ -30,7 +30,9 @@ export interface CartItem {
   sku?: string | null;
   // A sold-out size the boutique makes to order: its extra charge (already
   // in price.amount; basePrice is the piece's own price) and extra days.
-  // The server works them out again when the order is placed.
+  // The server works them out again when the order is placed. Such a line
+  // is the made-to-order part of its piece: lineId = the stock line's id +
+  // "::mto" (lib/cartSplit.ts).
   soldOutTerms?: SoldOutTerms | null;
 }
 
@@ -65,6 +67,9 @@ interface CartStore {
   // Today's prices for some lines (line key -> price, and base price for a
   // customised line) - see useSyncCartPrices.
   setPrices: (prices: Record<string, LinePrice>) => void;
+  // The whole cart at once: a piece split into its stock and made-to-order
+  // lines, or joined again (lib/cartSplit.ts, useSyncCartPrices).
+  replaceItems: (items: CartItem[]) => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
 }
@@ -167,6 +172,10 @@ export const useCartStore = create<CartStore>()(
             };
           }),
         });
+      },
+
+      replaceItems: (items) => {
+        set({ items });
       },
 
       getTotalItems: () => {
