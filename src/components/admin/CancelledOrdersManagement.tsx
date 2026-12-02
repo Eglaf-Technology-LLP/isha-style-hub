@@ -11,16 +11,10 @@ import {
 import { Loader2, Ban } from "lucide-react";
 import { CANCELLED_BY_LABEL, useOrderCancellations, type OrderCancellation } from "@/hooks/useOrderCancellations";
 import { VendorOrderDetailsDialog } from "./VendorOrderDetailsDialog";
+import { RefundSummaryView } from "@/components/RefundSummaryCell";
 import { useFlashFocus } from "@/hooks/useDeepLink";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
-
-const refundStatusClass: Record<string, string> = {
-  processed: "bg-green-100 text-green-800",
-  processing: "bg-amber-100 text-amber-800",
-  initiated: "bg-amber-100 text-amber-800",
-  failed: "bg-red-100 text-red-800",
-};
 
 const cancelledByClass: Record<OrderCancellation["cancelledBy"], string> = {
   customer: "bg-blue-50 text-blue-800 border-blue-200",
@@ -134,18 +128,14 @@ export function CancelledOrdersManagement({ isAdmin }: CancelledOrdersManagement
                       )}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {c.refundAmount != null ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="font-medium">{formatMoney(c.refundAmount)}</span>
-                          <Badge
-                            variant="outline"
-                            className={refundStatusClass[c.refundStatus ?? ""] || "bg-muted"}
-                          >
-                            {c.refundStatus}
-                          </Badge>
-                        </div>
+                      {/* As in the boutique's Orders > Refunds: the wallet share
+                          too, not only a gateway refund (client, 2 Dec 2026). */}
+                      {c.refund ? (
+                        <RefundSummaryView summary={c.refund} orderId={c.orderId} vendorOrderId={c.vendorOrderId} />
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground" title="Cash on Delivery or not paid: nothing was paid for this part">
+                          No refund due
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap">

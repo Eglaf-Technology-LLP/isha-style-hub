@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { Refund } from "@/hooks/useRefunds";
+import { buildRefundEntries, summariseRefunds, type RefundSummary } from "@/hooks/useOrderRefunds";
 
 // Who cancelled a part (client corrections Box 2): the order's customer, a
 // member of the part's boutique, or AllBoutiqs - an admin, the warehouse
@@ -22,8 +24,11 @@ export interface OrderCancellation {
   vendorName: string;
   reason: string | null;
   wasAlreadyShipped: boolean;
-  refundAmount: number | null;
-  refundStatus: string | null;
+  // This part's refund as the boutique sees it in Orders > Refunds: amount,
+  // Refunded / Refund processing, and where it went - the AllBoutiqs Wallet
+  // too, which has no refunds row (client, 2 Dec 2026). null: nothing was
+  // due back (Cash on Delivery or not paid).
+  refund: RefundSummary | null;
   cancelledBy: CancelledBy;
   // The refund charge kept back, GST included (refund_fee + refund_fee_gst).
   // No cancellation fee since 24 Nov 2026, so 0 on every cancellation.
@@ -71,11 +76,14 @@ export function useOrderCancellations(isAdmin: boolean = false) {
           was_already_shipped,
           created_at,
           cancelled_by,
+          refund_amount,
+          refund_method,
+          refund_id,
           refund_fee,
           refund_fee_gst,
           order:orders ( customer_name, customer_email, user_id ),
           vendor_order:vendor_orders ( vendor_id, vendor:vendors ( name ) ),
-          refund:refunds ( amount, status )
+          refund:refunds ( * )
         `,
         )
         .order("created_at", { ascending: false });
@@ -93,7 +101,27 @@ export function useOrderCancellations(isAdmin: boolean = false) {
         const order = unwrapOne(row.order);
         const vendorOrder = unwrapOne(row.vendor_order);
         const vendor = vendorOrder ? unwrapOne(vendorOrder.vendor) : null;
-        const refund = unwrapOne(row.refund);
+        const gatewayRefund = unwrapOne(row.refund) as Refund | null;
+        const refund = summariseRefunds(
+          buildRefundEntries(
+            gatewayRefund ? [gatewayRefund] : [],
+            [
+              {
+                id: row.id,
+                order_id: row.order_id,
+                vendor_order_id: row.vendor_order_id,
+                refund_amount: row.refund_amount,
+                refund_method: row.refund_method,
+                refund_id: row.refund_id,
+                refund_fee: row.refund_fee,
+                refund_fee_gst: row.refund_fee_gst,
+                reason: row.reason,
+                created_at: row.created_at,
+              },
+            ],
+            row.vendor_order_id,
+          ),
+        );
         const cancelledBy: CancelledBy =
           row.cancelled_by && row.cancelled_by === order?.user_id
             ? "customer"
@@ -110,8 +138,7 @@ export function useOrderCancellations(isAdmin: boolean = false) {
           vendorName: vendor?.name ?? "Unknown vendor",
           reason: row.reason,
           wasAlreadyShipped: row.was_already_shipped,
-          refundAmount: refund?.amount ?? null,
-          refundStatus: refund?.status ?? null,
+          refund,
           cancelledBy,
           cancellationFee: Math.round((Number(row.refund_fee ?? 0) + Number(row.refund_fee_gst ?? 0)) * 100) / 100,
           createdAt: row.created_at,

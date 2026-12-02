@@ -30,7 +30,7 @@ export interface RefundEntry {
   gateway: Refund | null;
 }
 
-interface CancellationRefund {
+export interface CancellationRefund {
   id: string;
   order_id: string;
   vendor_order_id: string;
@@ -77,7 +77,9 @@ export function buildRefundEntries(
     const due = Number(c.refund_amount ?? 0);
     if (due <= 0) continue;
     const gw = c.refund_id ? byId.get(c.refund_id) : undefined;
-    if (c.refund_method === null) {
+    // Cancellations from before refund_method existed (2 Nov 2026) have none
+    // but can still have a gateway refund: that one is shown below, as it is.
+    if (c.refund_method === null && !c.refund_id) {
       entries.push({
         id: `cancel-${c.id}`,
         orderId: c.order_id,
@@ -108,7 +110,7 @@ export function buildRefundEntries(
       continue;
     }
     const toWallet = round2(due - (gw ? Number(gw.amount) + Number(c.refund_fee) + Number(c.refund_fee_gst) : 0));
-    if (toWallet > 0.009) {
+    if (toWallet > 0.009 && c.refund_method !== null) {
       entries.push({
         id: `wallet-${c.id}`,
         orderId: c.order_id,

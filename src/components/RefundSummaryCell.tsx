@@ -4,11 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { History } from "lucide-react";
 import { RefundHistory } from "@/components/RefundHistory";
-import { REFUND_STATE_STYLE, refundDestinationText, summariseRefunds, useOrderRefunds } from "@/hooks/useOrderRefunds";
+import {
+  REFUND_STATE_STYLE,
+  refundDestinationText,
+  summariseRefunds,
+  useOrderRefunds,
+  type RefundSummary,
+} from "@/hooks/useOrderRefunds";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-// Compact summary for a dense table cell (the boutique's Orders): the amount,
+// Compact summary for a dense table cell (the boutique's Orders, and the
+// admin's Cancelled Orders via RefundSummaryView): the amount,
 // "Refunded" (green) or "Refund processing" (amber), and where it went - the
 // customer's AllBoutiqs Wallet or original payment (client, 27 Nov 2026: a
 // wallet refund showed nothing here). With vendorOrderId only that part's
@@ -24,10 +31,24 @@ export function RefundSummaryCell({
   version?: string;
 }) {
   const { byOrder } = useOrderRefunds([orderId], vendorOrderId, version);
-  const [open, setOpen] = useState(false);
   const summary = summariseRefunds(byOrder.get(orderId) ?? []);
 
   if (!summary) return null;
+  return <RefundSummaryView summary={summary} orderId={orderId} vendorOrderId={vendorOrderId} />;
+}
+
+// The cell itself, for a list that has already worked out each row's refund
+// (the admin's Cancelled Orders reads them all in one query).
+export function RefundSummaryView({
+  summary,
+  orderId,
+  vendorOrderId,
+}: {
+  summary: RefundSummary;
+  orderId: string;
+  vendorOrderId?: string;
+}) {
+  const [open, setOpen] = useState(false);
   const style = REFUND_STATE_STYLE[summary.state];
   const where = refundDestinationText(summary.destinations, "the customer's");
 
