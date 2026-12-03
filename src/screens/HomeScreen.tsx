@@ -129,7 +129,10 @@ export default function Home() {
 
         {/* The boutique boards are the first section under the banner
             (website, client corrections 15 Nov 2026, 2.1.3). */}
-        <BoutiqueBoards live={liveBoutiques.data.slice(0, HOME_BOUTIQUES)} />
+        <BoutiqueBoards
+          live={liveBoutiques.data.slice(0, HOME_BOUTIQUES)}
+          total={liveBoutiques.data.length}
+        />
 
         <FlashSales />
 

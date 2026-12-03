@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BadgeCheck, Zap } from 'lucide-react-native';
+import { ArrowRight, BadgeCheck, Store, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -66,8 +66,15 @@ export function OfferStrip() {
 // row of tall boards - banner (or a product photo), logo, the name big and
 // the boutique code small under it. The first section under the banner.
 // The boutiques, piece counts and cover photos come from useLiveBoutiques
-// (storefront_summary).
-export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
+// (storefront_summary). `total` is how many boutiques have live pieces in
+// all (Home shows at most 20), for the "View all boutiques" button.
+export function BoutiqueBoards({
+  live: boutiques,
+  total,
+}: {
+  live: LiveBoutique[];
+  total: number;
+}) {
   const go = useGo();
   const { width } = useWindowDimensions();
   const live = boutiques.map(x => ({
@@ -121,6 +128,31 @@ export function BoutiqueBoards({ live: boutiques }: { live: LiveBoutique[] }) {
           </ScrollView>
         ))}
       </View>
+      {/* Under the two rows: the way to every boutique (user, 3 Dec 2026). */}
+      <Touch
+        haptic
+        style={styles.viewAll}
+        onPress={() => go('/boutiques')}
+        accessibilityRole="button"
+        accessibilityLabel={`View all ${total} boutiques`}
+      >
+        <View style={styles.viewAllFrame} pointerEvents="none" />
+        <View style={styles.viewAllIcon}>
+          <Store size={18} color={colors.gold} strokeWidth={1.6} />
+        </View>
+        <View style={styles.viewAllBody}>
+          <Text style={styles.viewAllEyebrow}>
+            {total} {total === 1 ? 'boutique' : 'boutiques'} · one address
+          </Text>
+          <Serif style={styles.viewAllTitle}>
+            View all{' '}
+            <Text style={styles.viewAllAccent}>boutiques</Text>
+          </Serif>
+        </View>
+        <View style={styles.viewAllArrow}>
+          <ArrowRight size={16} color={colors.ivory} strokeWidth={1.8} />
+        </View>
+      </Touch>
     </View>
   );
 }
@@ -369,6 +401,69 @@ const styles = StyleSheet.create({
   },
   boardExplore: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   boardExploreText: { color: colors.ivory },
+  // "View all boutiques": a deep-maroon band with the fine gold inner frame
+  // of the brand placeholder, a gold store mark, the serif title with its
+  // italic accent, and an arrow in a gold ring.
+  viewAll: {
+    marginTop: 20,
+    marginHorizontal: 16,
+    minHeight: 84,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: colors.maroonDeep,
+    borderRadius: 2,
+    shadowColor: colors.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  viewAllFrame: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    margin: 6,
+    borderWidth: 1,
+    borderColor: colors.goldSoft,
+  },
+  viewAllIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewAllBody: { flex: 1 },
+  viewAllEyebrow: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
+    color: colors.gold,
+  },
+  viewAllTitle: {
+    fontSize: 21,
+    lineHeight: 27,
+    marginTop: 3,
+    color: colors.ivory,
+  },
+  viewAllAccent: { fontFamily: fonts.serifItalic, color: colors.gold },
+  viewAllArrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   strip: {
     backgroundColor: colors.maroonDeep,
     height: 32,
