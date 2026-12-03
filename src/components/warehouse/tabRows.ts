@@ -8,14 +8,27 @@ import type { WarehouseData } from "./shared";
 
 const ON_THE_WAY = ["pending", "confirmed", "processing", "in_transit_to_warehouse"];
 
+// Waiting on the boutique: confirmed, or not even that yet.
+const BOUTIQUE_TO_SEND = ["pending", "confirmed"];
+
 // Boutique parcels really on their way: the boutique has booked the courier
 // to the warehouse (a part only confirmed, with no courier yet, isn't coming
 // yet), and a cancelled part whose parcel was already moving.
+//
+// A part sent back to "confirmed" after failing inspection (admin asked for
+// a replacement) still has its first courier, delivered, as its latest. That
+// parcel is the rejected item going back, not a replacement on its way: it
+// listed as incoming with a Receive button, and receiving it put B5DC5484
+// back in inspection with no replacement sent (stage, 2026-12-03). It lists
+// again once the boutique books the replacement's courier.
 export function incomingRows(data: WarehouseData): WhVendorOrder[] {
   return data.vendorOrders
     .filter((vo) => {
       if (!vo.inbound) return false;
-      if (ON_THE_WAY.includes(vo.status)) return vo.inbound.status !== "cancelled";
+      if (ON_THE_WAY.includes(vo.status)) {
+        if (vo.inbound.status === "cancelled") return false;
+        return !(vo.inbound.status === "delivered" && BOUTIQUE_TO_SEND.includes(vo.status));
+      }
       return (
         vo.status === "cancelled" &&
         !vo.received_at_warehouse_at &&

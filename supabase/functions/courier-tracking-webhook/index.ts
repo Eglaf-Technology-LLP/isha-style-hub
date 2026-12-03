@@ -4,6 +4,7 @@ import {
   serviceClient,
   mapShiprocketStatus,
   parseShiprocketTimestamp,
+  latestShiprocketScan,
   errorMessage,
   toIntOrNull,
 } from "../_shared/shiprocket.ts";
@@ -108,14 +109,16 @@ Deno.serve(async (req) => {
     // couldn't match it to a shipment yet - "verify if anything is
     // missing or wrong" needs the full history, not just recognized ones.
     const eventTimestamp = parseShiprocketTimestamp(payload.current_timestamp);
+    // The scan this update is about - the newest one, not the pickup scan.
+    const scan = latestShiprocketScan(payload.scans);
 
     await supabase.from("shipment_events").insert({
       shipment_id: shipment?.id ?? null,
       awb_code: awbCode,
       event_status: rawStatus || null,
       event_status_id: toIntOrNull(payload.current_status_id ?? payload.shipment_status_id),
-      activity: payload.scans?.[0]?.activity ?? null,
-      location: payload.scans?.[0]?.location ?? null,
+      activity: scan?.activity || null,
+      location: scan?.location || null,
       event_timestamp: eventTimestamp,
       raw_payload: payload,
     });

@@ -379,21 +379,55 @@ async function registerPickupLocation(
 // naively treating it as ISO-ish throws "Invalid time value" and 500s the
 // whole webhook. Never throws here - falls back to "now" on any
 // unrecognized shape so a formatting surprise never drops a tracking event.
+//
+// Both shapes are Indian time with no zone: "01 12 2026 16:42:11" arrived
+// at 11:12 UTC (stage, 2026-12-03). Read without a zone, the edge runtime
+// took it as UTC, so every event time was 5h30m late in the timeline. A
+// value that carries its own zone is taken as it is.
+const SHIPROCKET_ZONE = "+05:30";
+
 export function parseShiprocketTimestamp(raw: string | undefined): string {
   if (!raw) return new Date().toISOString();
+  const value = raw.trim();
 
-  const ddMmYyyy = raw.match(/^(\d{2}) (\d{2}) (\d{4}) (\d{2}:\d{2}:\d{2})$/);
+  const ddMmYyyy = value.match(/^(\d{2}) (\d{2}) (\d{4}) (\d{2}:\d{2}:\d{2})$/);
   if (ddMmYyyy) {
     const [, dd, mm, yyyy, time] = ddMmYyyy;
-    const parsed = new Date(`${yyyy}-${mm}-${dd}T${time}`);
+    const parsed = new Date(`${yyyy}-${mm}-${dd}T${time}${SHIPROCKET_ZONE}`);
     if (!isNaN(parsed.getTime())) return parsed.toISOString();
   }
 
-  const isoAttempt = new Date(raw.replace(" ", "T"));
+  const iso = value.replace(" ", "T");
+  const zoneless = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(iso);
+  const isoAttempt = new Date(zoneless ? `${iso}${SHIPROCKET_ZONE}` : iso);
   if (!isNaN(isoAttempt.getTime())) return isoAttempt.toISOString();
 
   console.error("parseShiprocketTimestamp: unrecognized format, using now()", raw);
   return new Date().toISOString();
+}
+
+export interface ShiprocketScan {
+  date?: string;
+  activity?: string;
+  location?: string;
+}
+
+// The newest scan of a tracking update. Shiprocket sends the parcel's whole
+// scan history, oldest first, so scans[0] is the pickup scan: a DELIVERED
+// event read from it showed the boutique's city ("Deesa_NeminathNagar_D,
+// Manifested - Out for Pickup") although the parcel was delivered in
+// Ahmedabad (stage, 2026-12-03). Picks the latest "YYYY-MM-DD HH:mm:ss" date
+// rather than trusting the order; on a tie, or with no dates, the later one
+// in the list wins.
+export function latestShiprocketScan(scans: unknown): ShiprocketScan | null {
+  if (!Array.isArray(scans)) return null;
+  let latest: ShiprocketScan | null = null;
+  for (const scan of scans) {
+    if (!scan || typeof scan !== "object") continue;
+    const s = scan as ShiprocketScan;
+    if (!latest || String(s.date ?? "") >= String(latest.date ?? "")) latest = s;
+  }
+  return latest;
 }
 
 // Parcel weight default used whenever a product hasn't set its own -
