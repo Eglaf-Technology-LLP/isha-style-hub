@@ -143,7 +143,18 @@ export function IncomingTab({ data, timing }: WarehouseViewProps) {
                         )}
                       </TableCell>
                       <TableCell>
-                        {booked && <ReceiveButton vo={vo} onDone={data.refetch} />}
+                        {/* A replacement has no Receive here (client, 3 Dec 2026): the
+                            rejected item may still be on the shelf, and receiving it by
+                            mistake held B5DC5484 at the warehouse with the boutique's
+                            new piece still on its way. When the courier delivers the
+                            replacement it moves to Receive & inspect by itself. */}
+                        {booked && vo.replacement && vo.inbound?.status !== "delivered" ? (
+                          <span className="block text-xs text-muted-foreground max-w-[200px]">
+                            Replacement on its way - it moves to Receive &amp; inspect when the courier delivers it
+                          </span>
+                        ) : (
+                          booked && <ReceiveButton vo={vo} onDone={data.refetch} />
+                        )}
                       </TableCell>
                     </TableRow>
                   );
