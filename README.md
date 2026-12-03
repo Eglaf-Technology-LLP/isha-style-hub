@@ -8,7 +8,7 @@ The shopper app for Android and iOS. Plain React Native 0.88 (`@react-native-com
 npm install
 npm start                    # Metro, in its own terminal
 npm run android              # npx react-native run-android: debug build on an emulator or USB phone
-npm run ios                  # Mac only, Xcode 26.2+ (Firebase): cd ios && bundle install && bundle exec pod install first
+npm run ios                  # Mac only: cd ios && bundle install && bundle exec pod install first (Firebase pinned to 12.10.0 for Xcode 26.0.1: docs/PUSH-NOTIFICATIONS.md)
 ```
 
 Release builds (JS is bundled by Gradle, no Metro needed):

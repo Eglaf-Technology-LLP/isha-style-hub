@@ -16,6 +16,15 @@ linkage = ENV['USE_FRAMEWORKS'] || 'dynamic'
 Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
 use_frameworks! :linkage => linkage.to_sym
 
+# Xcode 26.0.1 on the build Mac: Firebase iOS SDK 12.12+ and 13 (React Native
+# Firebase 27's default, 13.1.1) need Xcode 26.2 / Swift 6.2.3 ("Missing
+# package product 'FirebaseCore'"). 12.10.0 is the newest that builds with
+# it (12.11 crashed at start-up). FirebaseMessaging12Compat.h covers the
+# three Firebase 13 functions RNFB 27 calls (see post_install). Once Xcode is
+# 26.2+: delete this line, that header and the post_install block, then
+# pod install (back to 13.1.1).
+$FirebaseSDKVersion = '12.10.0'
+
 target 'AllBoutiqs' do
   config = use_native_modules!
 
@@ -32,5 +41,19 @@ target 'AllBoutiqs' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Firebase 12 pinned above: RNFBMessaging gets FirebaseMessaging12Compat.h
+    # (declares and stands in for the Firebase 13 functions it calls).
+    if $FirebaseSDKVersion.to_s.start_with?('12.')
+      installer.pods_project.targets.each do |t|
+        next unless t.name == 'RNFBMessaging'
+        t.build_configurations.each do |c|
+          flags = c.build_settings['OTHER_CFLAGS'] || '$(inherited)'
+          flags = flags.split if flags.is_a?(String)
+          c.build_settings['OTHER_CFLAGS'] =
+            flags + ['-include', '"$(PODS_ROOT)/../FirebaseMessaging12Compat.h"']
+        end
+      end
+    end
   end
 end
