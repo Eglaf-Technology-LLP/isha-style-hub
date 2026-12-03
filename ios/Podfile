@@ -44,21 +44,21 @@ target 'AllBoutiqs' do
 
     # Dynamic frameworks (needed by Firebase) link each pod on its own, so a
     # pod must link every framework it uses itself; as static libraries the
-    # app's one link step used to cover for them. ObjC++ (.mm) files don't
-    # link the system frameworks they import by themselves, so:
+    # app's one link step used to cover for them. A pod's ObjC++ (.mm) files
+    # don't link the frameworks they import; its generated -dummy.m does link
+    # UIKit and everything UIKit pulls in (CoreGraphics, CoreImage, CoreText,
+    # ImageIO, QuartzCore, UserNotifications, ...). Checked on 3 Dec 2026
+    # against every pod's compiled objects and sources; what's left:
     # - react-native-razorpay: RazorpayCheckout.mm uses Razorpay.framework and
     #   RazorpayCore.framework (razorpay-core-pod, under razorpay-pod), but
     #   CocoaPods links it only to RazorpayStandard ("Undefined symbol:
     #   _OBJC_CLASS_$__TtC8Razorpay16RazorpayCheckout"). The app embeds both.
-    # - react-native-image-picker: UTType functions, CoreServices ("Undefined
-    #   symbol: _UTTypeCopyPreferredTagWithClass").
-    # - RNSVG: CoreText functions (CTLineCreateWithAttributedString, ...).
-    # - RNFBMessaging: UserNotifications (UNUserNotificationCenter).
+    # - react-native-image-picker: UTType functions and UTTypeImage
+    #   (CoreServices, UniformTypeIdentifiers: "Undefined symbol:
+    #   _UTTypeCopyPreferredTagWithClass", "_UTTypeImage").
     extra_frameworks = {
       'react-native-razorpay' => %w[Razorpay RazorpayCore],
-      'react-native-image-picker' => %w[CoreServices],
-      'RNSVG' => %w[CoreText],
-      'RNFBMessaging' => %w[UserNotifications],
+      'react-native-image-picker' => %w[CoreServices UniformTypeIdentifiers],
     }
     installer.pods_project.targets.each do |t|
       frameworks = extra_frameworks[t.name] or next
