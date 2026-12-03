@@ -42,19 +42,31 @@ target 'AllBoutiqs' do
       # :ccache_enabled => true
     )
 
-    # react-native-razorpay's RazorpayCheckout.mm uses Razorpay.framework and
-    # RazorpayCore.framework (razorpay-core-pod, which razorpay-pod depends
-    # on), but CocoaPods links it only to RazorpayStandard. With dynamic
-    # frameworks each pod links on its own, so add them ("Undefined symbol:
-    # _OBJC_CLASS_$__TtC8Razorpay16RazorpayCheckout"). The app already embeds
-    # both frameworks.
+    # Dynamic frameworks (needed by Firebase) link each pod on its own, so a
+    # pod must link every framework it uses itself; as static libraries the
+    # app's one link step used to cover for them. ObjC++ (.mm) files don't
+    # link the system frameworks they import by themselves, so:
+    # - react-native-razorpay: RazorpayCheckout.mm uses Razorpay.framework and
+    #   RazorpayCore.framework (razorpay-core-pod, under razorpay-pod), but
+    #   CocoaPods links it only to RazorpayStandard ("Undefined symbol:
+    #   _OBJC_CLASS_$__TtC8Razorpay16RazorpayCheckout"). The app embeds both.
+    # - react-native-image-picker: UTType functions, CoreServices ("Undefined
+    #   symbol: _UTTypeCopyPreferredTagWithClass").
+    # - RNSVG: CoreText functions (CTLineCreateWithAttributedString, ...).
+    # - RNFBMessaging: UserNotifications (UNUserNotificationCenter).
+    extra_frameworks = {
+      'react-native-razorpay' => %w[Razorpay RazorpayCore],
+      'react-native-image-picker' => %w[CoreServices],
+      'RNSVG' => %w[CoreText],
+      'RNFBMessaging' => %w[UserNotifications],
+    }
     installer.pods_project.targets.each do |t|
-      next unless t.name == 'react-native-razorpay'
+      frameworks = extra_frameworks[t.name] or next
       t.build_configurations.each do |c|
         flags = c.build_settings['OTHER_LDFLAGS'] || '$(inherited)'
         flags = flags.split if flags.is_a?(String)
         c.build_settings['OTHER_LDFLAGS'] =
-          flags + ['-framework', 'Razorpay', '-framework', 'RazorpayCore']
+          flags + frameworks.flat_map { |f| ['-framework', f] }
       end
     end
 
