@@ -86,6 +86,10 @@ export interface WhVendorOrder {
   items: WhItem[];
   // The boutique's latest parcel to the warehouse.
   inbound: WhShipment | null;
+  // An earlier parcel already reached the warehouse: this part failed
+  // inspection and the boutique is sending a replacement. The rejected item
+  // may still be on the shelf, waiting to go back.
+  replacement: boolean;
   // Over the e-way bill limit: its e-way bills (not cancelled), any leg.
   ewayBills: WhEwayBill[];
 }
@@ -287,16 +291,20 @@ export function useWarehouseData(enabled: boolean) {
 
       setOrders(new Map(((orderRows ?? []) as any[]).map((o) => [o.id, o as WhOrder])));
       setVendorOrders(
-        allVos.map((vo) => ({
-          ...vo,
-          vendor_name: vendorName.get(vo.vendor_id) ?? "Boutique",
-          items: items.filter((i) => i.vendor_order_id === vo.id),
-          ewayBills: (ewayRows ?? []).filter((b) => b.vendor_order_id === vo.id),
-          inbound:
-            shipments.find(
-              (s) => s.vendor_order_id === vo.id && s.shipment_type === "to_warehouse" && !s.return_request_id,
-            ) ?? null,
-        })),
+        allVos.map((vo) => {
+          // Latest first.
+          const toWarehouse = shipments.filter(
+            (s) => s.vendor_order_id === vo.id && s.shipment_type === "to_warehouse" && !s.return_request_id,
+          );
+          return {
+            ...vo,
+            vendor_name: vendorName.get(vo.vendor_id) ?? "Boutique",
+            items: items.filter((i) => i.vendor_order_id === vo.id),
+            ewayBills: (ewayRows ?? []).filter((b) => b.vendor_order_id === vo.id),
+            inbound: toWarehouse[0] ?? null,
+            replacement: toWarehouse.slice(1).some((s) => s.status === "delivered"),
+          };
+        }),
       );
       setDispatches(
         ((dispatchRows ?? []) as any[])
