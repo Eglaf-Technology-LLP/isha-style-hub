@@ -21,7 +21,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Loader2,
@@ -53,7 +52,6 @@ import {
   BANK_REFUND_DAYS,
   CHARGE_FREE_RETURN_REASONS,
   REFUND_METHOD_LABEL,
-  RefundMethod,
   refundChargeLabel,
   refundChargeOn,
 } from "@/lib/wallet";
@@ -92,8 +90,6 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
   const { returnRequests, loading, updateReturnStatus, vendorRespond, refetch } = useReturnRequests(true);
   // Boutique: books an exchange's replacement to the warehouse.
   const { checkServiceability, shipNow, actioningId } = useShipments([]);
-  const [orderRoute, setOrderRoute] = useState<string | null>(null);
-  const [savingDestination, setSavingDestination] = useState(false);
   const [slaHours, setSlaHours] = useState(48);
   const [vendorNote, setVendorNote] = useState("");
   const refundCharge = useRefundCharge();
@@ -183,14 +179,6 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     setVendorNote("");
     setIsDetailOpen(true);
 
-    setOrderRoute(null);
-    supabase
-      .from("orders")
-      .select("fulfilment_route")
-      .eq("id", request.order_id)
-      .maybeSingle()
-      .then(({ data }) => setOrderRoute(data?.fulfilment_route ?? null));
-
     if (!readOnly && ["pending", "approved"].includes(request.status)) {
       // The customer's pickup only - an exchange replacement's own parcel
       // carries the same return_request_id.
@@ -205,36 +193,10 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     }
   };
 
-  // The customer can change their mind (e.g. emails asking for the wallet
-  // instead of a bank transfer) until the refund is made.
-  const changeRefundMethod = async (method: RefundMethod) => {
-    if (!selectedRequest) return;
-    const { error } = await supabase.from("return_requests").update({ refund_method: method }).eq("id", selectedRequest.id);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    setSelectedRequest((prev) => (prev ? { ...prev, refund_method: method } : prev));
-    toast.success(`Refund will go to: ${REFUND_METHOD_LABEL[method]}`);
-    refetch();
-  };
-
-  const changeDestination = async (destination: "warehouse" | "boutique") => {
-    if (!selectedRequest) return;
-    setSavingDestination(true);
-    const { error } = await supabase
-      .from("return_requests")
-      .update({ return_destination: destination })
-      .eq("id", selectedRequest.id);
-    setSavingDestination(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    setSelectedRequest((prev) => (prev ? { ...prev, return_destination: destination } : prev));
-    toast.success(destination === "warehouse" ? "This return goes to the warehouse" : "This return goes straight to the boutique");
-    refetch();
-  };
+  // Where the refund goes is the customer's choice, made on the request (and
+  // the wallet only when they paid from it); admin and boutique only see it.
+  // Every return goes to the AllBoutiqs warehouse - nobody chooses that
+  // either (user's decision, 4 Dec 2026; guard_return_warehouse_fields).
 
   // approve already fires this once; this just re-invokes the same
   // idempotent function for a return stuck "approved" with no shipment -
@@ -611,24 +573,6 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                           : "The old item goes to the AllBoutiqs warehouse for inspection; the boutique sends the replacement there, and the warehouse ships it on."
                         : "Straight to the boutique."}
                     </p>
-                    {!readOnly &&
-                      orderRoute === "warehouse" &&
-                      ["pending", "approved"].includes(selectedRequest.status) &&
-                      hasShipment !== true && (
-                        <Select
-                          value={selectedRequest.return_destination}
-                          onValueChange={(v) => changeDestination(v as "warehouse" | "boutique")}
-                          disabled={savingDestination}
-                        >
-                          <SelectTrigger className="w-full sm:w-72">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="warehouse">AllBoutiqs warehouse (default)</SelectItem>
-                            <SelectItem value="boutique">Straight to the boutique</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      )}
                     {selectedRequest.warehouse_qc_status && (
                       <p className={`text-xs ${selectedRequest.warehouse_qc_status === "passed" ? "text-green-700" : "text-destructive"}`}>
                         Warehouse inspection: {selectedRequest.warehouse_qc_status}
@@ -726,6 +670,16 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                   </p>
                 )}
 
+                {/* What the customer chose for the refund: shown, never changed here. */}
+                {selectedRequest.request_type === "return" && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Refund to (customer's choice)</p>
+                    <p className="text-sm font-medium">
+                      {selectedRequest.refund_method ? REFUND_METHOD_LABEL[selectedRequest.refund_method] : "Original payment method"}
+                    </p>
+                  </div>
+                )}
+
                 {!readOnly ? (
                   <div className="space-y-3">
                     <p className="text-sm font-medium">Admin Response</p>
@@ -738,38 +692,12 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                         rows={3}
                       />
                     </div>
-                    {selectedRequest.request_type === "return" && (
-                      <div>
-                        <Label className="text-xs text-muted-foreground">Refund to (customer's choice)</Label>
-                        {readOnly || ["completed", "rejected", "cancelled"].includes(selectedRequest.status) ? (
-                          <p className="text-sm font-medium">
-                            {selectedRequest.refund_method ? REFUND_METHOD_LABEL[selectedRequest.refund_method] : "Original payment method"}
-                          </p>
-                        ) : (
-                          <Select
-                            value={selectedRequest.refund_method ?? undefined}
-                            onValueChange={(v) => changeRefundMethod(v as RefundMethod)}
-                          >
-                            <SelectTrigger className="h-9">
-                              <SelectValue placeholder="Original payment method" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(Object.keys(REFUND_METHOD_LABEL) as RefundMethod[]).map((m) => (
-                                <SelectItem key={m} value={m}>
-                                  {REFUND_METHOD_LABEL[m]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                        {selectedRequest.refund_method === "bank" && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            The customer emails their bank details (account holder name, account number, bank name, IFSC
-                            code) to {COMPANY.supportEmail}. Transfer within {BANK_REFUND_DAYS} working days of the quality
-                            check, then mark this Completed.
-                          </p>
-                        )}
-                      </div>
+                    {selectedRequest.request_type === "return" && selectedRequest.refund_method === "bank" && (
+                      <p className="text-xs text-muted-foreground">
+                        Bank transfer: the customer emails their bank details (account holder name, account number,
+                        bank name, IFSC code) to {COMPANY.supportEmail}. Transfer within {BANK_REFUND_DAYS} working days
+                        of the quality check, then mark this Completed.
+                      </p>
                     )}
                     {selectedRequest.request_type === "return" && (
                       <div>
