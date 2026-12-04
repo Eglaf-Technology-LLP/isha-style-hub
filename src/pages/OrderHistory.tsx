@@ -222,8 +222,21 @@ function windowEnd(vo: Order["vendor_orders"][number]): number | null {
   return null;
 }
 
-function returnWindowFor(order: Order): { items: OrderItem[]; note: string | null; closedAt: number | null } {
+// A request still counts unless it was cancelled or rejected (same rule as
+// prepare_return_request and refuse_duplicate_return_request).
+const RETURN_REQUEST_DONE_WITH = ["cancelled", "rejected"];
+
+function returnWindowFor(
+  order: Order,
+  requests: ReturnRequest[],
+): { items: OrderItem[]; note: string | null; closedAt: number | null } {
   const now = Date.now();
+  // Pieces already in a return request: no second Return & Refund for them.
+  const alreadyRequested = new Set(
+    requests
+      .filter((rr) => !RETURN_REQUEST_DONE_WITH.includes(rr.status))
+      .flatMap((rr) => (rr.items || []).map((i) => i.order_item_id)),
+  );
   const delivered = order.vendor_orders.filter((vo) => vo.status === "delivered");
   const open = delivered.filter((vo) => {
     const end = windowEnd(vo);
@@ -237,13 +250,14 @@ function returnWindowFor(order: Order): { items: OrderItem[]; note: string | nul
       .filter((vo) => now - new Date(vo.delivered_at ?? 0).getTime() < 24 * 3600_000)
       .map((vo) => vo.id),
   );
-  const items = order.order_items.filter(
+  const inWindow = order.order_items.filter(
     (i) =>
       i.vendor_order_id &&
       (i.customisation
         ? customisedOpen.has(i.vendor_order_id)
         : i.is_returnable && openIds.has(i.vendor_order_id)),
   );
+  const items = inWindow.filter((i) => !alreadyRequested.has(i.id));
   const partsWithItems = new Set(items.map((i) => i.vendor_order_id));
   const deadlines = [
     ...new Set(
@@ -260,12 +274,13 @@ function returnWindowFor(order: Order): { items: OrderItem[]; note: string | nul
         ? `Available until ${formatDateTimeInWords(deadlines[0])}`
         : `Available until ${formatDateTimeInWords(deadlines[0])} for some items, ${formatDateTimeInWords(deadlines[deadlines.length - 1])} for others`;
   // Only parts with a returnable piece had a window to close (a customised
-  // piece never had one; a non-returnable piece can't come back).
+  // piece never had one; a non-returnable piece can't come back). Nothing
+  // left because it was all requested is not "closed".
   const returnableParts = new Set(
     order.order_items.filter((i) => i.is_returnable && !i.customisation).map((i) => i.vendor_order_id),
   );
   const closedAt =
-    items.length === 0
+    inWindow.length === 0
       ? delivered
           .filter((vo) => returnableParts.has(vo.id))
           .map(windowEnd)
@@ -293,7 +308,7 @@ export default function OrderHistory() {
   const [problemReports, setProblemReports] = useState<ProblemReport[]>([]);
   // Which orders have their items/tracking section open, by order id.
   const [openOrders, setOpenOrders] = useState<Record<string, string>>({});
-  const { returnRequests, cancelReturnRequest } = useReturnRequests();
+  const { returnRequests, cancelReturnRequest, refetch: refetchReturnRequests } = useReturnRequests();
 
   // Refunds on these orders (gateway and wallet), read again when a status changes.
   const refundsVersion = orders
@@ -611,7 +626,7 @@ export default function OrderHistory() {
                 const isPaidOnline = order.payment_method === "razorpay" && order.payment_status === "paid";
                 const orderRefunds = refundsByOrder.get(order.id) ?? [];
                 const paymentDisplay = paymentStatusDisplay(order, summariseRefunds(orderRefunds));
-                const returnWindow = returnWindowFor(order);
+                const returnWindow = returnWindowFor(order, returnsByOrder[order.id] ?? []);
                 const orderProblemReports = problemReports.filter((r) => r.order_id === order.id);
                 // A glance at what's inside, before the order is opened.
                 const previews = order.order_items.slice(0, 4);
@@ -1048,6 +1063,9 @@ export default function OrderHistory() {
           orderId={returnOrderId}
           paymentMethod={returnOrderPayment}
           orderItems={returnOrderItems}
+          // The form saves through its own hook: read the requests again
+          // here so the new one shows and its pieces drop off the button.
+          onSuccess={refetchReturnRequests}
           open={!!returnOrderId}
           onOpenChange={(open) => {
             if (!open) {

@@ -187,7 +187,12 @@ export function useReturnRequests(isAdmin: boolean = false) {
           return false;
         }
         // Return window closed / not delivered yet (enforce_return_window).
-        if (error.message?.includes("return window") || error.message?.includes("hasn't been delivered")) {
+        // ... or a piece already in a return request (refuse_duplicate_return_request).
+        if (
+          error.message?.includes("return window") ||
+          error.message?.includes("hasn't been delivered") ||
+          error.message?.includes("already has a return request")
+        ) {
           toast.error(error.message);
           return false;
         }
