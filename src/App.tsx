@@ -25,6 +25,8 @@ const VendorConfirmOrder = lazy(() => import("./pages/VendorConfirmOrder"));
 const VendorDashboard = lazy(() => import("./pages/VendorDashboard"));
 const VendorProductEditor = lazy(() => import("./pages/VendorProductEditor"));
 const AdminProductEditor = lazy(() => import("./pages/AdminProductEditor"));
+const AdminStatement = lazy(() => import("./pages/AdminStatement"));
+const VendorStatement = lazy(() => import("./pages/VendorStatement"));
 const Warehouse = lazy(() => import("./pages/Warehouse"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
 const SellerTerms = lazy(() => import("./pages/legal/SellerTerms"));
@@ -88,12 +90,14 @@ const App = () => (
               <Route path="/admin" element={<Admin />} />
               <Route path="/admin/products/new" element={<AdminProductEditor />} />
               <Route path="/admin/products/:id" element={<AdminProductEditor />} />
+              <Route path="/admin/statement" element={<AdminStatement />} />
               <Route path="/sell-with-us" element={<SellWithUs />} />
               <Route path="/vendor/pending" element={<VendorPending />} />
               <Route path="/vendor/confirm-order" element={<VendorConfirmOrder />} />
               <Route path="/vendor" element={<VendorDashboard />} />
               <Route path="/vendor/products/new" element={<VendorProductEditor />} />
               <Route path="/vendor/products/:id" element={<VendorProductEditor />} />
+              <Route path="/vendor/statement" element={<VendorStatement />} />
               <Route path="/store/:slug" element={<StorePage />} />
               <Route path="/boutiques" element={<Boutiques />} />
               <Route path="/warehouse" element={<Warehouse />} />
