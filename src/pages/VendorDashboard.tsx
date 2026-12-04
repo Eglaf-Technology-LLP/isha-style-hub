@@ -1684,7 +1684,7 @@ export default function VendorDashboard() {
                     )}
                   </TabsTrigger>
                 </TabsList>
-                <StatementDownload vendorId={vendor.id} />
+                <StatementDownload />
               </div>
 
               <TabsContent value="overview">

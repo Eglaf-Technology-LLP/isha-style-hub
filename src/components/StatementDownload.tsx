@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Link } from "react-router-dom";
 import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -127,13 +127,29 @@ function ReportTable({ rows, countColumns = [] }: { rows: Record<string, unknown
   );
 }
 
-// "Download Statement" for the Payouts section: every charge and tax per
-// order for a period, with monthly GST/TCS/TDS and quarterly TDS summaries,
-// as Excel or PDF - each report on its own or the whole statement. A
-// boutique gets its own data; admins pick one boutique or all.
-export function StatementDownload({ vendorId, admin = false }: { vendorId?: string; admin?: boolean }) {
+// Where the statement page is: admins pick one boutique or all; a boutique
+// gets its own data.
+const STATEMENT_PATHS ={ admin: "/admin/statement", vendor: "/vendor/statement" } as const;
+
+// The "Download Statement" button in the Payouts section. It opens the
+// statement on its own page (pages/AdminStatement.tsx,
+// pages/VendorStatement.tsx) - it used to be a pop-up (user, 4 Dec 2026).
+export function StatementDownload({ admin = false }: { admin?: boolean }) {
+  return (
+    <Button asChild className="gap-2">
+      <Link to={admin ? STATEMENT_PATHS.admin : STATEMENT_PATHS.vendor}>
+        <Download className="h-4 w-4" /> Download Statement
+      </Link>
+    </Button>
+  );
+}
+
+// The statement itself: every charge and tax per order for a period, with
+// monthly GST/TCS/TDS and quarterly TDS summaries, as Excel or PDF - each
+// report on its own or the whole statement. A boutique gets its own data;
+// admins pick one boutique or all.
+export function StatementPanel({ vendorId, admin = false }: { vendorId?: string; admin?: boolean }) {
   const today = format(new Date(), "yyyy-MM-dd");
-  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<PeriodKind>("monthly");
   // Hidden screens (src/lib/hiddenFeatures.ts): a super admin sees them all.
   const showGstDetail = useShown(VENDOR_GST_DETAIL_REPORTS_ENABLED);
@@ -165,11 +181,11 @@ export function StatementDownload({ vendorId, admin = false }: { vendorId?: stri
   const allBoutiques = admin && boutique === ALL;
 
   useEffect(() => {
-    if (open && admin) supabase.from("vendors").select("id, name").order("name").then(({ data }) => setVendors(data ?? []));
-  }, [open, admin]);
+    if (admin) supabase.from("vendors").select("id, name").order("name").then(({ data }) => setVendors(data ?? []));
+  }, [admin]);
 
   useEffect(() => {
-    if (!open || !rangeFrom || !rangeTo || rangeFrom > rangeTo) return;
+    if (!rangeFrom || !rangeTo || rangeFrom > rangeTo) return;
     let alive = true;
     setLoading(true);
     supabase
@@ -184,10 +200,10 @@ export function StatementDownload({ vendorId, admin = false }: { vendorId?: stri
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payoutDayArg is weeklyPayoutDay
-  }, [open, boutique, rangeFrom, rangeTo, weeklyPayoutDay]);
+  }, [boutique, rangeFrom, rangeTo, weeklyPayoutDay]);
 
   useEffect(() => {
-    if (!open || !rangeFrom || !rangeTo || rangeFrom > rangeTo) return;
+    if (!rangeFrom || !rangeTo || rangeFrom > rangeTo) return;
     let alive = true;
     setDocsLoading(true);
     const vendorFilter = boutique === ALL ? null : boutique;
@@ -258,12 +274,12 @@ export function StatementDownload({ vendorId, admin = false }: { vendorId?: stri
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payoutDayArg is weeklyPayoutDay
-  }, [open, admin, boutique, rangeFrom, rangeTo, weeklyPayoutDay]);
+  }, [admin, boutique, rangeFrom, rangeTo, weeklyPayoutDay]);
 
   // Admins: the order behind each boutique part, for the order-by-order check.
   const [orderByVendorOrder, setOrderByVendorOrder] = useState<Map<string, ReconOrder>>(new Map());
   useEffect(() => {
-    if (!open || !admin || !lines.length) return;
+    if (!admin || !lines.length) return;
     let alive = true;
     (async () => {
       const voToOrder = new Map<string, string>();
@@ -294,7 +310,7 @@ export function StatementDownload({ vendorId, admin = false }: { vendorId?: stri
     return () => {
       alive = false;
     };
-  }, [open, admin, lines]);
+  }, [admin, lines]);
 
   const filtered = useMemo(
     () => applyFilters(lines, { order: orderFilter, payout: payoutFilter, payment: paymentFilter }),
@@ -442,267 +458,257 @@ export function StatementDownload({ vendorId, admin = false }: { vendorId?: stri
   );
 
   return (
-    <>
-      <Button onClick={() => setOpen(true)} className="gap-2">
-        <Download className="h-4 w-4" /> Download Statement
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-6xl max-h-[92vh] overflow-y-auto [&>*]:min-w-0">
-          <DialogHeader>
-            <DialogTitle>Download statement</DialogTitle>
-            <DialogDescription>
-              Every charge and tax per order (by order date), with the monthly GST, GST TCS and income-tax TDS summary
-              and TDS by quarter; then the GST return reports - GSTR-1 tables from the tax invoices (by invoice date), the
-              AllBoutiqs fee invoices for input tax credit, GST TCS and payouts - as Excel or PDF.
-            </DialogDescription>
-          </DialogHeader>
+    <div className="space-y-5 [&>*]:min-w-0">
+      <p className="text-sm text-muted-foreground">
+        Every charge and tax per order (by order date), with the monthly GST, GST TCS and income-tax TDS summary
+        and TDS by quarter; then the GST return reports - GSTR-1 tables from the tax invoices (by invoice date), the
+        AllBoutiqs fee invoices for input tax credit, GST TCS and payouts - as Excel or PDF.
+      </p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label>Period</Label>
-              <Select value={kind} onValueChange={(v) => setKind(v as PeriodKind)}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1.5">
+          <Label>Period</Label>
+          <Select value={kind} onValueChange={(v) => setKind(v as PeriodKind)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="daily">Daily</SelectItem>
+              <SelectItem value="weekly">Weekly (Wed–Tue)</SelectItem>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="quarterly">Quarterly</SelectItem>
+              <SelectItem value="yearly">Financial year</SelectItem>
+              <SelectItem value="custom">Custom dates</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>
+            {kind === "custom"
+              ? "From - to"
+              : kind === "yearly"
+                ? "Year"
+                : kind === "quarterly"
+                  ? "Quarter"
+                  : kind === "monthly"
+                    ? "Month"
+                    : kind === "weekly"
+                      ? "Payout"
+                      : "Date"}
+          </Label>
+          {kind === "daily" && <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+          {kind === "weekly" && (
+            <>
+              <Select value={payoutDay} onValueChange={setPayoutDay}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly (Wed–Tue)</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
-                  <SelectItem value="quarterly">Quarterly</SelectItem>
-                  <SelectItem value="yearly">Financial year</SelectItem>
-                  <SelectItem value="custom">Custom dates</SelectItem>
+                  {payoutDayChoices().map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {payoutWeekLabel(d)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>
-                {kind === "custom"
-                  ? "From - to"
-                  : kind === "yearly"
-                    ? "Year"
-                    : kind === "quarterly"
-                      ? "Quarter"
-                      : kind === "monthly"
-                        ? "Month"
-                        : kind === "weekly"
-                          ? "Payout"
-                          : "Date"}
-              </Label>
-              {kind === "daily" && <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
-              {kind === "weekly" && (
-                <>
-                  <Select value={payoutDay} onValueChange={setPayoutDay}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {payoutDayChoices().map((d) => (
-                        <SelectItem key={d} value={d}>
-                          {payoutWeekLabel(d)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    The orders paid that Wednesday: delivered by Monday 23:59, with the 24-hour return window closed
-                    before the Tuesday 23:59 IST cut-off.
-                  </p>
-                </>
-              )}
-              {kind === "quarterly" && (
-                <Select value={`${fy}-${quarter}`} onValueChange={(v) => {
-                  const [y, q] = v.split("-").map(Number);
-                  setFy(y);
-                  setQuarter(q);
-                }}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[0, 1, 2].flatMap((back) => {
-                      const y = fiscalYearOf(new Date()) - back;
-                      // This year's quarters up to the current one.
-                      return [4, 3, 2, 1].filter((q) => back > 0 || q <= fiscalQuarterOf(new Date())).map((q) => (
-                        <SelectItem key={`${y}-${q}`} value={`${y}-${q}`}>
-                          Q{q} FY {y}-{String((y + 1) % 100).padStart(2, "0")} ({QUARTER_MONTHS[q - 1]} {q === 4 ? y + 1 : y})
-                        </SelectItem>
-                      ));
-                    })}
-                  </SelectContent>
-                </Select>
-              )}
-              {kind === "monthly" && <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />}
-              {kind === "yearly" && (
-                <Select value={String(fy)} onValueChange={(v) => setFy(Number(v))}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[0, 1, 2].map((back) => {
-                      const y = fiscalYearOf(new Date()) - back;
-                      return (
-                        <SelectItem key={y} value={String(y)}>
-                          FY {y}-{String((y + 1) % 100).padStart(2, "0")}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              )}
-              {kind === "custom" && (
-                <div className="flex gap-2">
-                  <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
-                  <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="To" />
-                </div>
-              )}
-            </div>
-            {admin && (
-              <div className="space-y-1.5">
-                <Label>Boutique</Label>
-                <Select value={boutique} onValueChange={setBoutique}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>All boutiques</SelectItem>
-                    {vendors.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
-              <Label>Show</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 lg:max-w-3xl">
-                <Select value={orderFilter} onValueChange={(v) => setOrderFilter(v as OrderFilter)}>
-                  <SelectTrigger className="text-xs" aria-label="Order status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ORDER_FILTERS.map(([v, l]) => (
-                      <SelectItem key={v} value={v}>
-                        {l}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={payoutFilter} onValueChange={(v) => setPayoutFilter(v as PayoutFilter)}>
-                  <SelectTrigger className="text-xs" aria-label="Payout">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PAYOUT_FILTERS.map(([v, l]) => (
-                      <SelectItem key={v} value={v}>
-                        {l}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={paymentFilter} onValueChange={(v) => setPaymentFilter(v as PaymentFilter)}>
-                  <SelectTrigger className="text-xs" aria-label="Payment type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PAYMENT_FILTERS.map(([v, l]) => (
-                      <SelectItem key={v} value={v}>
-                        {l}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3">
-            <p className="text-sm">
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin inline" />
-              ) : (
-                <>
-                  <span className="font-medium">{t.orders} orders</span> · product value {money(t.productValue)} · GST{" "}
-                  {money(t.gst)} · AllBoutiqs fees incl. GST {money(t.fees)} · gateway {money(t.gateway)} · TCS{" "}
-                  {money(t.tcs)} · TDS {money(t.tds)} · <span className="font-medium">net payout {money(t.payout)}</span>
-                </>
-              )}
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" className="gap-2" disabled={loading} onClick={() => excel(["orders", "gst", "tds", ...taxKeys])}>
-                <FileSpreadsheet className="h-4 w-4" /> Whole statement · Excel
-              </Button>
-              <Button variant="outline" className="gap-2" disabled={loading} onClick={() => pdf("statement-all", "Statement")}>
-                <FileText className="h-4 w-4" /> Whole statement · PDF
-              </Button>
-            </div>
-          </div>
-
-          <div id="statement-all" className="space-y-6 text-foreground">
-            <div className="hidden print:block">
-              <p className="text-lg font-bold">AllBoutiqs · {titleLine}</p>
-              <p className="text-xs">{allBoutiques ? "All boutiques" : vendors.find((v) => v.id === boutique)?.name ?? ""}</p>
-            </div>
-            <section id="statement-orders" className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Orders, charges &amp; taxes</h3>
-                {sectionButtons("orders", "statement-orders")}
-              </div>
-              <ReportTable rows={reports.orders} />
-            </section>
-            <section id="statement-gst" className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Monthly GST, GST TCS &amp; TDS summary</h3>
-                {sectionButtons("gst", "statement-gst")}
-              </div>
               <p className="text-xs text-muted-foreground">
-                By order date. GST TCS is 0.25% CGST + 0.25% SGST when the customer is in the boutique's state, else 0.5%
-                IGST, on the net taxable value after returns. For GSTR-8 use "GST TCS" below - by tax invoice / credit note
-                date; both add up to the same TCS over an order's life.
+                The orders paid that Wednesday: delivered by Monday 23:59, with the 24-hour return window closed
+                before the Tuesday 23:59 IST cut-off.
               </p>
-              <ReportTable rows={reports.gst} countColumns={["Orders"]} />
-            </section>
-            <section id="statement-tds" className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Income-tax TDS by quarter</h3>
-                {sectionButtons("tds", "statement-tds")}
-              </div>
-              <ReportTable rows={reports.tds} countColumns={["Orders"]} />
-            </section>
-            {!docsLoading && taxKeys.includes("checks") && (
-              <p
-                className={`rounded-md border p-2 text-sm ${
-                  mismatches ? "border-destructive text-destructive" : "border-green-600/40 text-green-700"
-                }`}
-              >
-                {mismatches
-                  ? `${mismatches} of ${docs.checks.length} checks don't match - see Checks below.`
-                  : `${docs.checks.length} checks - everything matches to the paisa.`}
-              </p>
-            )}
-            {docsLoading ? (
-              <p className="text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin inline" /> Loading invoices…
-              </p>
-            ) : (
-              shownTaxSections.map(([key, title, note]) => (
-                <section key={key} id={`statement-${key}`} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold">{title}</h3>
-                    {sectionButtons(key, `statement-${key}`)}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{note}</p>
-                  <ReportTable
-                    rows={SHEETS[key].rows}
-                    countColumns={["Orders", "Qty", "Pieces", "Total quantity", "Total number", "Cancelled", "Rate %", "GST rate %"]}
-                  />
-                </section>
-              ))
-            )}
+            </>
+          )}
+          {kind === "quarterly" && (
+            <Select value={`${fy}-${quarter}`} onValueChange={(v) => {
+              const [y, q] = v.split("-").map(Number);
+              setFy(y);
+              setQuarter(q);
+            }}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[0, 1, 2].flatMap((back) => {
+                  const y = fiscalYearOf(new Date()) - back;
+                  // This year's quarters up to the current one.
+                  return [4, 3, 2, 1].filter((q) => back > 0 || q <= fiscalQuarterOf(new Date())).map((q) => (
+                    <SelectItem key={`${y}-${q}`} value={`${y}-${q}`}>
+                      Q{q} FY {y}-{String((y + 1) % 100).padStart(2, "0")} ({QUARTER_MONTHS[q - 1]} {q === 4 ? y + 1 : y})
+                    </SelectItem>
+                  ));
+                })}
+              </SelectContent>
+            </Select>
+          )}
+          {kind === "monthly" && <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />}
+          {kind === "yearly" && (
+            <Select value={String(fy)} onValueChange={(v) => setFy(Number(v))}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[0, 1, 2].map((back) => {
+                  const y = fiscalYearOf(new Date()) - back;
+                  return (
+                    <SelectItem key={y} value={String(y)}>
+                      FY {y}-{String((y + 1) % 100).padStart(2, "0")}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          )}
+          {kind === "custom" && (
+            <div className="flex gap-2">
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
+              <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="To" />
+            </div>
+          )}
+        </div>
+        {admin && (
+          <div className="space-y-1.5">
+            <Label>Boutique</Label>
+            <Select value={boutique} onValueChange={setBoutique}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All boutiques</SelectItem>
+                {vendors.map((v) => (
+                  <SelectItem key={v.id} value={v.id}>
+                    {v.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        )}
+        <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+          <Label>Show</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 lg:max-w-3xl">
+            <Select value={orderFilter} onValueChange={(v) => setOrderFilter(v as OrderFilter)}>
+              <SelectTrigger className="text-xs" aria-label="Order status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ORDER_FILTERS.map(([v, l]) => (
+                  <SelectItem key={v} value={v}>
+                    {l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={payoutFilter} onValueChange={(v) => setPayoutFilter(v as PayoutFilter)}>
+              <SelectTrigger className="text-xs" aria-label="Payout">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYOUT_FILTERS.map(([v, l]) => (
+                  <SelectItem key={v} value={v}>
+                    {l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={paymentFilter} onValueChange={(v) => setPaymentFilter(v as PaymentFilter)}>
+              <SelectTrigger className="text-xs" aria-label="Payment type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_FILTERS.map(([v, l]) => (
+                  <SelectItem key={v} value={v}>
+                    {l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3">
+        <p className="text-sm">
+          {loading ? (
+            <Loader2 className="h-4 w-4 animate-spin inline" />
+          ) : (
+            <>
+              <span className="font-medium">{t.orders} orders</span> · product value {money(t.productValue)} · GST{" "}
+              {money(t.gst)} · AllBoutiqs fees incl. GST {money(t.fees)} · gateway {money(t.gateway)} · TCS{" "}
+              {money(t.tcs)} · TDS {money(t.tds)} · <span className="font-medium">net payout {money(t.payout)}</span>
+            </>
+          )}
+        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-2" disabled={loading} onClick={() => excel(["orders", "gst", "tds", ...taxKeys])}>
+            <FileSpreadsheet className="h-4 w-4" /> Whole statement · Excel
+          </Button>
+          <Button variant="outline" className="gap-2" disabled={loading} onClick={() => pdf("statement-all", "Statement")}>
+            <FileText className="h-4 w-4" /> Whole statement · PDF
+          </Button>
+        </div>
+      </div>
+
+      <div id="statement-all" className="space-y-6 text-foreground">
+        <div className="hidden print:block">
+          <p className="text-lg font-bold">AllBoutiqs · {titleLine}</p>
+          <p className="text-xs">{allBoutiques ? "All boutiques" : vendors.find((v) => v.id === boutique)?.name ?? ""}</p>
+        </div>
+        <section id="statement-orders" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold">Orders, charges &amp; taxes</h3>
+            {sectionButtons("orders", "statement-orders")}
+          </div>
+          <ReportTable rows={reports.orders} />
+        </section>
+        <section id="statement-gst" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold">Monthly GST, GST TCS &amp; TDS summary</h3>
+            {sectionButtons("gst", "statement-gst")}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            By order date. GST TCS is 0.25% CGST + 0.25% SGST when the customer is in the boutique's state, else 0.5%
+            IGST, on the net taxable value after returns. For GSTR-8 use "GST TCS" below - by tax invoice / credit note
+            date; both add up to the same TCS over an order's life.
+          </p>
+          <ReportTable rows={reports.gst} countColumns={["Orders"]} />
+        </section>
+        <section id="statement-tds" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold">Income-tax TDS by quarter</h3>
+            {sectionButtons("tds", "statement-tds")}
+          </div>
+          <ReportTable rows={reports.tds} countColumns={["Orders"]} />
+        </section>
+        {!docsLoading && taxKeys.includes("checks") && (
+          <p
+            className={`rounded-md border p-2 text-sm ${
+              mismatches ? "border-destructive text-destructive" : "border-green-600/40 text-green-700"
+            }`}
+          >
+            {mismatches
+              ? `${mismatches} of ${docs.checks.length} checks don't match - see Checks below.`
+              : `${docs.checks.length} checks - everything matches to the paisa.`}
+          </p>
+        )}
+        {docsLoading ? (
+          <p className="text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin inline" /> Loading invoices…
+          </p>
+        ) : (
+          shownTaxSections.map(([key, title, note]) => (
+            <section key={key} id={`statement-${key}`} className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">{title}</h3>
+                {sectionButtons(key, `statement-${key}`)}
+              </div>
+              <p className="text-xs text-muted-foreground">{note}</p>
+              <ReportTable
+                rows={SHEETS[key].rows}
+                countColumns={["Orders", "Qty", "Pieces", "Total quantity", "Total number", "Cancelled", "Rate %", "GST rate %"]}
+              />
+            </section>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
