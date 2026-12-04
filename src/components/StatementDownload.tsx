@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "react-router-dom";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -171,6 +172,8 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   // Invoices (by invoice date) for the GST return reports.
   const [docs, setDocs] = useState<TaxDocs>(NO_DOCS);
   const [docsLoading, setDocsLoading] = useState(false);
+  // The open tab (one per heading).
+  const [tab, setTab] = useState<string>("orders");
 
   const [rangeFrom, rangeTo] = periodRange(kind, { date, payoutDay, month, fy, quarter, from, to });
   // Weekly: the orders are that payout's (the database's _payout_day); the
@@ -446,13 +449,49 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   const pdf = (elementId: string, label: string) =>
     printElement(document.getElementById(elementId), `${label} - ${titleLine}`, { landscape: true });
 
-  const sectionButtons = (key: SheetKey, elementId: string) => (
+  // The whole statement prints every tab, not just the open one.
+  const pdfAll = () => {
+    const el = document.getElementById("statement-all");
+    if (!el) return;
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[role="tablist"]').forEach((n) => n.remove());
+    copy.querySelectorAll('[role="tabpanel"]').forEach((n) => {
+      n.setAttribute("data-state", "active");
+      n.removeAttribute("hidden");
+    });
+    printElement(copy, `Statement - ${titleLine}`, { landscape: true });
+  };
+
+  // One tab per heading: the statement's three, then the tax reports shown
+  // to this user.
+  const TAX_COUNT_COLUMNS = ["Orders", "Qty", "Pieces", "Total quantity", "Total number", "Cancelled", "Rate %", "GST rate %"];
+  const sections: { key: SheetKey; title: string; note?: string; countColumns?: string[]; tax?: boolean }[] = [
+    { key: "orders", title: "Orders, charges & taxes" },
+    {
+      key: "gst",
+      title: "Monthly GST, GST TCS & TDS summary",
+      note:
+        "By order date. GST TCS is 0.25% CGST + 0.25% SGST when the customer is in the boutique's state, else 0.5% IGST, on the net taxable value after returns. For GSTR-8 use the \"GST TCS\" tab - by tax invoice / credit note date; both add up to the same TCS over an order's life.",
+      countColumns: ["Orders"],
+    },
+    { key: "tds", title: "Income-tax TDS by quarter", countColumns: ["Orders"] },
+    ...shownTaxSections.map(([key, title, note]) => ({ key, title, note, countColumns: TAX_COUNT_COLUMNS, tax: true })),
+  ];
+  const activeTab = sections.some((s) => s.key === tab) ? tab : "orders";
+
+  const sectionButtons = (key: SheetKey, elementId: string, disabled = false) => (
     <span className="flex gap-1 print:hidden">
-      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => excel([key], `-${key}`)}>
-        <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+      <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" disabled={disabled} onClick={() => excel([key], `-${key}`)}>
+        <FileSpreadsheet className="h-3.5 w-3.5" /> Download Excel
       </Button>
-      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => pdf(elementId, SHEETS[key].name)}>
-        <FileText className="h-3.5 w-3.5" /> PDF
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1 text-xs"
+        disabled={disabled}
+        onClick={() => pdf(elementId, SHEETS[key].name)}
+      >
+        <FileText className="h-3.5 w-3.5" /> Download PDF
       </Button>
     </span>
   );
@@ -641,43 +680,17 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
           <Button variant="outline" className="gap-2" disabled={loading} onClick={() => excel(["orders", "gst", "tds", ...taxKeys])}>
             <FileSpreadsheet className="h-4 w-4" /> Whole statement · Excel
           </Button>
-          <Button variant="outline" className="gap-2" disabled={loading} onClick={() => pdf("statement-all", "Statement")}>
+          <Button variant="outline" className="gap-2" disabled={loading} onClick={pdfAll}>
             <FileText className="h-4 w-4" /> Whole statement · PDF
           </Button>
         </div>
       </div>
 
-      <div id="statement-all" className="space-y-6 text-foreground">
+      <div id="statement-all" className="space-y-4 text-foreground">
         <div className="hidden print:block">
           <p className="text-lg font-bold">AllBoutiqs · {titleLine}</p>
           <p className="text-xs">{allBoutiques ? "All boutiques" : vendors.find((v) => v.id === boutique)?.name ?? ""}</p>
         </div>
-        <section id="statement-orders" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">Orders, charges &amp; taxes</h3>
-            {sectionButtons("orders", "statement-orders")}
-          </div>
-          <ReportTable rows={reports.orders} />
-        </section>
-        <section id="statement-gst" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">Monthly GST, GST TCS &amp; TDS summary</h3>
-            {sectionButtons("gst", "statement-gst")}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            By order date. GST TCS is 0.25% CGST + 0.25% SGST when the customer is in the boutique's state, else 0.5%
-            IGST, on the net taxable value after returns. For GSTR-8 use "GST TCS" below - by tax invoice / credit note
-            date; both add up to the same TCS over an order's life.
-          </p>
-          <ReportTable rows={reports.gst} countColumns={["Orders"]} />
-        </section>
-        <section id="statement-tds" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">Income-tax TDS by quarter</h3>
-            {sectionButtons("tds", "statement-tds")}
-          </div>
-          <ReportTable rows={reports.tds} countColumns={["Orders"]} />
-        </section>
         {!docsLoading && taxKeys.includes("checks") && (
           <p
             className={`rounded-md border p-2 text-sm ${
@@ -685,29 +698,43 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
             }`}
           >
             {mismatches
-              ? `${mismatches} of ${docs.checks.length} checks don't match - see Checks below.`
+              ? `${mismatches} of ${docs.checks.length} checks don't match - see the Checks tab.`
               : `${docs.checks.length} checks - everything matches to the paisa.`}
           </p>
         )}
-        {docsLoading ? (
-          <p className="text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin inline" /> Loading invoices…
-          </p>
-        ) : (
-          shownTaxSections.map(([key, title, note]) => (
-            <section key={key} id={`statement-${key}`} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">{title}</h3>
-                {sectionButtons(key, `statement-${key}`)}
-              </div>
-              <p className="text-xs text-muted-foreground">{note}</p>
-              <ReportTable
-                rows={SHEETS[key].rows}
-                countColumns={["Orders", "Qty", "Pieces", "Total quantity", "Total number", "Cancelled", "Rate %", "GST rate %"]}
-              />
-            </section>
-          ))
-        )}
+        {/* Every heading is its own tab (user, 4 Dec 2026), each with its own
+            Excel and PDF. All tabs stay in the page (forceMount) so the
+            whole statement can still be printed in one go (pdfAll). */}
+        <Tabs value={activeTab} onValueChange={setTab}>
+          <TabsList className="h-auto flex-wrap justify-start gap-1 print:hidden">
+            {sections.map((s) => (
+              <TabsTrigger key={s.key} value={s.key} className="text-xs">
+                {s.title}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {sections.map((s) => {
+            const waiting = s.tax ? docsLoading : loading;
+            return (
+              <TabsContent key={s.key} value={s.key} forceMount className="mt-4 data-[state=inactive]:hidden">
+                <section id={`statement-${s.key}`} className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">{s.title}</h3>
+                    {sectionButtons(s.key, `statement-${s.key}`, waiting)}
+                  </div>
+                  {s.note && <p className="text-xs text-muted-foreground">{s.note}</p>}
+                  {waiting ? (
+                    <p className="text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin inline" /> {s.tax ? "Loading invoices…" : "Loading…"}
+                    </p>
+                  ) : (
+                    <ReportTable rows={SHEETS[s.key].rows} countColumns={s.countColumns} />
+                  )}
+                </section>
+              </TabsContent>
+            );
+          })}
+        </Tabs>
       </div>
     </div>
   );
