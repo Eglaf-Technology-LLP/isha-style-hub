@@ -104,7 +104,8 @@ function InspectButtons({ rr, onDone, replacement = false }: { rr: WhReturn; onD
   );
 }
 
-// Customer returns (and exchanges) coming back through the warehouse.
+// Customer returns coming back through the warehouse. There is no exchange
+// (4 Dec 2026); an older exchange request still shows as one.
 export function ReturnsTab({ data }: WarehouseViewProps) {
   const rows = [...data.returns].sort((a, b) => {
     const rank = (r: WhReturn) => (DONE.includes(r.status) ? 2 : r.status === "at_warehouse" ? 0 : 1);
@@ -114,11 +115,10 @@ export function ReturnsTab({ data }: WarehouseViewProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Returns &amp; exchanges</CardTitle>
+        <CardTitle>Returns</CardTitle>
         <CardDescription>
           Receive and inspect returns. A return that passes is refunded straight away and goes on to the boutique; one
-          that fails goes back to the customer. Exchange replacements come here from the boutique and are sent on once
-          the old item has passed.
+          that fails goes back to the customer.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
