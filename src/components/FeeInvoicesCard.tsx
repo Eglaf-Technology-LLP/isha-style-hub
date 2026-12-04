@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FeeInvoiceView, type FeeInvoice } from "./FeeInvoiceView";
 import { formatDate } from "@/lib/dates";
 import { formatINR } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const money = (n: number) => `${formatINR(Number(n))}`;
 const ALL = "__all__";
@@ -103,6 +104,7 @@ export function FeeInvoicesCard({ vendorId, admin = false }: { vendorId?: string
                   <TableHead className="text-right">Fees</TableHead>
                   <TableHead className="text-right">GST</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  <RecordDateHeads />
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -118,6 +120,7 @@ export function FeeInvoicesCard({ vendorId, admin = false }: { vendorId?: string
                       {money(Number(inv.cgst_amount) + Number(inv.sgst_amount) + Number(inv.igst_amount))}
                     </TableCell>
                     <TableCell className="text-right text-sm font-medium">{money(inv.total)}</TableCell>
+                    <RecordDateCells created={inv.created_at} updated={inv.updated_at} />
                     <TableCell>
                       <FeeInvoiceView invoice={inv} />
                     </TableCell>

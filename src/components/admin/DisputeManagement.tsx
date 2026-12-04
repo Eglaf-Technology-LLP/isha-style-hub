@@ -12,6 +12,7 @@ import { Loader2, ShieldAlert, ExternalLink } from "lucide-react";
 import { useDisputes } from "@/hooks/useDisputes";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   open: { label: "Open", variant: "destructive" },
@@ -75,6 +76,7 @@ export function DisputeManagement({ isAdmin }: DisputeManagementProps) {
                   <TableHead>Reason</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Respond By</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -103,6 +105,7 @@ export function DisputeManagement({ isAdmin }: DisputeManagementProps) {
                         {dispute.respond_by ? formatDate(new Date(dispute.respond_by)) : "—"}
                         {deadlinePassed && " (passed)"}
                       </TableCell>
+                      <RecordDateCells created={dispute.created_at} updated={dispute.updated_at} />
                       <TableCell>
                         <a
                           href="https://dashboard.razorpay.com/app/disputes"

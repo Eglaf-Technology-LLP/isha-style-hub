@@ -111,9 +111,12 @@ import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { boutiqueDiscountShare } from "@/lib/coupons";
 import { VENDOR_PAYOUT_SAVE_BUTTON_ENABLED } from "@/lib/hiddenFeatures";
 import { useShown } from "@/hooks/useSuperAdmin";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface VendorProduct {
   id: string;
+  created_at?: string | null;
+  updated_at?: string | null;
   name: string;
   // Customer price (MRP incl. GST); product_value = what the boutique entered.
   price: number;
@@ -1081,6 +1084,7 @@ export default function VendorDashboard() {
                             <TableHead>Stock</TableHead>
                             <TableHead>Approval</TableHead>
                             <TableHead>Visible</TableHead>
+                            <RecordDateHeads />
                             <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -1187,6 +1191,7 @@ export default function VendorDashboard() {
                                     {live ? "Live on site" : p.is_active ? "Not live until approved" : "Not on site"}
                                   </div>
                                 </TableCell>
+                                <RecordDateCells created={p.created_at} updated={p.updated_at} />
                                 <TableCell className="text-right whitespace-nowrap">
                                   {live && (
                                     <Button variant="ghost" size="icon" aria-label={`See ${p.name} on the site`} asChild>
@@ -1330,6 +1335,7 @@ export default function VendorDashboard() {
                           <TableHead></TableHead>
                           <TableHead>Refunds</TableHead>
                           <TableHead>Invoice</TableHead>
+                          <RecordDateHeads />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -1623,6 +1629,7 @@ export default function VendorDashboard() {
                               />
                               {mayHaveCreditNote(o.status) && <CreditNoteButton vendorOrderId={o.id} />}
                             </TableCell>
+                            <RecordDateCells created={o.created_at} updated={o.updated_at} />
                           </TableRow>
                         ))}
                       </TableBody>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatINR } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface BoutiqueRow {
   vendor_id: string;
@@ -16,6 +17,9 @@ interface BoutiqueRow {
   razorpay_error: string | null;
   inTransit: number;
   credited: number;
+  // The boutique's payout account (vendor_payout_accounts), if any.
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -36,7 +40,7 @@ export function RazorpayPayoutsPanel() {
   const load = async () => {
     const [{ data: vendors }, { data: accounts }, { data: sent }] = await Promise.all([
       supabase.from("vendors").select("id, name").eq("status", "approved").order("name"),
-      supabase.from("vendor_payout_accounts").select("vendor_id, razorpay_status, razorpay_error"),
+      supabase.from("vendor_payout_accounts").select("vendor_id, razorpay_status, razorpay_error, created_at, updated_at"),
       supabase.from("vendor_orders").select("vendor_id, net_payable, rzp_transfer_amount, rzp_settled_at").eq("rzp_transfer_status", "released"),
     ]);
     const acct = new Map((accounts ?? []).map((a) => [a.vendor_id, a]));
@@ -51,6 +55,8 @@ export function RazorpayPayoutsPanel() {
           razorpay_error: acct.get(v.id)?.razorpay_error ?? null,
           inTransit: mine.filter((o) => !o.rzp_settled_at).reduce((s, o) => s + amt(o), 0),
           credited: mine.filter((o) => o.rzp_settled_at).reduce((s, o) => s + amt(o), 0),
+          created_at: acct.get(v.id)?.created_at ?? null,
+          updated_at: acct.get(v.id)?.updated_at ?? null,
         };
       }),
     );
@@ -112,6 +118,7 @@ export function RazorpayPayoutsPanel() {
                   <TableHead>Razorpay account</TableHead>
                   <TableHead>On the way to bank</TableHead>
                   <TableHead>Credited</TableHead>
+                  <RecordDateHeads />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -126,6 +133,7 @@ export function RazorpayPayoutsPanel() {
                     </TableCell>
                     <TableCell className="tabular-nums">{formatINR(Math.round(r.inTransit))}</TableCell>
                     <TableCell className="tabular-nums">{formatINR(Math.round(r.credited))}</TableCell>
+                    <RecordDateCells created={r.created_at} updated={r.updated_at} />
                   </TableRow>
                 ))}
               </TableBody>

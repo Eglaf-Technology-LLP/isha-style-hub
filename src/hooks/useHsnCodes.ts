@@ -12,9 +12,11 @@ export interface HsnCode {
   price_limit: number | null;
   gst_rate_above_limit: number | null;
   is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
-export type HsnCodeInput = Omit<HsnCode, "id">;
+export type HsnCodeInput = Omit<HsnCode, "id" | "created_at" | "updated_at">;
 
 // "5%" or "5% up to ₹2,500 · 18% above" - how the rate reads everywhere.
 export function describeGst(h: Pick<HsnCode, "gst_rate" | "price_limit" | "gst_rate_above_limit">): string {

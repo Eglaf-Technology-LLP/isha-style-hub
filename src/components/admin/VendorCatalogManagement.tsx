@@ -32,6 +32,7 @@ import { PaginationBar } from "@/components/PaginationBar";
 import { formatINR } from "@/lib/format";
 import { useProductSelection, type ProductBulkPatch } from "@/lib/productBulk";
 import { ProductBulkBar } from "@/components/product-editor/ProductBulkBar";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface VendorOption {
   id: string;
@@ -81,7 +82,7 @@ export function VendorCatalogManagement() {
       const { data, error } = await supabase
         .from("products")
         .select(
-          "id, name, price, product_value, compare_at_value, stock_quantity, is_active, approval_status, cod_available, images, description, category_id, compare_at_price, sku, weight_grams, length_cm, breadth_cm, height_cm, specifications, country_of_origin, net_quantity, product_variants(*)"
+          "id, name, price, product_value, compare_at_value, stock_quantity, is_active, approval_status, cod_available, images, description, category_id, compare_at_price, sku, weight_grams, length_cm, breadth_cm, height_cm, specifications, country_of_origin, net_quantity, created_at, updated_at, product_variants(*)"
         )
         .eq("vendor_id", vendorId)
         .order("created_at", { ascending: false });
@@ -205,6 +206,7 @@ export function VendorCatalogManagement() {
                   <TableHead>Stock</TableHead>
                   <TableHead>Approval</TableHead>
                   <TableHead>Visible</TableHead>
+                  <RecordDateHeads />
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -243,6 +245,7 @@ export function VendorCatalogManagement() {
                       </Badge>
                     </TableCell>
                     <TableCell>{p.is_active ? "Listed" : "Hidden"}</TableCell>
+                    <RecordDateCells created={p.created_at} updated={p.updated_at} />
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         <Button size="sm" variant="ghost" asChild>

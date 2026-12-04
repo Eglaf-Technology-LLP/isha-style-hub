@@ -15,6 +15,7 @@ import { RefundSummaryView } from "@/components/RefundSummaryCell";
 import { useFlashFocus } from "@/hooks/useDeepLink";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const cancelledByClass: Record<OrderCancellation["cancelledBy"], string> = {
   customer: "bg-blue-50 text-blue-800 border-blue-200",
@@ -96,6 +97,7 @@ export function CancelledOrdersManagement({ isAdmin }: CancelledOrdersManagement
                   <TableHead>Shipped?</TableHead>
                   <TableHead>Refund</TableHead>
                   <TableHead>Cancellation fee</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -141,6 +143,7 @@ export function CancelledOrdersManagement({ isAdmin }: CancelledOrdersManagement
                     <TableCell className="text-sm whitespace-nowrap">
                       <CancellationFee c={c} />
                     </TableCell>
+                    <RecordDateCells created={c.createdAt} updated={c.updatedAt} />
                     <TableCell>
                       <VendorOrderDetailsDialog vendorOrderId={c.vendorOrderId} />
                     </TableCell>

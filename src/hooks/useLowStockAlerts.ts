@@ -12,6 +12,11 @@ export interface StockAlertRow {
   stock: number;
   threshold: number;
   images: string[];
+  // This size's record (the product's when it has no sizes), and the product's.
+  createdAt: string;
+  updatedAt: string;
+  productCreatedAt: string;
+  productUpdatedAt: string;
 }
 
 export interface StockMovementRecord {
@@ -22,6 +27,7 @@ export interface StockMovementRecord {
   reason: string | null;
   referenceOrderId: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 // One row per product, or per variant when it has variants. Every size uses
@@ -31,7 +37,7 @@ export interface StockMovementRecord {
 async function fetchStockAlertRows(vendorId: string | undefined): Promise<StockAlertRow[]> {
   let query = supabase
     .from("products")
-    .select("id, name, sku, stock_quantity, low_stock_threshold, images, is_active, product_variants(id, name, sku, stock)")
+    .select("id, name, sku, stock_quantity, low_stock_threshold, images, is_active, created_at, updated_at, product_variants(id, name, sku, stock, created_at, updated_at)")
     .eq("is_active", true)
     .eq("made_to_order", false);
 
@@ -59,6 +65,10 @@ async function fetchStockAlertRows(vendorId: string | undefined): Promise<StockA
           stock: v.stock,
           threshold: p.low_stock_threshold,
           images,
+          createdAt: v.created_at,
+          updatedAt: v.updated_at,
+          productCreatedAt: p.created_at,
+          productUpdatedAt: p.updated_at,
         });
       });
     } else {
@@ -71,6 +81,10 @@ async function fetchStockAlertRows(vendorId: string | undefined): Promise<StockA
         stock: p.stock_quantity,
         threshold: p.low_stock_threshold,
         images,
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+        productCreatedAt: p.created_at,
+        productUpdatedAt: p.updated_at,
       });
     }
   });
@@ -212,6 +226,7 @@ export function useLowStockAlerts(vendorId?: string, options: { enabled?: boolea
         reason: m.reason,
         referenceOrderId: m.reference_order_id,
         createdAt: m.created_at,
+        updatedAt: m.updated_at,
       }));
     } catch (error: any) {
       console.error("Error fetching stock history:", error);

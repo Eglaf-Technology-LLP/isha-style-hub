@@ -32,6 +32,7 @@ import { DeliveryChallanButton } from "@/components/DeliveryChallanButton";
 import { EwayBillPdfLink } from "@/components/vendor/EwayBillStatusLine";
 import { EwayBillNumbers } from "@/components/EwayBillNumbers";
 import { ShipmentTimelineDialog } from "@/components/admin/ShipmentTimelineDialog";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -510,6 +511,7 @@ export function DispatchedTab({ data, isAdmin, warehouse }: WarehouseViewProps) 
                   <TableHead>Customer</TableHead>
                   <TableHead>Courier</TableHead>
                   <TableHead>Status</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -560,6 +562,7 @@ export function DispatchedTab({ data, isAdmin, warehouse }: WarehouseViewProps) 
                         <Badge className={status.className}>{status.label}</Badge>
                         {d.shipment?.status_raw && <div className="text-[11px] text-muted-foreground mt-1">{d.shipment.status_raw}</div>}
                       </TableCell>
+                      <RecordDateCells created={d.created_at} updated={d.updated_at} />
                       <TableCell>
                         <div className="flex flex-wrap gap-2 items-center">
                           <PackingSlipButton

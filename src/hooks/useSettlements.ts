@@ -10,6 +10,7 @@ export interface Settlement {
   utr: string | null;
   settled_at: string;
   created_at: string;
+  updated_at: string;
 }
 
 // Admin-only (RLS-enforced) - Razorpay depositing the platform's own

@@ -8,6 +8,7 @@ export interface VendorOrderEarning {
   id: string;
   orderId: string;
   createdAt: string;
+  updatedAt: string;
   deliveredAt: string | null;
   status: string;
   // What the customer paid for this boutique's pieces (incl. GST), plus
@@ -62,7 +63,7 @@ const unwrapOne = <T,>(value: T | T[] | null | undefined): T | null =>
 
 // The vendor_orders columns an earning is worked out from.
 export const VENDOR_EARNING_COLUMNS =
-  "id, order_id, created_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, order:orders(payment_status, cod_charge)";
+  "id, order_id, created_at, updated_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, order:orders(payment_status, cod_charge)";
 
 // One boutique order's sale, commission, fees and net - the same stored
 // figures net_payable is made of, so Gross - Commission - Fees always equals
@@ -89,6 +90,7 @@ export function toVendorOrderEarning(vo: any): VendorOrderEarning {
     id: vo.id,
     orderId: vo.order_id,
     createdAt: vo.created_at,
+    updatedAt: vo.updated_at ?? vo.created_at,
     deliveredAt: vo.delivered_at ?? null,
     status: vo.status,
     grossSales: r2((vo.goods_value != null ? n(vo.goods_value) : n(vo.subtotal)) + (toBoutique ? n(vo.shipping_cost) : 0)),

@@ -1,5 +1,6 @@
 import { addDays, endOfMonth, format, getDay, parseISO, startOfMonth, subDays } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
+import { recordDateColumns, type RecordStamps } from "@/lib/recordDates";
 
 // Statement & tax download (Payouts > Download Statement): periods,
 // filters, the per-order lines (public.statement_lines) and the summaries
@@ -130,7 +131,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 const tcsTotal = (l: StatementLine) => n(l.tcs_cgst) + n(l.tcs_sgst) + n(l.tcs_igst);
 
 // The order lines as they appear in the statement (Excel columns / PDF).
-export function orderRows(lines: StatementLine[], withBoutique: boolean) {
+export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?: Map<string, RecordStamps>) {
   return lines.map((l) => ({
     ...(withBoutique ? { Boutique: `${l.boutique_name} (${l.boutique_code})` } : {}),
     "Order no.": l.order_number,
@@ -159,6 +160,7 @@ export function orderRows(lines: StatementLine[], withBoutique: boolean) {
     "Payment date": l.payment_date ?? "",
     UTR: l.utr ?? "",
     "Fee invoice": l.fee_invoice_number ?? "",
+    ...recordDateColumns(stamps?.get(l.vendor_order_id)?.created_at, stamps?.get(l.vendor_order_id)?.updated_at),
   }));
 }
 

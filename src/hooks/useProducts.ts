@@ -22,6 +22,9 @@ export interface ProductVariant {
   image_url?: string | null;
   // All the variant's photos, in the order the boutique arranged them.
   images?: string[];
+  // Saved variants only (a size just added in the editor has none yet).
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 // A variant's photos in order - older rows only have image_url.
@@ -137,6 +140,8 @@ export function mapDbVariant(v: {
   options: unknown;
   image_url?: string | null;
   images?: string[] | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }): ProductVariant {
   return {
     id: v.id,
@@ -148,6 +153,8 @@ export function mapDbVariant(v: {
     options: (v.options as Record<string, string>) || {},
     image_url: v.image_url ?? null,
     images: variantImages({ image_url: v.image_url ?? null, images: v.images ?? [] }),
+    created_at: v.created_at ?? null,
+    updated_at: v.updated_at ?? null,
   };
 }
 

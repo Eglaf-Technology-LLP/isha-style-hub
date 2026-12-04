@@ -34,6 +34,7 @@ import { EwayBillCreateDialog, EwayBillExtendDialog } from "./EwayBillActionDial
 import { EwaySettingsTab } from "./EwayBillSetupTabs";
 import { EWAY_BILL_SETTINGS_ENABLED } from "@/lib/hiddenFeatures";
 import { useShown } from "@/hooks/useSuperAdmin";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const EXPIRING_SOON_MS = 8 * 3_600_000;
 
@@ -506,6 +507,7 @@ export function EwayBillsManagement() {
                         <TableHead>Booking</TableHead>
                         <TableHead>Valid until</TableHead>
                         <TableHead>PDF</TableHead>
+                        <RecordDateHeads />
                         <TableHead></TableHead>
                       </TableRow>
                     </TableHeader>
@@ -540,6 +542,7 @@ export function EwayBillsManagement() {
                             <TableCell>
                               <PdfCell bill={b} onDone={refetch} />
                             </TableCell>
+                            <RecordDateCells created={b.created_at} updated={b.updated_at} />
                             <TableCell>
                               <div className="flex flex-wrap gap-1 items-center">
                                 <EwayBillRecordDialog bill={b} onSaved={refetch} />
@@ -615,6 +618,7 @@ export function EwayBillsManagement() {
                         <TableHead>Order</TableHead>
                         <TableHead>Movement</TableHead>
                         <TableHead>Reason</TableHead>
+                        <RecordDateHeads />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -637,6 +641,7 @@ export function EwayBillsManagement() {
                             <div className="text-muted-foreground">{formatMoney(b.value)}</div>
                           </TableCell>
                           <TableCell className="text-xs max-w-[320px]">{b.cancel_reason}</TableCell>
+                          <RecordDateCells created={b.created_at} updated={b.updated_at} />
                         </TableRow>
                       ))}
                     </TableBody>

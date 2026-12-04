@@ -118,6 +118,7 @@ export interface WhDispatch {
   packed_at: string;
   rto_received_at: string | null;
   created_at: string;
+  updated_at: string;
   shipment: WhShipment | null;
 }
 
@@ -172,6 +173,7 @@ export interface WhSendBack {
   status: string;
   notes: string | null;
   created_at: string;
+  updated_at: string;
   shipment: WhShipment | null;
 }
 

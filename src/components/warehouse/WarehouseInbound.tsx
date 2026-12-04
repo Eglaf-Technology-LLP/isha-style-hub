@@ -22,6 +22,7 @@ import { EmptyState, orderRef, runAction, runRpc, TrackLink, WarehouseViewProps 
 import { formatDate, formatDateTime } from "@/lib/dates";
 
 import { incomingRows, inspectRows } from "./tabRows";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 function ItemsList({ vo }: { vo: WhVendorOrder }) {
   return (
@@ -98,6 +99,7 @@ export function IncomingTab({ data, timing }: WarehouseViewProps) {
                   <TableHead>Hand to courier by</TableHead>
                   <TableHead>Expected here</TableHead>
                   <TableHead>Courier</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -142,6 +144,7 @@ export function IncomingTab({ data, timing }: WarehouseViewProps) {
                           <span className="text-xs text-muted-foreground">Not booked yet</span>
                         )}
                       </TableCell>
+                      <RecordDateCells created={vo.created_at} updated={vo.updated_at} />
                       <TableCell>
                         {/* A replacement has no Receive here (client, 3 Dec 2026): the
                             rejected item may still be on the shelf, and receiving it by
@@ -194,6 +197,7 @@ export function InspectTab({ data, timing, isAdmin }: WarehouseViewProps) {
                   <TableHead>Items</TableHead>
                   <TableHead>Received</TableHead>
                   <TableHead>Dispatch by</TableHead>
+                  <RecordDateHeads />
                   <TableHead>Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -218,6 +222,7 @@ export function InspectTab({ data, timing, isAdmin }: WarehouseViewProps) {
                     <TableCell className="text-sm whitespace-nowrap">
                       {vo.received_at_warehouse_at ? formatShortDate(dispatchByDate(vo.received_at_warehouse_at, timing)) : "-"}
                     </TableCell>
+                    <RecordDateCells created={vo.created_at} updated={vo.updated_at} />
                     <TableCell>
                       {!vo.received_at_warehouse_at ? (
                         <ReceiveButton vo={vo} onDone={data.refetch} label="Confirm receipt" />

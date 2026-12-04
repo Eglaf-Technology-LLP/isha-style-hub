@@ -44,6 +44,8 @@ import { HEADER_CATEGORY_LIMIT } from "@/hooks/useStorefront";
 import { SIZE_CHART_STANDARD_ONLY } from "@/lib/sizeCharts";
 import { PHOTO_ACCEPT, preparePhoto, uploadProblemMessage } from "@/lib/uploadPrep";
 import { toast } from "sonner";
+import { RecordStamp } from "@/components/RecordDates";
+import { CREATED_LABEL, UPDATED_LABEL } from "@/lib/recordDates";
 
 export function CategoryManagement() {
   const {
@@ -531,6 +533,8 @@ function PlacementPanel({
               <th className="px-3 py-2 text-left font-medium">Category</th>
               <th className="w-28 px-3 py-2 text-center font-medium">Header</th>
               <th className="w-28 px-3 py-2 text-center font-medium">Home page</th>
+              <th className="px-3 py-2 text-left font-medium whitespace-nowrap">{CREATED_LABEL}</th>
+              <th className="px-3 py-2 text-left font-medium whitespace-nowrap">{UPDATED_LABEL}</th>
             </tr>
           </thead>
           <tbody>
@@ -550,6 +554,12 @@ function PlacementPanel({
                     checked={c.show_on_home ?? true}
                     onCheckedChange={(v) => onToggle(c.id, { show_on_home: v === true })}
                   />
+                </td>
+                <td className="px-3 py-1.5">
+                  <RecordStamp value={c.created_at} />
+                </td>
+                <td className="px-3 py-1.5">
+                  <RecordStamp value={c.updated_at ?? c.created_at} />
                 </td>
               </tr>
             ))}

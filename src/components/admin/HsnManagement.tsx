@@ -11,6 +11,7 @@ import { Download, Edit, Loader2, Plus, Receipt, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { buildWorkbook, parseBoolean, parseWorkbook } from "@/lib/excelImportExport";
 import { describeGst, useHsnCodes, type HsnCode, type HsnCodeInput } from "@/hooks/useHsnCodes";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const COLUMNS = {
   code: "HSN Code",
@@ -177,6 +178,7 @@ export function HsnManagement() {
                   <TableHead>Description</TableHead>
                   <TableHead>GST</TableHead>
                   <TableHead>Status</TableHead>
+                  <RecordDateHeads />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -189,6 +191,7 @@ export function HsnManagement() {
                     <TableCell>
                       {h.is_active ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">Inactive</Badge>}
                     </TableCell>
+                    <RecordDateCells created={h.created_at} updated={h.updated_at} />
                     <TableCell>
                       <Button
                         variant="ghost"

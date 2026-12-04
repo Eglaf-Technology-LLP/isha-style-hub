@@ -34,6 +34,7 @@ export interface OrderCancellation {
   // No cancellation fee since 24 Nov 2026, so 0 on every cancellation.
   cancellationFee: number;
   createdAt: string;
+  updatedAt: string;
 }
 
 // A nested embed via a single FK column can come back as an object or a
@@ -75,6 +76,7 @@ export function useOrderCancellations(isAdmin: boolean = false) {
           reason,
           was_already_shipped,
           created_at,
+          updated_at,
           cancelled_by,
           refund_amount,
           refund_method,
@@ -142,6 +144,7 @@ export function useOrderCancellations(isAdmin: boolean = false) {
           cancelledBy,
           cancellationFee: Math.round((Number(row.refund_fee ?? 0) + Number(row.refund_fee_gst ?? 0)) * 100) / 100,
           createdAt: row.created_at,
+          updatedAt: row.updated_at,
         };
       });
 

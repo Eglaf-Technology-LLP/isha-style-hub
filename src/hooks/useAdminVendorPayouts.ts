@@ -20,6 +20,7 @@ export interface AdminVendorPayout {
   // The weekly payout day it was prepared for.
   payoutDate: string | null;
   createdAt: string;
+  updatedAt: string;
   orderCount: number;
   bankLast4: string | null;
   failureReason: string | null;
@@ -75,6 +76,7 @@ export function useAdminVendorPayouts(isAdmin: boolean) {
           paymentProofPath: p.payment_proof_path,
           payoutDate: p.payout_date,
           createdAt: p.created_at,
+          updatedAt: p.updated_at,
           orderCount: p.order_count,
           bankLast4: p.bank_account_last4,
           failureReason: p.failure_reason,

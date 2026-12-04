@@ -10,6 +10,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Layers } from "lucide-react";
 import { ProductVariant } from "@/hooks/useProducts";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface Props {
   productName: string;
@@ -55,6 +56,7 @@ export function VariantStockDialog({ productName, variants }: Props) {
                   <TableHead>Variant</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead className="text-right">Stock</TableHead>
+                  <RecordDateHeads />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -72,6 +74,7 @@ export function VariantStockDialog({ productName, variants }: Props) {
                     <TableCell className="text-right">
                       <Badge variant={v.stock === 0 ? "destructive" : "secondary"}>{v.stock}</Badge>
                     </TableCell>
+                    <RecordDateCells created={v.created_at} updated={v.updated_at} />
                   </TableRow>
                 ))}
               </TableBody>

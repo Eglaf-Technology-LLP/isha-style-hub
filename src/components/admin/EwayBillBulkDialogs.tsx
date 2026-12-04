@@ -13,6 +13,7 @@ import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
 import { formatEwbNumber, orderRefOf, uploadEwayBillPdf, localInput } from "@/lib/ewayBill";
 import { parsePastedNumbers } from "@/lib/ewayBillJson";
 import type { AdminEwayBill } from "@/hooks/useEwayBillsAdmin";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 type RowResult = { ok: boolean; error?: string };
 
@@ -134,6 +135,7 @@ export function EwayBillBulkEntryDialog({ bills, onSaved }: { bills: AdminEwayBi
                 <TableHead>Document</TableHead>
                 <TableHead>Value</TableHead>
                 <TableHead>E-way bill number</TableHead>
+                <RecordDateHeads />
                 <TableHead></TableHead>
               </TableRow>
             </TableHeader>
@@ -159,6 +161,7 @@ export function EwayBillBulkEntryDialog({ bills, onSaved }: { bills: AdminEwayBi
                         onChange={(e) => setNumbers((n) => ({ ...n, [b.id]: e.target.value }))}
                       />
                     </TableCell>
+                    <RecordDateCells created={b.created_at} updated={b.updated_at} />
                     <TableCell className="text-xs">
                       {r?.ok && <CheckCircle2 className="h-4 w-4 text-green-600" />}
                       {r && !r.ok && (
