@@ -13,7 +13,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Loader2, Package, ShoppingBag, RotateCcw, ArrowLeftRight, Ban, RefreshCw, Heart, User, Truck, AlertTriangle } from "lucide-react";
+import { Loader2, Package, ShoppingBag, RotateCcw, ArrowLeftRight, Ban, RefreshCw, Heart, User, Truck } from "lucide-react";
 import { ReturnRequestForm } from "@/components/ReturnRequestForm";
 import { BankDetailsNote } from "@/components/RefundMethodPicker";
 import { REFUND_METHOD_LABEL } from "@/lib/wallet";
@@ -37,7 +37,6 @@ import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { orderPaymentLine, paymentModeLine } from "@/lib/paymentMode";
 import { LEGAL_PATHS } from "@/lib/legal";
-import { PROBLEM_REPORT_COLUMNS, problemReasonLabel, type ProblemReport } from "@/lib/problemReport";
 
 // A part in one of these is finished; once every part is, Reorder shows.
 // (Whether Cancel shows: isPartCancellableByCustomer in src/lib/orderCancel.)
@@ -305,7 +304,6 @@ export default function OrderHistory() {
   const [returnOrderItems, setReturnOrderItems] = useState<OrderItem[]>([]);
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
   const [reorderingOrder, setReorderingOrder] = useState<Order | null>(null);
-  const [problemReports, setProblemReports] = useState<ProblemReport[]>([]);
   // Which orders have their items/tracking section open, by order id.
   const [openOrders, setOpenOrders] = useState<Record<string, string>>({});
   const { returnRequests, cancelReturnRequest, refetch: refetchReturnRequests } = useReturnRequests();
@@ -347,18 +345,6 @@ export default function OrderHistory() {
         .order("created_at", { ascending: false });
 
       if (ordersError) throw ordersError;
-
-      // Problems this customer reported before Report a problem was taken
-      // off My Orders (4 Dec 2026), so an open ticket still shows its reply.
-      supabase
-        .from("problem_reports")
-        .select(PROBLEM_REPORT_COLUMNS)
-        .eq("user_id", session.user.id)
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (error) console.error("Error fetching problem reports:", error);
-          else setProblemReports((data ?? []) as unknown as ProblemReport[]);
-        });
 
       // Fetch order items and each shipment's own fulfillment status for
       // each order - a multi-item order can have more than one shipment
@@ -627,7 +613,6 @@ export default function OrderHistory() {
                 const orderRefunds = refundsByOrder.get(order.id) ?? [];
                 const paymentDisplay = paymentStatusDisplay(order, summariseRefunds(orderRefunds));
                 const returnWindow = returnWindowFor(order, returnsByOrder[order.id] ?? []);
-                const orderProblemReports = problemReports.filter((r) => r.order_id === order.id);
                 // A glance at what's inside, before the order is opened.
                 const previews = order.order_items.slice(0, 4);
 
@@ -887,38 +872,6 @@ export default function OrderHistory() {
                               </div>
                             </dl>
                           </div>
-
-                          {orderProblemReports.length > 0 && (
-                            <div className="space-y-2 border-t border-border pt-5">
-                              <p className="text-[11px] font-medium uppercase tracking-[0.18em]">Reported problems</p>
-                              {orderProblemReports.map((report) => (
-                                <div key={report.id} className="space-y-1.5 bg-ivory p-4 text-sm">
-                                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-                                      <span className="font-mono font-medium">{report.ticket}</span>
-                                      <span>{problemReasonLabel(report.reason)}</span>
-                                      <span className="text-muted-foreground">{formatDateTimeInWords(report.created_at)}</span>
-                                    </div>
-                                    <StatusPill
-                                      className={report.status === "resolved" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}
-                                    >
-                                      {report.status === "resolved" ? "Resolved" : "We're looking into it"}
-                                    </StatusPill>
-                                  </div>
-                                  <p className="text-xs text-muted-foreground">
-                                    {report.items.map((i) => i.product_title).join(", ")}
-                                  </p>
-                                  {report.status === "resolved" && report.admin_note && (
-                                    <p className="text-xs">
-                                      <span className="text-muted-foreground">Our reply: </span>
-                                      {report.admin_note}
-                                    </p>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
 
                           {/* Return & Refund requests for this order (an older
                               exchange request still shows as one). */}

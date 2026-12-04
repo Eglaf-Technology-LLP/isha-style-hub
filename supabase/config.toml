@@ -101,9 +101,6 @@ verify_jwt = true
 [functions.submit-complaint]
 verify_jwt = false
 
-[functions.report-order-problem]
-verify_jwt = true
-
 [functions.vendor-cancel-order]
 verify_jwt = true
 

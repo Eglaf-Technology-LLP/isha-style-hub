@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { LEGAL_PATHS } from "@/lib/legal";
 import { CUSTOMER_CANCEL_WINDOW_HOURS } from "@/lib/orderCancel";
-import { UNBOXING_RULE } from "@/lib/problemReport";
+import { UNBOXING_RULE } from "@/lib/unboxing";
 import { cn } from "@/lib/utils";
 
 // Above the Pay / Place order button (client corrections Part 2, A23.1): what
