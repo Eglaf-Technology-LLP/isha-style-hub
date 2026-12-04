@@ -712,11 +712,16 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                     {selectedRequest.request_type === "return" && (
                       <div>
                         <Label className="text-xs text-muted-foreground">Refund Amount (₹)</Label>
+                        {/* Read-only (user, 4 Dec 2026): admin cannot change the refund
+                            amount. It still fills itself from the saved refund_amount, or
+                            the returned items' total, and is sent as before. Remove
+                            `disabled` to make it editable again. */}
                         <Input
                           type="number"
                           value={refundAmount}
                           onChange={(e) => setRefundAmount(e.target.value)}
                           placeholder="0"
+                          disabled
                         />
                         {(() => {
                           // What the customer actually receives: only a Cash on Delivery
