@@ -1,9 +1,12 @@
 // Report a problem (client, 27 Nov 2026). Damage or a wrong item found after
-// delivery is not a cancellation: for 24 hours from delivery My Orders shows
+// delivery is not a cancellation: for 24 hours from delivery My Orders showed
 // "Report a problem" (unboxing video + photos compulsory, a reason and a
-// note). The customer gets a ticket number by email; the admins and the
-// boutique get a bell + email at once. After 24 hours the button hides, and
-// no late case is taken (the user's decision, 27 Nov 2026).
+// note). The customer got a ticket number by email; the admins and the
+// boutique a bell + email at once. No late case was taken.
+//
+// Taken off My Orders on 4 Dec 2026 (user's decision): a problem after
+// delivery is now a Return & Refund request (there is no exchange). Tickets
+// already raised still show on My Orders and in the admin panel.
 //
 // supabase/functions/report-order-problem checks the same numbers and keeps
 // the same reason keys.
@@ -28,12 +31,12 @@ export const PROBLEM_REASONS: { value: ProblemReason; label: string }[] = [
 
 export const problemReasonLabel = (reason: string) => PROBLEM_REASONS.find((r) => r.value === reason)?.label ?? reason;
 
-// Client wording (27 Nov 2026): shown at checkout, in the "Delivered" email
-// and bell (customer_delivered_notice in the migration
-// 20261127100000_problem_reports), on the warehouse packing slip and on My
-// Orders.
+// Client wording (27 Nov 2026), pointed at Return & Refund on 4 Dec 2026:
+// shown at checkout, in the "Delivered" email and bell
+// (customer_delivered_notice, migration 20261204100000_return_and_refund_only)
+// and on the warehouse packing slip.
 export const UNBOXING_RULE =
-  "Please open your parcel within 24 hours of delivery and record an unboxing video – report any problem in My orders › Report a problem.";
+  "Please open your parcel within 24 hours of delivery and record an unboxing video – for any problem, request a Return & Refund in My Orders.";
 
 // The moment a delivered part's Report a problem closes.
 export function problemReportDeadline(deliveredAt: string | null | undefined): number | null {

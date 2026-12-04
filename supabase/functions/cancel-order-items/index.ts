@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       return jsonResponse(
         {
           error:
-            "The courier has already picked up this order, so it can't be cancelled. Once it's delivered, you can report a problem or ask for a return from My Orders.",
+            "The courier has already picked up this order, so it can't be cancelled. Once it's delivered, you can request a Return & Refund from My Orders.",
         },
         403,
       );

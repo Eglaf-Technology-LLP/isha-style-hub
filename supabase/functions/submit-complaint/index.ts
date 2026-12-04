@@ -29,7 +29,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CATEGORIES: Record<string, string> = {
   order: "My order",
   delivery: "Delivery or tracking",
-  return_refund: "Return, exchange or refund",
+  return_refund: "Return & refund",
   payment: "Payment or charges",
   product: "Product quality or wrong item",
   boutique: "A boutique (seller)",

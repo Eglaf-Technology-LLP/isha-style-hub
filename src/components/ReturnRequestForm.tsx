@@ -11,11 +11,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Loader2, RotateCcw, ArrowLeftRight, AlertTriangle, Video, X } from "lucide-react";
+import { Loader2, RotateCcw, AlertTriangle, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { useReturnRequests, ReturnItem } from "@/hooks/useReturnRequests";
-import { VariantSelector } from "@/components/VariantSelector";
-import { fetchExchangeableVariants, ExchangeVariantOption } from "@/lib/exchangeVariants";
 import { supabase } from "@/integrations/supabase/client";
 import { ImageDropzone } from "@/components/ImageDropzone";
 import { uploadUserFile } from "@/lib/userPhotoUpload";
@@ -44,8 +42,8 @@ interface OrderItem {
   price: number;
   size: string | null;
   color: string | null;
-  // Refund eligibility only, snapshotted at checkout - a non-returnable
-  // item can still be selected for an exchange, just not a refund.
+  // Refund eligibility, snapshotted at checkout. There is no exchange
+  // (client, 4 Dec 2026), so a non-returnable piece can't come back.
   is_returnable: boolean;
   // Made to the customer's measurements / options.
   customisation?: unknown;
@@ -76,11 +74,8 @@ const RETURN_REASONS = [
   "Other",
 ];
 
-interface ExchangeTarget {
-  size: string | null;
-  color: string | null;
-}
-
+// Return & Refund is the only request type (client, 4 Dec 2026: no
+// exchange); the database refuses a new exchange request too.
 export function ReturnRequestForm({
   orderId,
   paymentMethod,
@@ -91,9 +86,8 @@ export function ReturnRequestForm({
 }: ReturnRequestFormProps) {
   const { createReturnRequest } = useReturnRequests();
   const isCustomised = (item: OrderItem) => !!item.customisation;
-  // Customised pieces can be returned (damage / wrong item) but never exchanged.
-  const anyRefundable = orderItems.some((item) => item.is_returnable || isCustomised(item));
-  const [requestType, setRequestType] = useState<"return" | "exchange">(anyRefundable ? "return" : "exchange");
+  // A customised piece can still come back (damaged / wrong item).
+  const canReturn = (item: OrderItem) => item.is_returnable || isCustomised(item);
   const [reason, setReason] = useState("");
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>({});
@@ -128,57 +122,9 @@ export function ReturnRequestForm({
       });
   }, []);
 
-  const [exchangeTargets, setExchangeTargets] = useState<Record<string, ExchangeTarget>>({});
-  const [variantsByProductId, setVariantsByProductId] = useState<Record<string, ExchangeVariantOption[]>>({});
-  const [loadingVariantsForProductId, setLoadingVariantsForProductId] = useState<Record<string, boolean>>({});
-
-  const ensureVariantsLoaded = async (productId: string) => {
-    if (variantsByProductId[productId] || loadingVariantsForProductId[productId]) return;
-    setLoadingVariantsForProductId((prev) => ({ ...prev, [productId]: true }));
-    try {
-      const variants = await fetchExchangeableVariants(productId);
-      setVariantsByProductId((prev) => ({ ...prev, [productId]: variants }));
-    } catch {
-      toast.error("Couldn't load available sizes/colours for one of the items");
-    } finally {
-      setLoadingVariantsForProductId((prev) => ({ ...prev, [productId]: false }));
-    }
-  };
-
   const toggleItem = (item: OrderItem, disabled: boolean) => {
     if (disabled) return;
     setSelectedItems((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
-    if (requestType === "exchange" && !selectedItems[item.id]) {
-      ensureVariantsLoaded(item.product_id);
-    }
-  };
-
-  // Switching to "Return & Refund" auto-deselects any non-returnable item
-  // the customer had picked while browsing in exchange mode - a
-  // non-returnable item is only ever a valid selection for an exchange.
-  const changeRequestType = (v: "return" | "exchange") => {
-    setRequestType(v);
-    if (v === "return") {
-      setSelectedItems((prev) => {
-        const next = { ...prev };
-        orderItems.forEach((item) => {
-          if (!item.is_returnable && !isCustomised(item)) next[item.id] = false;
-        });
-        return next;
-      });
-    } else {
-      // Customised pieces are never exchanged.
-      setSelectedItems((prev) => {
-        const next = { ...prev };
-        orderItems.forEach((item) => {
-          if (isCustomised(item)) next[item.id] = false;
-        });
-        return next;
-      });
-      orderItems.forEach((item) => {
-        if (selectedItems[item.id] && !isCustomised(item)) ensureVariantsLoaded(item.product_id);
-      });
-    }
   };
 
   // MP4 or MOV; over 50 MB it is compressed to an MP4 first.
@@ -206,15 +152,8 @@ export function ReturnRequestForm({
     }
   };
 
-  const setExchangeTarget = (itemId: string, patch: Partial<ExchangeTarget>) => {
-    setExchangeTargets((prev) => ({
-      ...prev,
-      [itemId]: { size: null, color: null, ...prev[itemId], ...patch },
-    }));
-  };
-
   const handleSubmit = async () => {
-    const chosen = orderItems.filter((item) => selectedItems[item.id]);
+    const chosen = orderItems.filter((item) => selectedItems[item.id] && canReturn(item));
     if (chosen.length === 0 || !reason) return;
 
     if (evidenceRequired && chosen.some((item) => (itemPhotoUrls[item.id]?.length ?? 0) < MIN_PHOTOS_PER_ITEM)) {
@@ -222,31 +161,9 @@ export function ReturnRequestForm({
       return;
     }
 
-    if (requestType === "return" && !refundMethod) {
+    if (!refundMethod) {
       toast.error("Please choose how you'd like your refund");
       return;
-    }
-
-    if (requestType === "exchange") {
-      for (const item of chosen) {
-        const variants = variantsByProductId[item.product_id] ?? [];
-        const inStock = variants.filter((v) => v.stock > 0);
-        const needsSize = variants.some((v) => v.size);
-        const needsColor = variants.some((v) => v.color);
-        const target = exchangeTargets[item.id];
-        if (inStock.length === 0 && variants.length > 0) {
-          toast.error(`Nothing is currently in stock to exchange "${item.product_title}" into`);
-          return;
-        }
-        if (needsSize && !target?.size) {
-          toast.error(`Please pick a size to exchange "${item.product_title}" into`);
-          return;
-        }
-        if (needsColor && !target?.color) {
-          toast.error(`Please pick a colour to exchange "${item.product_title}" into`);
-          return;
-        }
-      }
     }
 
     setSubmitting(true);
@@ -259,21 +176,20 @@ export function ReturnRequestForm({
       price: item.price,
       photo_urls: itemPhotoUrls[item.id] ?? [],
       photo_url: itemPhotoUrls[item.id]?.[0],
-      exchange_to: requestType === "exchange" ? (exchangeTargets[item.id] ?? { size: null, color: null }) : undefined,
     }));
 
     const success = await createReturnRequest({
       order_id: orderId,
-      request_type: requestType,
+      request_type: "return",
       reason,
       additional_notes: additionalNotes || undefined,
       items,
       evidence_video_url: videoUrl,
-      refund_method: requestType === "return" ? refundMethod : null,
+      refund_method: refundMethod,
     });
 
     setSubmitting(false);
-    if (success && requestType === "return" && refundMethod === "bank") {
+    if (success && refundMethod === "bank") {
       toast.info(
         `Please email your bank details (account holder name, account number, bank name, IFSC code) to ${COMPANY.supportEmail} with order #${orderId.slice(0, 8).toUpperCase()}. We transfer the refund within ${BANK_REFUND_DAYS} working days after the quality check.`,
         { duration: 15000 },
@@ -285,17 +201,15 @@ export function ReturnRequestForm({
     }
   };
 
-  const hasSelection = Object.values(selectedItems).some(Boolean);
+  const hasSelection = orderItems.some((item) => selectedItems[item.id] && canReturn(item));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{anyRefundable ? "Request Return / Exchange" : "Request Exchange"}</DialogTitle>
+          <DialogTitle>Request Return &amp; Refund</DialogTitle>
           <DialogDescription>
-            {anyRefundable
-              ? "Select items and provide a reason for your request."
-              : "These items are non-refundable, so they can be exchanged but not returned for a refund."}{" "}
+            Select items and provide a reason for your request.{" "}
             {/* New tab, so the request isn't lost. */}
             <Link
               to={LEGAL_PATHS.returns}
@@ -309,35 +223,21 @@ export function ReturnRequestForm({
         </DialogHeader>
 
         <div className="space-y-5">
-          {/* Request Type - Return & Refund doesn't exist as a choice when
-              nothing in the order is refundable */}
-          {anyRefundable && (
+          {/* Request Type - Return & Refund is the only one */}
           <div>
             <Label className="text-sm font-medium mb-2 block">Request Type</Label>
-            <RadioGroup
-              value={requestType}
-              onValueChange={(v) => changeRequestType(v as "return" | "exchange")}
-              className="flex gap-4"
-            >
-              <div className="flex items-center gap-2 border border-border rounded-lg p-3 flex-1 cursor-pointer hover:bg-muted/50">
+            <RadioGroup value="return" className="flex gap-4">
+              <div className="flex items-center gap-2 border border-border rounded-lg p-3 flex-1">
                 <RadioGroupItem value="return" id="return" />
-                <Label htmlFor="return" className="cursor-pointer flex items-center gap-2">
+                <Label htmlFor="return" className="flex items-center gap-2">
                   <RotateCcw className="h-4 w-4" />
-                  Return & Refund
-                </Label>
-              </div>
-              <div className="flex items-center gap-2 border border-border rounded-lg p-3 flex-1 cursor-pointer hover:bg-muted/50">
-                <RadioGroupItem value="exchange" id="exchange" />
-                <Label htmlFor="exchange" className="cursor-pointer flex items-center gap-2">
-                  <ArrowLeftRight className="h-4 w-4" />
-                  Exchange
+                  Return &amp; Refund
                 </Label>
               </div>
             </RadioGroup>
           </div>
-          )}
 
-          {/* Tag instruction - required for either request type */}
+          {/* Tag instruction */}
           <div className="flex gap-2 bg-amber-50 border border-amber-200 rounded-lg p-3">
             <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-800 space-y-1">
@@ -345,7 +245,7 @@ export function ReturnRequestForm({
               <ul className="list-disc pl-4 space-y-0.5">
                 <li>
                   <strong>Keep the original tag attached.</strong> Don't cut, remove or break it - items without an
-                  intact tag can't be accepted for return or exchange.
+                  intact tag can't be accepted for return.
                 </li>
                 <li>
                   Add {MIN_PHOTOS_PER_ITEM} clear photos of every item: the <strong>front</strong>, the{" "}
@@ -362,21 +262,8 @@ export function ReturnRequestForm({
             <Label className="text-sm font-medium mb-2 block">Select Items</Label>
             <div className="space-y-3">
               {orderItems.map((item) => {
-                const disabled =
-                  requestType === "return" ? !item.is_returnable && !isCustomised(item) : isCustomised(item);
+                const disabled = !canReturn(item);
                 const selected = !!selectedItems[item.id];
-                const variants = variantsByProductId[item.product_id] ?? [];
-                const inStock = variants.filter((v) => v.stock > 0);
-                const target = exchangeTargets[item.id] ?? { size: null, color: null };
-                const availableSizes = [...new Set(inStock.map((v) => v.size).filter((s): s is string => !!s))];
-                const availableColors = [
-                  ...new Set(
-                    inStock
-                      .filter((v) => !target.size || v.size === target.size)
-                      .map((v) => v.color)
-                      .filter((c): c is string => !!c),
-                  ),
-                ];
 
                 return (
                   <div
@@ -385,7 +272,7 @@ export function ReturnRequestForm({
                   >
                     <div className="flex items-center gap-3">
                       <Checkbox
-                        checked={selected}
+                        checked={selected && !disabled}
                         onCheckedChange={() => toggleItem(item, disabled)}
                         disabled={disabled}
                       />
@@ -398,60 +285,13 @@ export function ReturnRequestForm({
                           {" • "}Qty: {item.quantity} • {formatMoney((item.price * item.quantity))}
                         </p>
                         {disabled && (
-                          <p className="text-xs text-destructive mt-0.5">
-                            Not eligible for refund - exchange only
-                          </p>
+                          <p className="text-xs text-destructive mt-0.5">Non-refundable - can't be returned</p>
                         )}
                       </div>
                     </div>
 
-                    {selected && (
+                    {selected && !disabled && (
                       <div className="pl-8 space-y-3">
-                        {requestType === "exchange" && (
-                          <div className="space-y-2">
-                            {loadingVariantsForProductId[item.product_id] ? (
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                Loading available sizes/colors...
-                              </div>
-                            ) : (
-                              <>
-                                {availableSizes.length > 0 && (
-                                  <VariantSelector
-                                    label="Exchange for size"
-                                    type="size"
-                                    options={availableSizes}
-                                    selected={target.size}
-                                    onSelect={(size) => setExchangeTarget(item.id, { size })}
-                                  />
-                                )}
-                                {availableColors.length > 0 && (
-                                  <VariantSelector
-                                    label="Exchange for colour"
-                                    type="color"
-                                    options={availableColors}
-                                    selected={target.color}
-                                    onSelect={(color) => setExchangeTarget(item.id, { color })}
-                                  />
-                                )}
-                                {inStock.length === 0 && variants.length > 0 && (
-                                  <p className="text-xs text-destructive">
-                                    Nothing is currently in stock to exchange this item into.
-                                  </p>
-                                )}
-                                {inStock.length > 0 &&
-                                  availableColors.length === 0 &&
-                                  target.size &&
-                                  variants.some((v) => v.color) && (
-                                    <p className="text-xs text-destructive">
-                                      No colours currently in stock for size {target.size}.
-                                    </p>
-                                  )}
-                              </>
-                            )}
-                          </div>
-                        )}
-
                         <div>
                           <Label className="text-xs text-muted-foreground mb-1 block">
                             Photos - front, back and the tag ({evidenceRequired ? `${MIN_PHOTOS_PER_ITEM} required` : "optional"}, up to {MAX_PHOTOS_PER_ITEM})
@@ -537,17 +377,15 @@ export function ReturnRequestForm({
             </RadioGroup>
           </div>
 
-          {requestType === "return" && (
-            <RefundMethodPicker
-              options={refundChoices}
-              value={refundMethod}
-              onChange={setRefundMethod}
-              context="return"
-              orderId={orderId}
-              // No charge when the fault was the boutique's.
-              charge={CHARGE_FREE_RETURN_REASONS.includes(reason) ? null : refundCharge}
-            />
-          )}
+          <RefundMethodPicker
+            options={refundChoices}
+            value={refundMethod}
+            onChange={setRefundMethod}
+            context="return"
+            orderId={orderId}
+            // No charge when the fault was the boutique's.
+            charge={CHARGE_FREE_RETURN_REASONS.includes(reason) ? null : refundCharge}
+          />
 
           {/* Additional Notes */}
           <div>
@@ -560,23 +398,19 @@ export function ReturnRequestForm({
             />
           </div>
 
-          {/* Customers pay nothing for the courier on a return or exchange. */}
+          {/* Customers pay nothing for the return pickup. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-700/20 bg-emerald-50 p-3 text-xs text-emerald-800">
-            <FreeDeliveryBadge>{requestType === "exchange" ? "Free Delivery" : "Free Pickup"}</FreeDeliveryBadge>
-            <span>
-              {requestType === "exchange"
-                ? "We collect your piece and deliver the replacement at no cost."
-                : "The courier collects your piece from your address at no cost."}
-            </span>
+            <FreeDeliveryBadge>Free Pickup</FreeDeliveryBadge>
+            <span>The courier collects your piece from your address at no cost.</span>
           </div>
 
           <Button
             className="w-full"
             onClick={handleSubmit}
-            disabled={submitting || !hasSelection || !reason || uploadingVideo || (requestType === "return" && !refundMethod)}
+            disabled={submitting || !hasSelection || !reason || uploadingVideo || !refundMethod}
           >
             {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Submit {requestType === "return" ? "Return" : "Exchange"} Request
+            Submit Return &amp; Refund Request
           </Button>
         </div>
       </DialogContent>
