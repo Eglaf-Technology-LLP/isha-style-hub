@@ -455,10 +455,10 @@ export function OrdersSection() {
                       <span className="text-muted-foreground">Payment</span>
                       <span className="text-right">{orderPaymentLine(order, order.vendor_orders)}</span>
                     </div>
-                    {/* Return/Exchange status */}
+                    {/* Return & Refund status (an older exchange request still shows as one) */}
                     {returnsByOrder[order.id] && returnsByOrder[order.id].length > 0 && (
                       <div className="mt-3 space-y-2 border-t border-border pt-3">
-                        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Return / Exchange</p>
+                        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Return & Refund</p>
                         {returnsByOrder[order.id].map((rr) => {
                           const statusInfo = returnStatusConfig[rr.status] || returnStatusConfig.pending;
                           const exchangeTargets = rr.request_type === "exchange"

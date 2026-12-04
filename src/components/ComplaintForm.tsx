@@ -20,7 +20,7 @@ import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
 const CATEGORIES: { value: string; label: string }[] = [
   { value: "order", label: "My order" },
   { value: "delivery", label: "Delivery or tracking" },
-  { value: "return_refund", label: "Return, exchange or refund" },
+  { value: "return_refund", label: "Return & refund" },
   { value: "payment", label: "Payment or charges" },
   { value: "product", label: "Product quality or wrong item" },
   { value: "boutique", label: "A boutique (seller)" },

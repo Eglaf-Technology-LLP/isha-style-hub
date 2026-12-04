@@ -88,9 +88,9 @@ export interface Product {
   specifications: ProductSpecification[];
   country_of_origin: string;
   net_quantity: string;
-  // Refund eligibility only - a non-returnable product can still be
-  // exchanged for a different size/colour, just not refunded for money.
-  // Snapshotted onto order_items at checkout so a later policy change here
+  // Return & Refund eligibility - there is no exchange (4 Dec 2026), so a
+  // non-returnable product can't come back at all (customised pieces still
+  // can if damaged / wrong). Snapshotted onto order_items at checkout so a later policy change here
   // never retroactively affects an order already placed.
   is_returnable: boolean;
   // Cash on Delivery allowed for this product (set by the boutique,

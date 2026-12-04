@@ -36,15 +36,8 @@ import { formatMoney, orderRef } from "@/lib/format";
 import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { orderPaymentLine, paymentModeLine } from "@/lib/paymentMode";
-import { ReportProblemDialog } from "@/components/ReportProblemDialog";
 import { LEGAL_PATHS } from "@/lib/legal";
-import {
-  PROBLEM_REPORT_COLUMNS,
-  UNBOXING_RULE,
-  problemReasonLabel,
-  problemReportDeadline,
-  type ProblemReport,
-} from "@/lib/problemReport";
+import { PROBLEM_REPORT_COLUMNS, problemReasonLabel, type ProblemReport } from "@/lib/problemReport";
 
 // A part in one of these is finished; once every part is, Reorder shows.
 // (Whether Cancel shows: isPartCancellableByCustomer in src/lib/orderCancel.)
@@ -67,7 +60,7 @@ interface OrderItem {
   vendor_order_id: string | null;
   is_returnable: boolean;
   image: string | null;
-  // Customised for the customer: no return or exchange.
+  // Customised for the customer: no return (except damaged / wrong item).
   customisation?: CustomisationChoice | null;
   // Made after the order (no stock taken); sold_out_terms when it's a
   // sold-out size made to order (src/lib/soldOutMadeToOrder.ts).
@@ -89,7 +82,7 @@ interface VendorOrderInfo {
   // warehouse's parcel to the customer that carries it.
   arrived_at_warehouse_at: string | null;
   parcel: (ShipmentTimestamps & { awb_code: string | null; courier_name: string | null }) | null;
-  // Last day this part can be returned/exchanged (its boutique's window
+  // Last day this part can be returned (its boutique's window
   // from the day it was delivered). Set on delivery.
   return_window_ends_on: string | null;
   // The moment returns close (24 hours after delivery by default).
@@ -218,9 +211,10 @@ const shipmentStatusColors: Record<string, string> = {
   ndr: "bg-orange-100 text-orange-800",
 };
 
-// Each boutique's part can be returned or exchanged from its delivery until
-// its return window closes (24 hours by default) - the server enforces the
-// same rule (enforce_return_window).
+// Each boutique's part can be returned from its delivery until its return
+// window closes (24 hours by default) - the server enforces the same rule
+// (enforce_return_window). There is no exchange (client, 4 Dec 2026): only
+// Return & Refund, so a non-returnable piece can't be sent back at all.
 function windowEnd(vo: Order["vendor_orders"][number]): number | null {
   if (vo.return_window_ends_at) return new Date(vo.return_window_ends_at).getTime();
   // Delivered before windows were timed: open to the end of that day (IST).
@@ -244,34 +238,42 @@ function returnWindowFor(order: Order): { items: OrderItem[]; note: string | nul
       .map((vo) => vo.id),
   );
   const items = order.order_items.filter(
-    (i) => i.vendor_order_id && (i.customisation ? customisedOpen.has(i.vendor_order_id) : openIds.has(i.vendor_order_id)),
+    (i) =>
+      i.vendor_order_id &&
+      (i.customisation
+        ? customisedOpen.has(i.vendor_order_id)
+        : i.is_returnable && openIds.has(i.vendor_order_id)),
   );
-  const deadlines = [...new Set(open.map(windowEnd).filter((d): d is number => d !== null))].sort((x, y) => x - y);
+  const partsWithItems = new Set(items.map((i) => i.vendor_order_id));
+  const deadlines = [
+    ...new Set(
+      open
+        .filter((vo) => partsWithItems.has(vo.id))
+        .map(windowEnd)
+        .filter((d): d is number => d !== null),
+    ),
+  ].sort((x, y) => x - y);
   const note =
     deadlines.length === 0
       ? null
       : deadlines.length === 1
         ? `Available until ${formatDateTimeInWords(deadlines[0])}`
         : `Available until ${formatDateTimeInWords(deadlines[0])} for some items, ${formatDateTimeInWords(deadlines[deadlines.length - 1])} for others`;
-  // (A customised piece never had a return window to close.)
+  // Only parts with a returnable piece had a window to close (a customised
+  // piece never had one; a non-returnable piece can't come back).
+  const returnableParts = new Set(
+    order.order_items.filter((i) => i.is_returnable && !i.customisation).map((i) => i.vendor_order_id),
+  );
   const closedAt =
-    items.length === 0 && order.order_items.some((i) => !i.customisation)
-      ? delivered.map(windowEnd).filter((d): d is number => d !== null).sort((x, y) => x - y).pop() ?? null
+    items.length === 0
+      ? delivered
+          .filter((vo) => returnableParts.has(vo.id))
+          .map(windowEnd)
+          .filter((d): d is number => d !== null)
+          .sort((x, y) => x - y)
+          .pop() ?? null
       : null;
   return { items, note, closedAt };
-}
-
-// Report a problem: the pieces whose part was delivered less than 24 hours
-// ago (report-order-problem checks the same), and when that closes.
-function problemWindowFor(order: Order, now = Date.now()): { items: OrderItem[]; closesAt: number | null } {
-  const open = new Map<string, number>();
-  for (const vo of order.vendor_orders) {
-    const end = vo.status === "delivered" ? problemReportDeadline(vo.delivered_at) : null;
-    if (end !== null && end > now) open.set(vo.id, end);
-  }
-  const items = order.order_items.filter((i) => i.vendor_order_id && open.has(i.vendor_order_id));
-  const closesAt = open.size ? Math.min(...open.values()) : null;
-  return { items, closesAt };
 }
 
 export default function OrderHistory() {
@@ -288,7 +290,6 @@ export default function OrderHistory() {
   const [returnOrderItems, setReturnOrderItems] = useState<OrderItem[]>([]);
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
   const [reorderingOrder, setReorderingOrder] = useState<Order | null>(null);
-  const [reportingOrder, setReportingOrder] = useState<Order | null>(null);
   const [problemReports, setProblemReports] = useState<ProblemReport[]>([]);
   // Which orders have their items/tracking section open, by order id.
   const [openOrders, setOpenOrders] = useState<Record<string, string>>({});
@@ -332,7 +333,8 @@ export default function OrderHistory() {
 
       if (ordersError) throw ordersError;
 
-      // This customer's problem reports, shown on their orders.
+      // Problems this customer reported before Report a problem was taken
+      // off My Orders (4 Dec 2026), so an open ticket still shows its reply.
       supabase
         .from("problem_reports")
         .select(PROBLEM_REPORT_COLUMNS)
@@ -610,7 +612,6 @@ export default function OrderHistory() {
                 const orderRefunds = refundsByOrder.get(order.id) ?? [];
                 const paymentDisplay = paymentStatusDisplay(order, summariseRefunds(orderRefunds));
                 const returnWindow = returnWindowFor(order);
-                const problemWindow = problemWindowFor(order);
                 const orderProblemReports = problemReports.filter((r) => r.order_id === order.id);
                 // A glance at what's inside, before the order is opened.
                 const previews = order.order_items.slice(0, 4);
@@ -653,23 +654,6 @@ export default function OrderHistory() {
                         >
                           <Ban className="h-3 w-3" />
                           Cancel order
-                        </button>
-                      )}
-                      {/* Damage / wrong item after delivery is not a cancel:
-                          Report a problem, for 24 hours from delivery. */}
-                      {problemWindow.items.length > 0 && (
-                        <button
-                          type="button"
-                          className="inline-flex h-8 items-center gap-1.5 border border-primary/40 px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-primary hover:bg-primary/5"
-                          onClick={() => setReportingOrder(order)}
-                          title={
-                            problemWindow.closesAt
-                              ? `You can report a problem until ${formatDateTimeInWords(problemWindow.closesAt)}`
-                              : undefined
-                          }
-                        >
-                          <AlertTriangle className="h-3 w-3" />
-                          Report a problem
                         </button>
                       )}
                       {!hasOpenParts && order.vendor_orders.length > 0 && (
@@ -889,27 +873,6 @@ export default function OrderHistory() {
                             </dl>
                           </div>
 
-                          {problemWindow.items.length > 0 && (
-                            <div className="flex flex-col gap-3 border border-primary/20 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-                              <p className="leading-relaxed">
-                                {UNBOXING_RULE}
-                                {problemWindow.closesAt && (
-                                  <span className="mt-1 block text-xs text-muted-foreground">
-                                    Open until {formatDateTimeInWords(problemWindow.closesAt)}
-                                  </span>
-                                )}
-                              </p>
-                              <button
-                                type="button"
-                                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 border border-primary px-5 text-[11px] font-medium uppercase tracking-[0.2em] text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                                onClick={() => setReportingOrder(order)}
-                              >
-                                <AlertTriangle className="h-4 w-4" />
-                                Report a problem
-                              </button>
-                            </div>
-                          )}
-
                           {orderProblemReports.length > 0 && (
                             <div className="space-y-2 border-t border-border pt-5">
                               <p className="text-[11px] font-medium uppercase tracking-[0.18em]">Reported problems</p>
@@ -942,10 +905,11 @@ export default function OrderHistory() {
                             </div>
                           )}
 
-                          {/* Return/Exchange Requests for this order */}
+                          {/* Return & Refund requests for this order (an older
+                              exchange request still shows as one). */}
                           {returnsByOrder[order.id] && returnsByOrder[order.id].length > 0 && (
                             <div className="space-y-2 border-t border-border pt-5">
-                              <p className="text-[11px] font-medium uppercase tracking-[0.18em]">Return / exchange requests</p>
+                              <p className="text-[11px] font-medium uppercase tracking-[0.18em]">Return & refund requests</p>
                               {returnsByOrder[order.id].map((rr) => {
                                 const statusInfo = returnStatusConfig[rr.status] || returnStatusConfig.pending;
                                 return (
@@ -1055,24 +1019,15 @@ export default function OrderHistory() {
                                   setReturnOrderItems(returnWindow.items);
                                 }}
                               >
-                                {returnWindow.items.some((i) => i.is_returnable) ? (
-                                  <>
-                                    <RotateCcw className="h-4 w-4" />
-                                    Return / Exchange
-                                  </>
-                                ) : (
-                                  <>
-                                    <ArrowLeftRight className="h-4 w-4" />
-                                    Exchange
-                                  </>
-                                )}
+                                <RotateCcw className="h-4 w-4" />
+                                Return & Refund
                               </button>
                               {returnWindow.note && <p className="text-xs text-muted-foreground">{returnWindow.note}</p>}
                             </div>
                           ) : (
                             returnWindow.closedAt && (
                               <p className="border-t border-border pt-5 text-xs text-muted-foreground">
-                                Return / exchange window closed on {formatDateTimeInWords(returnWindow.closedAt)}
+                                Return & refund window closed on {formatDateTimeInWords(returnWindow.closedAt)}
                               </p>
                             )
                           )}
@@ -1137,19 +1092,6 @@ export default function OrderHistory() {
             if (!open) setCancellingOrder(null);
           }}
           onSuccess={checkAuthAndFetchOrders}
-        />
-      )}
-
-      {reportingOrder && (
-        <ReportProblemDialog
-          orderId={reportingOrder.id}
-          items={problemWindowFor(reportingOrder).items}
-          closesAt={problemWindowFor(reportingOrder).closesAt}
-          open={!!reportingOrder}
-          onOpenChange={(open) => {
-            if (!open) setReportingOrder(null);
-          }}
-          onReported={checkAuthAndFetchOrders}
         />
       )}
 

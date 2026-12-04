@@ -747,7 +747,7 @@ export function ProductEditorForm({
                 <ToggleRow
                   id="pe-returnable"
                   label="Returnable"
-                  description="Off for hygiene / opened-item products (innerwear, cosmetics) - blocks refunds only; exchange is still allowed."
+                  description="Off for hygiene / opened-item products (innerwear, cosmetics) - the customer can't return it (there are no exchanges)."
                   checked={form.is_returnable}
                   onChange={(v) => set("is_returnable", v)}
                 />
