@@ -16,7 +16,7 @@ export function isWithinCustomerCancelWindow(orderPlacedAt: string, now: number 
 // Cancel hides as soon as EITHER the 24 hours end OR the parcel is with the
 // courier, whichever comes first. A part past these statuses is on its way
 // (to our centre or to the customer); after delivery a problem goes through
-// Report a problem, not a cancel. Same list as CUSTOMER_CANCELLABLE_STATUSES
+// Return & Refund, not a cancel. Same list as CUSTOMER_CANCELLABLE_STATUSES
 // in supabase/functions/_shared/cancellation.ts.
 export const CUSTOMER_CANCELLABLE_STATUSES = ["pending", "confirmed", "processing"];
 

@@ -298,7 +298,7 @@ const handler = async (req: Request): Promise<Response> => {
         subject = `Delivered - your order #${orderNumber} | AllBoutiqs`;
         heading = "Your order has been delivered!";
         // The 24-hour unboxing rule (client, 27 Nov 2026) - same words as
-        // UNBOXING_RULE in src/lib/problemReport.ts. No Report a problem and
+        // UNBOXING_RULE in src/lib/unboxing.ts. No Report a problem and
         // no exchange since 4 Dec 2026: only Return & Refund.
         message = `We hope you love it! Please open your parcel within 24 hours of delivery and record an unboxing video – for any problem, request a Return & Refund in My Orders within ${windowHours} hours of delivery.`;
         break;
