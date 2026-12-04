@@ -104,11 +104,21 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
       });
   }, []);
 
+  // Who decided a request that's no longer pending: the boutique (it
+  // stamps vendor_decision_at), else the admin (no return is approved or
+  // rejected automatically); a cancelled one was withdrawn by the customer.
+  // The boutique sees the admin as "AllBoutiqs".
   const handlerBadge = (request: ReturnRequest) => {
     if (request.status !== "pending") {
-      return request.vendor_decision_at ? (
-        <span className="text-xs text-muted-foreground">Decided by boutique</span>
-      ) : null;
+      const decidedBy =
+        request.status === "cancelled"
+          ? "Cancelled by customer"
+          : request.vendor_decision_at
+            ? "Decided by boutique"
+            : vendorView
+              ? "Decided by AllBoutiqs"
+              : "Decided by admin";
+      return <span className="text-xs text-muted-foreground">{decidedBy}</span>;
     }
     if (request.handled_by === "vendor") {
       const left = hoursLeft(request, slaHours);
@@ -344,9 +354,9 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     <Card>
       <div className="flex flex-row items-center justify-between p-6 border-b border-border flex-wrap gap-3">
         <div>
-          <h3 className="text-lg font-semibold">Returns & Exchanges</h3>
+          <h3 className="text-lg font-semibold">Returns</h3>
           <p className="text-sm text-muted-foreground">
-            {readOnly ? "Return and exchange requests for your products" : "Manage customer return and exchange requests"}
+            {readOnly ? "Return & refund requests for your products" : "Manage customer return & refund requests"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -366,7 +376,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
             </h3>
             <p className="text-muted-foreground">
               {returnRequests.length === 0
-                ? "Return and exchange requests will appear here"
+                ? "Return & refund requests will appear here"
                 : "Try selecting a different vendor"}
             </p>
           </div>
