@@ -11,6 +11,8 @@ import { colourCodes, isMulticolour, normaliseHex, swatchColor } from "@/lib/col
 import { formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MediaArranger } from "@/components/product-editor/MediaArranger";
+import { RecordStamp } from "@/components/RecordDates";
+import { CREATED_LABEL, UPDATED_LABEL } from "@/lib/recordDates";
 
 interface VariantManagerProps {
   variants: ProductVariant[];
@@ -319,13 +321,15 @@ export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFo
             </div>
           )}
           <div className="max-h-[420px] overflow-auto rounded-lg border border-border">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <thead className="sticky top-0 z-[1] bg-muted text-xs text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2 text-left font-medium">Variant</th>
                   <th className="px-2 py-2 text-left font-medium">SKU *</th>
                   <th className="px-2 py-2 text-left font-medium">Value excl. GST (₹)</th>
                   <th className="px-2 py-2 text-left font-medium">Stock</th>
+                  <th className="px-2 py-2 text-left font-medium whitespace-nowrap">{CREATED_LABEL}</th>
+                  <th className="px-2 py-2 text-left font-medium whitespace-nowrap">{UPDATED_LABEL}</th>
                   <th className="w-9" />
                 </tr>
               </thead>
@@ -388,6 +392,12 @@ export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFo
                           }
                           className="h-8 w-20 text-xs"
                         />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <RecordStamp value={variant.created_at} />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <RecordStamp value={variant.updated_at ?? variant.created_at} />
                       </td>
                       <td className="px-1 py-1.5">
                         <Button

@@ -30,6 +30,7 @@ import { PaginationBar } from "@/components/PaginationBar";
 import { formatDateTime } from "@/lib/dates";
 import { sortSizes } from "@/components/storefront/listing/useListing";
 import { cn } from "@/lib/utils";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface InventoryAlertsProps {
   vendorId?: string;
@@ -473,6 +474,7 @@ export function InventoryAlerts({ vendorId }: InventoryAlertsProps) {
                       <TableHead>SKU</TableHead>
                       <TableHead className="text-center">Stock</TableHead>
                       <TableHead className="text-center">Alert at</TableHead>
+                      <RecordDateHeads />
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -556,6 +558,10 @@ export function InventoryAlerts({ vendorId }: InventoryAlertsProps) {
                               )}
                             </TableCell>
                             <TableCell className="text-center">{g.threshold}</TableCell>
+                            <RecordDateCells
+                              created={(only ?? g.rows[0])?.productCreatedAt}
+                              updated={(only ?? g.rows[0])?.productUpdatedAt}
+                            />
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               {only ? (
                                 rowActions(only)
@@ -607,6 +613,7 @@ export function InventoryAlerts({ vendorId }: InventoryAlertsProps) {
                                 <TableCell className="text-sm text-muted-foreground">{row.sku || "-"}</TableCell>
                                 <TableCell className="text-center">{stockBadge(row)}</TableCell>
                                 <TableCell className="text-center text-sm text-muted-foreground">{row.threshold}</TableCell>
+                                <RecordDateCells created={row.createdAt} updated={row.updatedAt} />
                                 <TableCell className="text-right">{rowActions(row)}</TableCell>
                               </TableRow>
                             ))}
@@ -696,6 +703,7 @@ export function InventoryAlerts({ vendorId }: InventoryAlertsProps) {
                     <TableHead className="text-center">Change</TableHead>
                     <TableHead className="text-center">Resulting</TableHead>
                     <TableHead>Reason</TableHead>
+                    <RecordDateHeads />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -713,6 +721,7 @@ export function InventoryAlerts({ vendorId }: InventoryAlertsProps) {
                       </TableCell>
                       <TableCell className="text-center">{m.resultingQuantity}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{m.reason || "-"}</TableCell>
+                      <RecordDateCells created={m.createdAt} updated={m.updatedAt} />
                     </TableRow>
                   ))}
                 </TableBody>

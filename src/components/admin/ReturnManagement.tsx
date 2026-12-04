@@ -56,6 +56,7 @@ import {
   refundChargeOn,
 } from "@/lib/wallet";
 import { useRefundCharge } from "@/hooks/useWallet";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pending: { label: "Pending", variant: "secondary" },
@@ -394,6 +395,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                   <TableHead>Reason</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>With</TableHead>
+                  <RecordDateHeads />
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -430,6 +432,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                         <Badge variant={config.variant}>{config.label}</Badge>
                       </TableCell>
                       <TableCell>{handlerBadge(request)}</TableCell>
+                      <RecordDateCells created={request.created_at} updated={request.updated_at} />
                       <TableCell>
                         <div className="flex items-center gap-1 flex-wrap">
                           <Button size="sm" variant="ghost" onClick={() => openDetail(request)}>

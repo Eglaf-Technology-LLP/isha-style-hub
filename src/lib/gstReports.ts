@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 import { COMPANY } from "@/lib/company";
 import type { StatementLine } from "@/lib/statement";
+import { recordDateColumns, type RecordStamps } from "@/lib/recordDates";
 
 // The tax reports in Download Statement, built from the same records for the
 // boutique and for AllBoutiqs so both sides always show the same numbers:
@@ -73,6 +74,7 @@ export function salesRegisterRows(invoices: SalesInvoice[], withBoutique: boolea
         SGST: n(l.sgst_amount),
         IGST: n(l.igst_amount),
         "Line total": n(l.total),
+        ...recordDateColumns(i.created_at, i.updated_at),
       })),
   );
 }
@@ -133,6 +135,7 @@ export function b2clRows(invoices: SalesInvoice[], withBoutique: boolean) {
       "Taxable value": sum(g, (l) => n(l.taxable_value)),
       IGST: sum(g, (l) => n(l.igst_amount)),
       "E-commerce GSTIN": COMPANY.gstin,
+      ...recordDateColumns(i.created_at, i.updated_at),
     })),
   );
 }
@@ -206,6 +209,7 @@ export function creditNoteRows(creditNotes: CreditNote[], withBoutique: boolean)
     SGST: n(c.sgst_amount),
     IGST: n(c.igst_amount),
     "Credit note value": n(c.total),
+    ...recordDateColumns(c.created_at, c.updated_at),
   }));
 }
 
@@ -224,6 +228,7 @@ export function cdnurRows(creditNotes: CreditNote[], withBoutique: boolean) {
       "Taxable value": sum(g, (l) => n(l.taxable_value)),
       IGST: sum(g, (l) => n(l.igst_amount)),
       "Against invoice": c.invoice_number,
+      ...recordDateColumns(c.created_at, c.updated_at),
     })),
   );
 }
@@ -251,6 +256,7 @@ export function feeInvoiceRows(fees: FeeInvoice[], withBoutique: boolean) {
     SGST: n(f.sgst_amount),
     IGST: n(f.igst_amount),
     "Invoice value": n(f.total),
+    ...recordDateColumns(f.created_at, f.updated_at),
   }));
 }
 
@@ -259,7 +265,8 @@ export function feeInvoiceRows(fees: FeeInvoice[], withBoutique: boolean) {
 // the change in its order's TCS, so over an order's documents they add up to
 // exactly the TCS taken off its payout (tcs_document_lines).
 
-export function tcsDocumentRows(lines: TcsDocLine[], withBoutique: boolean) {
+// stamps: the tax invoice / credit note by its number (the RPC has no dates).
+export function tcsDocumentRows(lines: TcsDocLine[], withBoutique: boolean, stamps?: Map<string, RecordStamps>) {
   return lines.map((l) => ({
     ...(withBoutique ? { Boutique: `${l.boutique_name} (${l.boutique_code})` } : {}),
     "Supplier GSTIN": l.gstin ?? "",
@@ -272,6 +279,7 @@ export function tcsDocumentRows(lines: TcsDocLine[], withBoutique: boolean) {
     "TCS - CGST": n(l.tcs_cgst),
     "TCS - SGST": n(l.tcs_sgst),
     "TCS total": r2(n(l.tcs_igst) + n(l.tcs_cgst) + n(l.tcs_sgst)),
+    ...recordDateColumns(stamps?.get(l.doc_number)?.created_at, stamps?.get(l.doc_number)?.updated_at),
   }));
 }
 
@@ -346,6 +354,7 @@ export function payoutRows(transfers: PayoutTransfer[], withBoutique: boolean) {
       "Orders' payouts": ordersNet,
       Transferred: n(t.net_payable),
       Difference: r2(n(t.net_payable) - ordersNet),
+      ...recordDateColumns(t.created_at, t.updated_at),
     };
   });
 }
@@ -380,6 +389,7 @@ export function courierInvoiceRows(invoices: CourierInvoice[]) {
     SGST: n(i.sgst_amount),
     IGST: n(i.igst_amount),
     "Invoice value": n(i.total),
+    ...recordDateColumns(i.created_at, i.updated_at),
   }));
 }
 
@@ -401,6 +411,8 @@ export interface ReconOrder {
   shipping_cost: number;
   cod_charge: number;
   payment_method: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 // One row per order: customer paid vs boutique goods + shipping + COD fee,
@@ -451,6 +463,7 @@ export function reconciliationRows(
       "Courier & logistics charged to boutique": sum(parts, (l) => n(l.courier)),
       Refunded: refunded,
       "Boutique check (goods - fees - taxes - payout)": r2(boutiqueCheck),
+      ...recordDateColumns(o?.created_at, o?.updated_at),
     };
   });
 }

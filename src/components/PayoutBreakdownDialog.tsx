@@ -17,6 +17,7 @@ import {
 import { openPayoutProof } from "@/lib/payoutProof";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 export interface BreakdownPayout {
   id: string;
@@ -119,6 +120,7 @@ export function PayoutBreakdownDialog({ payout, size = "sm" }: { payout: Breakdo
                         </TableHead>
                       ))}
                       <TableHead className="text-right">Net</TableHead>
+                      <RecordDateHeads />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -137,6 +139,7 @@ export function PayoutBreakdownDialog({ payout, size = "sm" }: { payout: Breakdo
                           </TableCell>
                         ))}
                         <TableCell className={`text-right tabular-nums font-medium ${amountTone(o.netPayable)}`}>{money(o.netPayable)}</TableCell>
+                        <RecordDateCells created={o.createdAt} updated={o.updatedAt} />
                       </TableRow>
                     ))}
                   </TableBody>
@@ -153,6 +156,7 @@ export function PayoutBreakdownDialog({ payout, size = "sm" }: { payout: Breakdo
                         </TableCell>
                       ))}
                       <TableCell className={`text-right tabular-nums font-semibold ${amountTone(totals.net)}`}>{money(totals.net)}</TableCell>
+                      <TableCell colSpan={2} />
                     </TableRow>
                   </TableFooter>
                 </Table>

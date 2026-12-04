@@ -27,6 +27,7 @@ import { VendorDetailsDialog } from "./VendorDetailsDialog";
 import type { Vendor as AdminVendor } from "@/hooks/useVendor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatINR } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 // Internal only - never shown to customers or the boutique itself.
 const QUALITY_GRADES = ["A++", "A+", "A", "B+", "B", "C"];
@@ -182,6 +183,7 @@ export function VendorManagement() {
                   <TableHead>Trusted</TableHead>
                   <TableHead>Commission</TableHead>
                   <TableHead>Shiprocket</TableHead>
+                  <RecordDateHeads />
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -264,6 +266,7 @@ export function VendorManagement() {
                         </Button>
                       )}
                     </TableCell>
+                    <RecordDateCells created={v.created_at} updated={v.updated_at} />
                     <TableCell>
                       <div className="flex justify-end gap-1 flex-wrap">
                         {v.status !== "approved" && (

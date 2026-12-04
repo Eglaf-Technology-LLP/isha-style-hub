@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RazorpayPayoutsPanel } from "./RazorpayPayoutsPanel";
 import { formatINR } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 // Boutique payouts through RazorpayX: is RazorpayX ready, money waiting /
 // on its way, automatic sending, and each boutique's bank-account check.
@@ -35,6 +36,9 @@ interface AccountRow {
   bank_name: string | null;
   status: string;
   error: string | null;
+  // The boutique's payout account (vendor_payout_accounts), if any.
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 const money = (n: number) => `${formatINR(Number(n))}`;
@@ -61,7 +65,7 @@ export function RazorpayXPanel() {
       supabase.from("vendors").select("id, name").eq("status", "approved").order("name"),
       supabase
         .from("vendor_payout_accounts")
-        .select("vendor_id, account_holder_name, bank_account_number, rzpx_registered_name, rzpx_status, rzpx_error"),
+        .select("vendor_id, account_holder_name, bank_account_number, rzpx_registered_name, rzpx_status, rzpx_error, created_at, updated_at"),
     ]);
     setStatus(s);
     const byVendor = new Map((accounts ?? []).map((a) => [a.vendor_id, a]));
@@ -76,6 +80,8 @@ export function RazorpayXPanel() {
           bank_name: a?.rzpx_registered_name ?? null,
           status: a ? a.rzpx_status : "none",
           error: a?.rzpx_error ?? null,
+          created_at: a?.created_at ?? null,
+          updated_at: a?.updated_at ?? null,
         };
       }),
     );
@@ -198,6 +204,7 @@ export function RazorpayXPanel() {
                 <TableHead>Bank account</TableHead>
                 <TableHead>Name at the bank</TableHead>
                 <TableHead>Check</TableHead>
+                <RecordDateHeads />
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -223,6 +230,7 @@ export function RazorpayXPanel() {
                       </Badge>
                       {r.error && <div className="text-xs text-destructive mt-1 max-w-[240px]">{r.error}</div>}
                     </TableCell>
+                    <RecordDateCells created={r.created_at} updated={r.updated_at} />
                     <TableCell className="text-right">
                       {r.status === "name_mismatch" && (
                         <Button

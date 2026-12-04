@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
 import { payoutWeekOrders } from "@/lib/statement";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface PayoutOrder {
   id: string;
@@ -30,6 +31,8 @@ interface PayoutOrder {
   payment_method?: string;
   payment_status?: string;
   cod_received_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 interface VendorPayoutStagesProps {
@@ -257,6 +260,7 @@ export function VendorPayoutStages({
                     <TableHead>Delivered</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Joins the queue on</TableHead>
+                    <RecordDateHeads />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -278,6 +282,7 @@ export function VendorPayoutStages({
                           </Badge>
                         )}
                       </TableCell>
+                      <RecordDateCells created={o.created_at} updated={o.updated_at} />
                     </TableRow>
                   ))}
                 </TableBody>
@@ -305,6 +310,7 @@ export function VendorPayoutStages({
                     <TableHead>Ready since</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Status</TableHead>
+                    <RecordDateHeads />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -325,6 +331,7 @@ export function VendorPayoutStages({
                           <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Paid on the next Wednesday</Badge>
                         )}
                       </TableCell>
+                      <RecordDateCells created={o.created_at} updated={o.updated_at} />
                     </TableRow>
                   ))}
                 </TableBody>
@@ -359,6 +366,7 @@ function RazorpaySent({ orders, amount }: { orders: PayoutOrder[]; amount: (o: P
                 <TableHead>Sent</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Status</TableHead>
+                <RecordDateHeads />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -384,6 +392,7 @@ function RazorpaySent({ orders, amount }: { orders: PayoutOrder[]; amount: (o: P
                       </Badge>
                     )}
                   </TableCell>
+                  <RecordDateCells created={o.created_at} updated={o.updated_at} />
                 </TableRow>
               ))}
             </TableBody>
@@ -435,6 +444,7 @@ function BankTransfers({
                   <TableHead>Amount</TableHead>
                   <TableHead>To account</TableHead>
                   <TableHead>Status</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -456,6 +466,7 @@ function BankTransfers({
                     <TableCell>
                       <TransferStatus p={p} />
                     </TableCell>
+                    <RecordDateCells created={p.created_at} updated={p.updated_at} />
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         <PayoutBreakdownDialog

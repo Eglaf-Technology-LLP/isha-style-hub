@@ -34,6 +34,8 @@ import {
   type StatementLine,
 } from "@/lib/statement";
 import { formatDate } from "@/lib/dates";
+import type { RecordStamps } from "@/lib/recordDates";
+import { useRecordStamps } from "@/hooks/useRecordStamps";
 import { VENDOR_GST_DETAIL_REPORTS, VENDOR_GST_DETAIL_REPORTS_ENABLED } from "@/lib/hiddenFeatures";
 import { useShown } from "@/hooks/useSuperAdmin";
 import { formatINR } from "@/lib/format";
@@ -280,6 +282,10 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   }, [admin, boutique, rangeFrom, rangeTo, weeklyPayoutDay]);
 
   // Admins: the order behind each boutique part, for the order-by-order check.
+  // Created / Last updated of each boutique order in the statement (the
+  // statement_lines RPC has only the order date).
+  const partStamps = useRecordStamps("vendor_orders", lines.map((l) => l.vendor_order_id));
+
   const [orderByVendorOrder, setOrderByVendorOrder] = useState<Map<string, ReconOrder>>(new Map());
   useEffect(() => {
     if (!admin || !lines.length) return;
@@ -292,7 +298,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       }
       const orders = new Map<string, ReconOrder>();
       for (const ids of chunks([...new Set(voToOrder.values())])) {
-        const { data } = await supabase.from("orders").select("id, total, shipping_cost, cod_charge, payment_method").in("id", ids);
+        const { data } = await supabase.from("orders").select("id, total, shipping_cost, cod_charge, payment_method, created_at, updated_at").in("id", ids);
         (data ?? []).forEach((o) =>
           orders.set(o.id, {
             id: o.id,
@@ -300,6 +306,8 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
             shipping_cost: Number(o.shipping_cost ?? 0),
             cod_charge: Number(o.cod_charge ?? 0),
             payment_method: o.payment_method,
+            created_at: o.created_at,
+            updated_at: o.updated_at,
           }),
         );
       }
@@ -321,8 +329,12 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   );
   const reports = useMemo(() => {
     const courierByVo = new Map(docs.courier.map((c) => [c.vendor_order_id, c]));
+    const docStamps = new Map<string, RecordStamps>([
+      ...docs.sales.map((i) => [i.invoice_number, i] as const),
+      ...docs.creditNotes.map((c) => [c.credit_note_number, c] as const),
+    ]);
     return {
-      orders: orderRows(filtered, allBoutiques),
+      orders: orderRows(filtered, allBoutiques, partStamps),
       gst: monthlyGstRows(filtered, allBoutiques),
       tds: quarterlyTdsRows(filtered, allBoutiques),
       sales: salesRegisterRows(docs.sales, allBoutiques),
@@ -335,14 +347,14 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       eco: ecoRows(docs.sales, docs.creditNotes, allBoutiques),
       itc: feeInvoiceRows(docs.fees, allBoutiques),
       tcs: tcsMonthlyRows(docs.tcsDocs, allBoutiques),
-      tcsDocs: tcsDocumentRows(docs.tcsDocs, allBoutiques),
+      tcsDocs: tcsDocumentRows(docs.tcsDocs, allBoutiques, docStamps),
       payouts: payoutRows(docs.transfers, allBoutiques),
       checks: checkRows(docs.checks),
       courier: courierInvoiceRows(docs.courier),
       courierB2cs: courierB2csRows(docs.courier),
       recon: reconciliationRows(filtered, orderByVendorOrder, courierByVo),
     };
-  }, [filtered, allBoutiques, docs, orderByVendorOrder]);
+  }, [filtered, allBoutiques, docs, orderByVendorOrder, partStamps]);
   const t = totals(filtered);
   const mismatches = docs.checks.filter((c) => Number(c.difference) !== 0).length;
   const who = allBoutiques ? "all-boutiques" : (vendors.find((v) => v.id === boutique)?.name ?? "boutique").replace(/\W+/g, "-").toLowerCase();

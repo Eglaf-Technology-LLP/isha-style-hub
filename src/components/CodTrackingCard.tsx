@@ -17,6 +17,8 @@ import { formatPayoutDate, todayIst } from "@/lib/payoutDates";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
 import { formatINR } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
+import { useRecordStamps } from "@/hooks/useRecordStamps";
 
 // Cash on Delivery money: the courier collects the cash, Shiprocket remits
 // it to AllBoutiqs, AllBoutiqs pays the boutique. A boutique sees its own
@@ -91,6 +93,8 @@ function Tile({ label, amount, count, hint }: { label: string; amount: number; c
 
 export function CodTrackingCard({ vendorId, admin = false }: { vendorId?: string; admin?: boolean }) {
   const [rows, setRows] = useState<CodRow[]>([]);
+  // Each row is a boutique order; cod_tracking has no created / updated time.
+  const stamps = useRecordStamps("vendor_orders", rows.map((r) => r.vendor_order_id));
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [boutique, setBoutique] = useState<string>(vendorId ?? ALL);
   const [stageFilter, setStageFilter] = useState<string>(ALL);
@@ -285,6 +289,7 @@ export function CodTrackingCard({ vendorId, admin = false }: { vendorId?: string
                   {admin && <TableHead className="text-right">Shiprocket COD charge</TableHead>}
                   <TableHead>Status</TableHead>
                   <TableHead>Details</TableHead>
+                  <RecordDateHeads />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -344,6 +349,10 @@ export function CodTrackingCard({ vendorId, admin = false }: { vendorId?: string
                         </div>
                       )}
                     </TableCell>
+                    <RecordDateCells
+                      created={stamps.get(r.vendor_order_id)?.created_at}
+                      updated={stamps.get(r.vendor_order_id)?.updated_at}
+                    />
                   </TableRow>
                 ))}
               </TableBody>

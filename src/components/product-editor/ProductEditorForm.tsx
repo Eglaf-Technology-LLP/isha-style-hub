@@ -52,6 +52,8 @@ import { cn } from "@/lib/utils";
 // The product as the add / edit pages load it (VENDOR_PRODUCT_COLUMNS).
 export interface VendorProductRow {
   id: string;
+  created_at?: string | null;
+  updated_at?: string | null;
   vendor_id?: string | null;
   name: string;
   // Customer price (MRP incl. GST); product_value is what the boutique entered.

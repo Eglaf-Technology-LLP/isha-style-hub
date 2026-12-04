@@ -14,6 +14,8 @@ import { formatMoney } from "@/lib/format";
 import { formatDate } from "@/lib/dates";
 import { buildWorkbook } from "@/lib/excelImportExport";
 import { fiscalYearOf, orderRows, periodRange, type StatementLine } from "@/lib/statement";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
+import { useRecordStamps } from "@/hooks/useRecordStamps";
 
 type Period = "this-month" | "last-month" | "this-fy" | "custom";
 type Scope = "completed" | "all";
@@ -35,6 +37,8 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
   const [from, setFrom] = useState(today.slice(0, 8) + "01");
   const [to, setTo] = useState(today);
   const [lines, setLines] = useState<StatementLine[] | null>(null);
+  // Created / Last updated of each order (statement_lines has only its date).
+  const stamps = useRecordStamps("vendor_orders", (lines ?? []).map((l) => l.vendor_order_id));
 
   const [rangeFrom, rangeTo] = useMemo(() => {
     if (period === "this-month") return periodRange("monthly", { month: today.slice(0, 7) });
@@ -92,7 +96,7 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
   const productValue = sum((l) => n(l.product_value));
 
   const download = () =>
-    buildWorkbook(orderRows(shown, false), `allboutiqs-report-${scope}-${rangeFrom}-to-${rangeTo}.xlsx`);
+    buildWorkbook(orderRows(shown, false, stamps), `allboutiqs-report-${scope}-${rangeFrom}-to-${rangeTo}.xlsx`);
 
   return (
     <div className="space-y-6">
@@ -232,6 +236,7 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
                         <TableHead className="text-right">TDS</TableHead>
                         <TableHead className="text-right">Payout</TableHead>
                         <TableHead>Payout status</TableHead>
+                        <RecordDateHeads />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -255,6 +260,10 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
                               {l.payout_status === "paid" ? "Paid" : l.payout_status === "sent" ? "Sent" : "Pending"}
                             </Badge>
                           </TableCell>
+                          <RecordDateCells
+                            created={stamps.get(l.vendor_order_id)?.created_at}
+                            updated={stamps.get(l.vendor_order_id)?.updated_at}
+                          />
                         </TableRow>
                       ))}
                     </TableBody>

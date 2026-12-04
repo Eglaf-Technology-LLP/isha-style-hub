@@ -47,6 +47,7 @@ import { VendorOrderDetailsDialog } from "./VendorOrderDetailsDialog";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { paymentModeName } from "@/lib/paymentMode";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface PaymentManagementProps {
   isAdmin: boolean;
@@ -328,6 +329,7 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
                     <TableHead>Method</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Status</TableHead>
+                    <RecordDateHeads />
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -376,6 +378,7 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
                         </div>
                       </TableCell>
                       <TableCell>{getStatusBadge(payment.payment_status)}</TableCell>
+                      <RecordDateCells created={payment.created_at} updated={payment.updated_at} />
                       <TableCell>
                         <div className="flex items-center gap-1 flex-wrap">
                           {payment.vendorOrderIds.map((vendorOrderId) => (

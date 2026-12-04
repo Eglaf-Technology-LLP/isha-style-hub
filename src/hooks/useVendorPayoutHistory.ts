@@ -15,6 +15,7 @@ export interface VendorPayout {
   payment_proof_path: string | null;
   payout_date: string | null;
   created_at: string;
+  updated_at: string;
   order_count: number;
   vendor_order_ids: string[] | null;
   bank_account_last4: string | null;

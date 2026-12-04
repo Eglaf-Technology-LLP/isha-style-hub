@@ -350,6 +350,7 @@ export type Database = {
           billing_name: string | null
           billing_state: string | null
           cgst_amount: number
+          created_at: string
           credit_note_number: string
           id: string
           igst_amount: number
@@ -370,6 +371,7 @@ export type Database = {
           supply_type: string | null
           taxable_value: number
           total: number
+          updated_at: string
           vendor_id: string
           vendor_order_id: string
         }
@@ -377,6 +379,7 @@ export type Database = {
           billing_name?: string | null
           billing_state?: string | null
           cgst_amount?: number
+          created_at?: string
           credit_note_number: string
           id?: string
           igst_amount?: number
@@ -397,6 +400,7 @@ export type Database = {
           supply_type?: string | null
           taxable_value: number
           total: number
+          updated_at?: string
           vendor_id: string
           vendor_order_id: string
         }
@@ -404,6 +408,7 @@ export type Database = {
           billing_name?: string | null
           billing_state?: string | null
           cgst_amount?: number
+          created_at?: string
           credit_note_number?: string
           id?: string
           igst_amount?: number
@@ -424,6 +429,7 @@ export type Database = {
           supply_type?: string | null
           taxable_value?: number
           total?: number
+          updated_at?: string
           vendor_id?: string
           vendor_order_id?: string
         }
@@ -892,6 +898,7 @@ export type Database = {
         Row: {
           cgst_amount: number
           commission_amount: number
+          created_at: string
           founding_waiver: boolean
           gst_rate: number
           id: string
@@ -921,12 +928,14 @@ export type Database = {
           taxable_value: number
           tech_fee_amount: number
           total: number
+          updated_at: string
           vendor_id: string
           vendor_order_ids: string[]
         }
         Insert: {
           cgst_amount?: number
           commission_amount: number
+          created_at?: string
           founding_waiver?: boolean
           gst_rate: number
           id?: string
@@ -956,12 +965,14 @@ export type Database = {
           taxable_value: number
           tech_fee_amount: number
           total: number
+          updated_at?: string
           vendor_id: string
           vendor_order_ids: string[]
         }
         Update: {
           cgst_amount?: number
           commission_amount?: number
+          created_at?: string
           founding_waiver?: boolean
           gst_rate?: number
           id?: string
@@ -991,6 +1002,7 @@ export type Database = {
           taxable_value?: number
           tech_fee_amount?: number
           total?: number
+          updated_at?: string
           vendor_id?: string
           vendor_order_ids?: string[]
         }
@@ -1349,6 +1361,7 @@ export type Database = {
           tax_amount: number
           taxable_value: number | null
           total: number
+          updated_at: string
           vendor_id: string
           vendor_order_id: string
         }
@@ -1384,6 +1397,7 @@ export type Database = {
           tax_amount?: number
           taxable_value?: number | null
           total: number
+          updated_at?: string
           vendor_id: string
           vendor_order_id: string
         }
@@ -1419,6 +1433,7 @@ export type Database = {
           tax_amount?: number
           taxable_value?: number | null
           total?: number
+          updated_at?: string
           vendor_id?: string
           vendor_order_id?: string
         }
@@ -1631,6 +1646,7 @@ export type Database = {
           refund_fee_gst: number
           refund_id: string | null
           refund_method: string | null
+          updated_at: string
           vendor_order_id: string
           was_already_shipped: boolean
         }
@@ -1645,6 +1661,7 @@ export type Database = {
           refund_fee_gst?: number
           refund_id?: string | null
           refund_method?: string | null
+          updated_at?: string
           vendor_order_id: string
           was_already_shipped?: boolean
         }
@@ -1659,6 +1676,7 @@ export type Database = {
           refund_fee_gst?: number
           refund_id?: string | null
           refund_method?: string | null
+          updated_at?: string
           vendor_order_id?: string
           was_already_shipped?: boolean
         }
@@ -2010,6 +2028,7 @@ export type Database = {
           billing_state: string | null
           cgst_amount: number
           cod_amount: number
+          created_at: string
           goods_invoice_id: string | null
           gst_rate: number
           id: string
@@ -2027,6 +2046,7 @@ export type Database = {
           supply_type: string
           taxable_value: number
           total: number
+          updated_at: string
           vendor_order_id: string
         }
         Insert: {
@@ -2035,6 +2055,7 @@ export type Database = {
           billing_state?: string | null
           cgst_amount?: number
           cod_amount?: number
+          created_at?: string
           goods_invoice_id?: string | null
           gst_rate: number
           id?: string
@@ -2052,6 +2073,7 @@ export type Database = {
           supply_type: string
           taxable_value: number
           total: number
+          updated_at?: string
           vendor_order_id: string
         }
         Update: {
@@ -2060,6 +2082,7 @@ export type Database = {
           billing_state?: string | null
           cgst_amount?: number
           cod_amount?: number
+          created_at?: string
           goods_invoice_id?: string | null
           gst_rate?: number
           id?: string
@@ -2077,6 +2100,7 @@ export type Database = {
           supply_type?: string
           taxable_value?: number
           total?: number
+          updated_at?: string
           vendor_order_id?: string
         }
         Relationships: []
@@ -3018,6 +3042,7 @@ export type Database = {
           razorpay_settlement_id: string
           settled_at: string
           tax: number | null
+          updated_at: string
           utr: string | null
         }
         Insert: {
@@ -3028,6 +3053,7 @@ export type Database = {
           razorpay_settlement_id: string
           settled_at: string
           tax?: number | null
+          updated_at?: string
           utr?: string | null
         }
         Update: {
@@ -3038,6 +3064,7 @@ export type Database = {
           razorpay_settlement_id?: string
           settled_at?: string
           tax?: number | null
+          updated_at?: string
           utr?: string | null
         }
         Relationships: []
@@ -3316,6 +3343,7 @@ export type Database = {
           reason: string | null
           reference_order_id: string | null
           resulting_quantity: number
+          updated_at: string
           variant_id: string | null
           vendor_id: string | null
         }
@@ -3329,6 +3357,7 @@ export type Database = {
           reason?: string | null
           reference_order_id?: string | null
           resulting_quantity: number
+          updated_at?: string
           variant_id?: string | null
           vendor_id?: string | null
         }
@@ -3342,6 +3371,7 @@ export type Database = {
           reason?: string | null
           reference_order_id?: string | null
           resulting_quantity?: number
+          updated_at?: string
           variant_id?: string | null
           vendor_id?: string | null
         }

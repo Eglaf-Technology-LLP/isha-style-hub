@@ -13,6 +13,7 @@ import { formatShortDate, inr, returnStatusLabels, sendBackReasonLabels } from "
 import { CourierPickerDialog } from "./CourierPickerDialog";
 import { PromptDialog } from "./PromptDialog";
 import { EmptyState, orderRef, runAction, runRpc, TrackLink, WarehouseViewProps } from "./shared";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const AWAITING_ARRIVAL = ["approved", "pickup_scheduled", "picked_up", "pickup_failed"];
 const DONE = ["completed", "returned_to_customer", "replacement_shipped"];
@@ -133,6 +134,7 @@ export function ReturnsTab({ data }: WarehouseViewProps) {
                   <TableHead>Items</TableHead>
                   <TableHead>Pickup</TableHead>
                   <TableHead>Status</TableHead>
+                  <RecordDateHeads />
                   <TableHead>Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -176,6 +178,7 @@ export function ReturnsTab({ data }: WarehouseViewProps) {
                           <div className="text-[11px] text-amber-700 mt-1">Refund needs admin ({inr(refundFor(rr))})</div>
                         )}
                       </TableCell>
+                      <RecordDateCells created={rr.created_at} updated={rr.updated_at} />
                       <TableCell className="space-y-2">
                         {/* "Receive" while the return is still with the courier is hidden
                             (user, 4 Dec 2026): commented out, not removed. When the courier
@@ -429,6 +432,7 @@ export function SendBacksTab({ data }: WarehouseViewProps) {
                   <TableHead>Items</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Courier</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -500,6 +504,7 @@ export function SendBacksTab({ data }: WarehouseViewProps) {
                         <span className="text-xs text-muted-foreground">Not booked</span>
                       )}
                     </TableCell>
+                    <RecordDateCells created={sb.created_at} updated={sb.updated_at} />
                     <TableCell>
                       {sb.status === "required" && (
                         <CourierPickerDialog

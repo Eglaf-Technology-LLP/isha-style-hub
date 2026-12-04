@@ -11,6 +11,7 @@ import { Loader2, Landmark } from "lucide-react";
 import { useSettlements } from "@/hooks/useSettlements";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface SettlementLedgerProps {
   isAdmin: boolean;
@@ -76,6 +77,7 @@ export function SettlementLedger({ isAdmin }: SettlementLedgerProps) {
                     <TableHead>Fees</TableHead>
                     <TableHead>Tax</TableHead>
                     <TableHead>UTR</TableHead>
+                    <RecordDateHeads />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -93,6 +95,7 @@ export function SettlementLedger({ isAdmin }: SettlementLedgerProps) {
                         {s.tax != null ? `${formatMoney(s.tax)}` : "—"}
                       </TableCell>
                       <TableCell className="font-mono text-xs">{s.utr || "—"}</TableCell>
+                      <RecordDateCells created={s.created_at} updated={s.updated_at} />
                     </TableRow>
                   ))}
                 </TableBody>

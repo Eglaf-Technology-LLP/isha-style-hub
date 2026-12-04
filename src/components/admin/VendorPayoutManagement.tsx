@@ -33,6 +33,7 @@ import { PAYOUT_PROOF_ACCEPT, openPayoutProof, payoutProofProblem, uploadPayoutP
 import { formatDate } from "@/lib/dates";
 import { payoutWeekOrders } from "@/lib/statement";
 import { formatMoney } from "@/lib/format";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const statusClass: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
@@ -252,6 +253,7 @@ export function VendorPayoutManagement({ isAdmin }: VendorPayoutManagementProps)
                   <TableHead>To account</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>UTR &amp; proof</TableHead>
+                  <RecordDateHeads />
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -304,6 +306,7 @@ export function VendorPayoutManagement({ isAdmin }: VendorPayoutManagementProps)
                         </button>
                       )}
                     </TableCell>
+                    <RecordDateCells created={p.createdAt} updated={p.updatedAt} />
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         <PayoutBreakdownDialog

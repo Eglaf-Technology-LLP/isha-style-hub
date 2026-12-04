@@ -57,6 +57,7 @@ import { formatMoney, orderIdQuery, orderRef } from "@/lib/format";
 import { paymentModeName } from "@/lib/paymentMode";
 import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
+import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface OrderManagementProps {
   isAdmin: boolean;
@@ -349,6 +350,7 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                   <TableHead>Total</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead>Status</TableHead>
+                  <RecordDateHeads />
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -439,6 +441,7 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                         {order.order_status.replace(/_/g, " ")}
                       </Badge>
                     </TableCell>
+                    <RecordDateCells created={order.created_at} updated={order.updated_at} />
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Button
