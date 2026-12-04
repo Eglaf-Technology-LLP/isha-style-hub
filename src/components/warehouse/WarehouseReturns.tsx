@@ -177,7 +177,13 @@ export function ReturnsTab({ data }: WarehouseViewProps) {
                         )}
                       </TableCell>
                       <TableCell className="space-y-2">
-                        {AWAITING_ARRIVAL.includes(rr.status) || (rr.status === "at_warehouse" && !rr.received_at_warehouse_at) ? (
+                        {/* "Receive" while the return is still with the courier is hidden
+                            (user, 4 Dec 2026): commented out, not removed. When the courier
+                            delivers it, courier-tracking-webhook moves it to at_warehouse and
+                            "Confirm receipt" shows here as before. To bring Receive back, put
+                            the commented condition back in front of the one below. */}
+                        {/* AWAITING_ARRIVAL.includes(rr.status) || */}
+                        {rr.status === "at_warehouse" && !rr.received_at_warehouse_at ? (
                           <PromptDialog
                             trigger={(open) => (
                               <Button size="sm" className="h-8 text-xs gap-1" onClick={open}>
