@@ -290,3 +290,37 @@ export async function toShiprocketItems(supabase: SupabaseClient, lines: Booking
 }
 
 export const PARCEL_DEFAULTS = { lengthCm: 25, breadthCm: 20, heightCm: 5 };
+
+export interface ParcelSize {
+  lengthCm: number;
+  breadthCm: number;
+  heightCm: number;
+}
+
+// A boutique's parcel size from its products' "Parcel" sizes (the product
+// form: "for courier booking; defaults apply if left blank") - client, 7 Dec
+// 2026: a product saved as 32 x 32 x 32 cm still went as 25 x 20 x 5. Pieces
+// are packed one on another: the longest length, the widest breadth, the
+// heights added up. A size left blank counts as the default box's.
+export async function computeParcelSize(
+  supabase: SupabaseClient,
+  items: { product_id: string | null; quantity: number }[],
+): Promise<ParcelSize> {
+  const ids = [...new Set(items.map((i) => i.product_id).filter((id): id is string => !!id))];
+  if (!ids.length) return { ...PARCEL_DEFAULTS };
+  const { data, error } = await supabase.from("products").select("id, length_cm, breadth_cm, height_cm").in("id", ids);
+  if (error) throw error;
+  const byId = new Map((data ?? []).map((p: any) => [String(p.id), p]));
+  const cm = (v: unknown, fallback: number) => (Number(v) > 0 ? Number(v) : fallback);
+  let lengthCm = 0;
+  let breadthCm = 0;
+  let heightCm = 0;
+  for (const i of items) {
+    const p = i.product_id ? byId.get(String(i.product_id)) : null;
+    lengthCm = Math.max(lengthCm, cm(p?.length_cm, PARCEL_DEFAULTS.lengthCm));
+    breadthCm = Math.max(breadthCm, cm(p?.breadth_cm, PARCEL_DEFAULTS.breadthCm));
+    heightCm += cm(p?.height_cm, PARCEL_DEFAULTS.heightCm) * Math.max(Number(i.quantity) || 1, 1);
+  }
+  // Shiprocket takes whole centimetres.
+  return { lengthCm: Math.ceil(lengthCm), breadthCm: Math.ceil(breadthCm), heightCm: Math.ceil(heightCm) };
+}

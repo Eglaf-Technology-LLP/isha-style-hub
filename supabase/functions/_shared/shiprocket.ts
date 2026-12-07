@@ -514,14 +514,26 @@ export async function checkCourierServiceability(
   // sub_total - Shiprocket's coverage charge and a courier's COD charge are
   // shares of it, so without it the rate is understated. Send it wherever a
   // rate is shown or recorded.
-  params: { pickupPincode: string; deliveryPincode: string; cod: boolean; weightKg: number; declaredValue?: number },
+  // size: the parcel's box, as the booking sends it - a big box is charged
+  // by its volume, so without it the rate is understated too.
+  params: {
+    pickupPincode: string;
+    deliveryPincode: string;
+    cod: boolean;
+    weightKg: number;
+    declaredValue?: number;
+    size?: { lengthCm: number; breadthCm: number; heightCm: number } | null;
+  },
 ): Promise<CourierOption[]> {
   const result = await shiprocketRequest(
     supabase,
     `/courier/serviceability/?pickup_postcode=${encodeURIComponent(params.pickupPincode)}` +
       `&delivery_postcode=${encodeURIComponent(params.deliveryPincode)}` +
       `&cod=${params.cod ? 1 : 0}&weight=${params.weightKg}` +
-      (params.declaredValue ? `&declared_value=${Math.ceil(params.declaredValue)}` : ""),
+      (params.declaredValue ? `&declared_value=${Math.ceil(params.declaredValue)}` : "") +
+      (params.size
+        ? `&length=${Math.ceil(params.size.lengthCm)}&breadth=${Math.ceil(params.size.breadthCm)}&height=${Math.ceil(params.size.heightCm)}`
+        : ""),
   );
 
   const companies = result?.data?.available_courier_companies ?? [];
@@ -572,6 +584,7 @@ export async function bookedCourierCost(
     weightKg: number;
     courierId: number | null;
     declaredValue?: number;
+    size?: { lengthCm: number; breadthCm: number; heightCm: number } | null;
   },
 ): Promise<number | null> {
   if (!params.courierId || !params.pickupPincode || !params.deliveryPincode) return null;
