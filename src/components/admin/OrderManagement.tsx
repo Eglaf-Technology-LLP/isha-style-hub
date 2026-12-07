@@ -156,6 +156,9 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
   const visibleOrders = (statusTab === "unpaid" ? unpaidOrders : orders).filter((o) => {
     if (statusTab !== "all" && statusTab !== "unpaid" && o.order_status !== statusTab) return false;
     if (paymentFilter !== "all" && o.payment_status !== paymentFilter) return false;
+    // A cancelled order has nothing left to collect: it isn't "Payment
+    // Pending" (client, 7 Dec 2026) - the Cancelled tab lists it.
+    if (paymentFilter === "pending" && o.order_status === "cancelled") return false;
     if (vendorFilter && !o.order_items?.some((i) => i.vendor_id === vendorFilter)) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -230,6 +233,14 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
         return "secondary";
     }
   };
+
+  // A cancelled Cash on Delivery order keeps payment_status "pending" in the
+  // database, but no cash will ever be collected - say so instead of
+  // "pending".
+  const paymentLabel = (o: Pick<Order, "order_status" | "payment_status" | "payment_method">) =>
+    o.order_status === "cancelled" && o.payment_status === "pending" && o.payment_method === "cod"
+      ? "not collected"
+      : o.payment_status;
 
   const openOrderDetails = (order: Order) => {
     setSelectedOrder(order);
@@ -423,7 +434,7 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                         <Badge
                           variant={getPaymentStatusColor(order.payment_status) as any}
                         >
-                          {order.payment_status}
+                          {paymentLabel(order)}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
                           {paymentModeName(order)}
@@ -451,7 +462,8 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
-                        {order.payment_status === "pending" && (
+                        {/* Nothing happens to a cancelled order any more. */}
+                        {order.payment_status === "pending" && order.order_status !== "cancelled" && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -507,7 +519,7 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                     <Badge
                       variant={getPaymentStatusColor(selectedOrder.payment_status) as any}
                     >
-                      {selectedOrder.payment_status}
+                      {paymentLabel(selectedOrder)}
                     </Badge>
                   </div>
                   <div>
