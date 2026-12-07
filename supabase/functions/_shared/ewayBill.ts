@@ -416,6 +416,32 @@ export async function ewayBillForShiprocket(
 ): Promise<{ number: string; url: string; invoice: string } | null> {
   const bill = bills.find((b) => b.ewb_number);
   if (!bill?.ewb_number) return null;
+  // Run out: the courier refuses it with a vague "Save Eway Bill Detail
+  // Error", after possibly assigning itself already (user, 7 Dec 2026) - so
+  // stop here and say what to do. Only a recorded Valid until is checked:
+  // validity starts when Part B is filled, so a bill without one may well
+  // still be good.
+  const expired = bills.find((b) => b.ewb_number && b.valid_until && new Date(b.valid_until).getTime() <= Date.now());
+  if (expired) {
+    const until = formatDateTime(expired.valid_until);
+    try {
+      await notifyAllAdmins(supabase, {
+        type: "eway_bill_problem",
+        title: "E-way bill expired - parcel can't ship",
+        body:
+          `Order ${orderRef(expired.order_id)} can't be booked: e-way bill ${expired.ewb_number} ran out on ${until}. ` +
+          "Within 8 hours of that, extend it on the portal and press Extend in E-way bills; otherwise cancel it there and enter a new one.",
+        link: links.adminEwayBill(expired.id),
+        category: "order",
+      });
+    } catch (e) {
+      console.error("eway bill: telling admins about the expired bill failed", errorMessage(e));
+    }
+    throw new InvoiceError(
+      `E-way bill ${expired.ewb_number} ran out on ${until}, so the courier can't take this parcel with it. AllBoutiqs has been told and will renew it - book again once that's done.`,
+      409,
+    );
+  }
   if (!bill.pdf_path) {
     try {
       await notifyAllAdmins(supabase, {
