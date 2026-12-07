@@ -28,7 +28,7 @@ import { PanCardButton, VendorKycSection } from "./VendorKycSection";
 import { formatDate } from "@/lib/dates";
 import { businessTypeLabel, isValidGstin } from "@/lib/vendorKyc";
 import { titleCase } from "@/lib/text";
-import { VENDOR_DETAILS_PAYOUT_STATUS_ENABLED } from "@/lib/hiddenFeatures";
+import { VENDOR_DETAILS_COD_RETURNS_ENABLED, VENDOR_DETAILS_PAYOUT_STATUS_ENABLED } from "@/lib/hiddenFeatures";
 import { useShown } from "@/hooks/useSuperAdmin";
 import { changedIdentity, findTakenIdentity, firstOnPage, takenByAnotherMessage } from "@/lib/vendorIdentity";
 
@@ -91,6 +91,9 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
   const [loadingExtra, setLoadingExtra] = useState(false);
   // Hidden for admins since 30 Nov 2026; a super admin still sees it.
   const showPayoutStatus = useShown(VENDOR_DETAILS_PAYOUT_STATUS_ENABLED);
+  // COD / Returns switches: hidden for admins since 7 Dec 2026; a super admin
+  // still sees them.
+  const showCodReturns = useShown(VENDOR_DETAILS_COD_RETURNS_ENABLED);
 
   useEffect(() => {
     if (!open) return;
@@ -220,8 +223,9 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
           return_window_days: Number(form.return_window_days) || 7,
           // No return note (client, 15 Nov 2026): returns are set per
           // product. return_policy isn't sent, so an old note stays as it is.
-          cod_enabled: codEnabled,
-          returns_enabled: returnsEnabled,
+          // Sent only when the switches are on screen, so a hidden switch
+          // never changes the saved value.
+          ...(showCodReturns ? { cod_enabled: codEnabled, returns_enabled: returnsEnabled } : {}),
           logo_url: logoUrl,
           banner_url: bannerUrl,
           // Sent only when changed, so Save keeps working on a database
@@ -450,24 +454,28 @@ export function VendorDetailsDialog({ vendor, open, onOpenChange, onSaved }: Pro
                 </div>
                 {/* The return window is one for every boutique: Returns > Return settings. */}
               </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
-                  <Label htmlFor="vd-cod">Cash on Delivery</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Off hides COD as a payment option for this vendor's products at checkout.
-                  </p>
-                </div>
-                <Switch id="vd-cod" checked={codEnabled} onCheckedChange={setCodEnabled} />
-              </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
-                  <Label htmlFor="vd-returns">Returns</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Off hides the return option for this vendor's products, even if a product itself allows returns.
-                  </p>
-                </div>
-                <Switch id="vd-returns" checked={returnsEnabled} onCheckedChange={setReturnsEnabled} />
-              </div>
+              {showCodReturns && (
+                <>
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <Label htmlFor="vd-cod">Cash on Delivery</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Off hides COD as a payment option for this vendor's products at checkout.
+                      </p>
+                    </div>
+                    <Switch id="vd-cod" checked={codEnabled} onCheckedChange={setCodEnabled} />
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <Label htmlFor="vd-returns">Returns</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Off hides the return option for this vendor's products, even if a product itself allows returns.
+                      </p>
+                    </div>
+                    <Switch id="vd-returns" checked={returnsEnabled} onCheckedChange={setReturnsEnabled} />
+                  </div>
+                </>
+              )}
             </section>
 
             <Separator />
