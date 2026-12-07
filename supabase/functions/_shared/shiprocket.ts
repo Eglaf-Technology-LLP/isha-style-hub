@@ -702,6 +702,13 @@ export async function bookForwardShipment(
     // holding several boutiques' parts sends the first part's, like the
     // e-way bill. Unset = Shiprocket's own number stays.
     invoiceNumber?: string | null;
+    // The sender name on the label ("Shipped By"), when it isn't AllBoutiqs
+    // - the boutique, on its parcel to the warehouse (client, 7 Dec 2026:
+    // the label said "Shipped By AllBoutiqs" over the boutique's address).
+    // Sent as company_name ("Name of the company") and reseller_name ("To
+    // display the vendor name on the label"), Shiprocket's two documented
+    // fields for it. Unset = the Shiprocket account's company name.
+    senderName?: string | null;
   },
 ): Promise<ForwardBookingResult> {
   const a = params.consignee.address;
@@ -755,6 +762,9 @@ export async function bookForwardShipment(
           }
         : {}),
       ...(params.invoiceNumber ? { invoice_number: params.invoiceNumber } : {}),
+      ...(params.senderName?.trim()
+        ? { company_name: params.senderName.trim(), reseller_name: params.senderName.trim() }
+        : {}),
     },
   });
 
