@@ -661,13 +661,11 @@ export default function Checkout() {
   const codOffMadeToOrder = [...new Set(items.filter((i) => i.soldOutTerms).map((i) => i.productName))];
   const codDisabled =
     codOffVendors.length > 0 || codOffProducts.length > 0 || codOffMadeToOrder.length > 0 || codOffAtPin;
-  // A product whose listing has Cash on Delivery off gets no line of its own
-  // (client, 7 Dec 2026): the option just isn't there. Only when online
-  // payment is out too does the customer get a plain "not available" line,
-  // so they know why neither way works.
+  // A product whose listing has Cash on Delivery off, and a made-to-order
+  // piece, get no line of their own (client, 7 Dec 2026): the option just
+  // isn't there. Only when online payment is out too does the customer get a
+  // plain "not available" line, so they know why neither way works.
   const codReasons = [
-    codOffMadeToOrder.length > 0 &&
-      `Cash on Delivery isn't available for made-to-order pieces (${codOffMadeToOrder.map((n) => `"${n}"`).join(", ")}) - please pay online`,
     codOffAtPin && "Cash on Delivery isn't available for this PIN code",
     codOffVendors.length > 0 && `${codOffVendors.join(", ")} ${codOffVendors.length > 1 ? "don't" : "doesn't"} offer Cash on Delivery`,
   ].filter(Boolean);
