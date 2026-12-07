@@ -319,6 +319,8 @@ Deno.serve(async (req) => {
       courierId: courier_id ?? null,
       ewayBill: shiprocketEwayBill,
       invoiceNumber,
+      // To the warehouse the label's sender is the boutique, not AllBoutiqs.
+      senderName: warehouse ? vendor.name : null,
     });
 
     const courierCost = await bookedCourierCost(supabase, {
