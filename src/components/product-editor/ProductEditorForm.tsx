@@ -448,7 +448,7 @@ export function ProductEditorForm({
     if (!form.description.trim()) return toast.error("Add a description");
     const productValue = Number(form.product_value);
     if (!productValue || productValue <= 0) return toast.error("Enter a valid Product Value (excl. GST)");
-    const stockCheck = checkStock(variants, form.stock_quantity, form.made_to_order, showMadeToOrder);
+    const stockCheck = checkStock(variants, form.stock_quantity, form.made_to_order);
     if ("error" in stockCheck) return toast.error(stockCheck.error);
     // Made to Order has no stock alerts: its saved value is left as it is.
     const lowStockAt = form.made_to_order ? undefined : Number(form.low_stock_threshold);
@@ -666,9 +666,9 @@ export function ProductEditorForm({
                 <p className="text-xs text-muted-foreground">
                   {variants.length > 0
                     ? "Set per variant below."
-                    : showMadeToOrder || form.made_to_order
-                      ? "The real number you have ready. 0 only for Made to order."
-                      : "The real number you have ready."}
+                    : form.made_to_order
+                      ? "The real number you have ready."
+                      : "The real number you have ready. 0 saves it as sold out."}
                 </p>
               </div>
               {/* Made to Order has no stock to run out of: no alert. */}
