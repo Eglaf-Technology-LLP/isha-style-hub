@@ -4,6 +4,7 @@ import { links, notifyAllAdmins, notifyVendorMembers } from "./notify.ts";
 import { emailTemplate, sendEmail } from "./email.ts";
 import { money } from "./money.ts";
 import { formatDateTime } from "./dates.ts";
+import { ewayBillPdfLink } from "./ewayBillLink.ts";
 import { errorMessage } from "./auth.ts";
 import { getWarehouse } from "./warehouse.ts";
 
@@ -403,11 +404,11 @@ export async function requestEwayBill(
 export const ewayBillForBooking = requestEwayBill;
 
 // The e-way bill a booking sends to Shiprocket: the first of these with a
-// number, its PDF as a signed link (the bucket is private; 30 days covers the
-// pickup and the journey) and the document it was made on. Shiprocket won't
-// take the number without the PDF, so a bill without one stops the booking
-// with a message, and the admins are told to attach it.
-const SHIPROCKET_PDF_LINK_SECONDS = 30 * 86_400;
+// number, its PDF as a short signed link (_shared/ewayBillLink.ts - the bucket
+// is private; 30 days covers the pickup and the journey) and the document it
+// was made on. Shiprocket won't take the number without the PDF, so a bill
+// without one stops the booking with a message, and the admins are told to
+// attach it.
 
 export async function ewayBillForShiprocket(
   supabase: SupabaseClient,
@@ -458,11 +459,9 @@ export async function ewayBillForShiprocket(
       409,
     );
   }
-  const { data, error } = await supabase.storage.from("eway-bills").createSignedUrl(bill.pdf_path, SHIPROCKET_PDF_LINK_SECONDS);
-  if (error || !data?.signedUrl) {
-    throw new InvoiceError(`Couldn't link the e-way bill PDF for the courier: ${error?.message ?? "no link"}`, 500);
-  }
-  return { number: bill.ewb_number, url: data.signedUrl, invoice: bill.document_number };
+  // ~135 characters instead of the storage signed link's ~430 (see
+  // ewayBillLink.ts: every booking with the long one was refused, 7 Dec 2026).
+  return { number: bill.ewb_number, url: await ewayBillPdfLink(bill.id), invoice: bill.document_number };
 }
 
 // The booking that used it - a later booking of this movement needs a new one.

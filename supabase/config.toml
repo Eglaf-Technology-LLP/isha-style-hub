@@ -108,3 +108,8 @@ verify_jwt = true
 # against vendor_order_acceptance_tokens before any status change.
 [functions.accept-vendor-order]
 verify_jwt = false
+
+# Short link to an e-way bill PDF for the courier: Shiprocket fetches it with
+# no sign-in. The link's signature (and expiry) is checked in the function.
+[functions.eway-bill-pdf]
+verify_jwt = false
