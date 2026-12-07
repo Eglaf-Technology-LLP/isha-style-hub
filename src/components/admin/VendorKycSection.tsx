@@ -276,7 +276,11 @@ export function VendorKycSection({ vendorId, brandName }: { vendorId: string; br
                     {item.type === "bank_proof" ? `Bank Proof (${proofLabel})` : documentLabel(kyc.business_constitution, item.type)}
                     {optional && <span className="text-xs text-muted-foreground"> · optional</span>}
                   </p>
-                  {doc && <p className="text-xs text-muted-foreground truncate">{doc.file_name}</p>}
+                  {doc && (
+                    <p className="text-xs text-muted-foreground truncate" title={doc.file_name}>
+                      {doc.file_name}
+                    </p>
+                  )}
                 </div>
                 {doc ? (
                   <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openDocument(doc)} disabled={opening === doc.id}>

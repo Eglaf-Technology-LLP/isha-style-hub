@@ -24,8 +24,16 @@ const ScrollArea = React.forwardRef<
   >
     {/* max-h-[inherit]: with only a max height on the area (max-h-80), h-full
         doesn't limit the viewport, so it grew to fit everything and the area
-        clipped it instead of scrolling. */}
-    <ScrollAreaPrimitive.Viewport className="h-full max-h-[inherit] w-full rounded-[inherit]">{children}</ScrollAreaPrimitive.Viewport>
+        clipped it instead of scrolling.
+        [&>div]:!block: Radix wraps the content in a display:table div, which
+        grows as wide as the longest unbreakable text - one 196-character
+        document file name made the whole admin Vendor View wider than the
+        dialog and cut off its right column (7 Dec 2026). No scroll area here
+        scrolls sideways, so the content now always takes the area's width
+        and long text wraps or truncates inside it. */}
+    <ScrollAreaPrimitive.Viewport className="h-full max-h-[inherit] w-full rounded-[inherit] [&>div]:!block">
+      {children}
+    </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
     <ScrollAreaPrimitive.Corner />
   </ScrollAreaPrimitive.Root>
