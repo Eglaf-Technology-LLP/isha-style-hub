@@ -285,6 +285,7 @@ export async function toShiprocketItems(supabase: SupabaseClient, lines: Booking
     sku: l.sku || (l.variant_id ? variantSku.get(l.variant_id) : null) || productSku.get(l.product_id) || l.order_item_id,
     units: l.quantity,
     selling_price: Number(l.price ?? 0),
+    productId: l.product_id || null,
   }));
 }
 

@@ -5,6 +5,7 @@ import {
   ensurePickupLocation,
   PICKUP_SKIPPED_NOTE,
   pickupSkipped,
+  requireHsnCodes,
   shiprocketRequest,
   toIntOrNull,
 } from "./shiprocket.ts";
@@ -100,6 +101,12 @@ export async function bookReversePickup(supabase: SupabaseClient, returnRequestI
 
   const customerAddress = order.shipping_address as Record<string, string>;
   const skuByOrderItemId = new Map((orderItems ?? []).map((i) => [i.id, i.sku]));
+  // The label carries each piece's HSN code, as on a forward booking.
+  const productByOrderItemId = new Map((orderItems ?? []).map((i) => [i.id, i.product_id]));
+  const hsnCodes = await requireHsnCodes(
+    supabase,
+    items.map((i) => ({ productId: productByOrderItemId.get(i.order_item_id) ?? null, name: i.product_title })),
+  );
   const subTotal = items.reduce((sum, i) => sum + (i.price ?? 0) * i.quantity, 0);
   const weightKg = Math.max(items.reduce((sum, i) => sum + DEFAULT_ITEM_WEIGHT_GRAMS * i.quantity, 0) / 1000, 0.1);
 
@@ -128,13 +135,13 @@ export async function bookReversePickup(supabase: SupabaseClient, returnRequestI
       shipping_pincode: destination.address.pincode,
       shipping_email: destination.email,
       shipping_phone: destination.phone,
-      order_items: items.map((i) => ({
+      order_items: items.map((i, idx) => ({
         name: i.product_title,
         sku: skuByOrderItemId.get(i.order_item_id) || i.order_item_id,
         units: i.quantity,
         selling_price: i.price ?? 0,
         discount: 0,
-        hsn: "",
+        hsn: hsnCodes[idx],
       })),
       payment_method: "PREPAID",
       sub_total: returnRequest.refund_amount || subTotal,
