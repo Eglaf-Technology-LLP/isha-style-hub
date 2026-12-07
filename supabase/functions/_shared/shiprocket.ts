@@ -802,7 +802,6 @@ export async function bookForwardShipment(
   }
   // The wrapper can come back with the AWB but no label - ask for it directly.
   const labelUrl = p.label_url || (shipmentId ? await generateLabel(supabase, shipmentId) : null);
-  await warnIfWalletLow(supabase);
   return {
     orderId: toIntOrNull(p.order_id),
     shipmentId,
@@ -838,9 +837,11 @@ export async function shiprocketWalletBalance(supabase: SupabaseClient): Promise
   }
 }
 
-// One alert per kind every 6 hours, however many bookings run into it.
-async function alertAdminsWallet(supabase: SupabaseClient, balance: number, bookingFailed: boolean) {
-  const type = bookingFailed ? "shiprocket_wallet_empty" : "shiprocket_wallet_low";
+// Only when a booking actually failed for it, at most once every 6 hours.
+// The "running low" alert after a good booking is gone (user, 7 Dec 2026:
+// it shouldn't come).
+async function alertAdminsWallet(supabase: SupabaseClient, balance: number) {
+  const type = "shiprocket_wallet_empty";
   try {
     const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
     const { data: recent } = await supabase
@@ -852,23 +853,16 @@ async function alertAdminsWallet(supabase: SupabaseClient, balance: number, book
     if (recent?.length) return;
     await notifyAllAdmins(supabase, {
       type,
-      title: bookingFailed ? "Shiprocket wallet too low - bookings are failing" : "Shiprocket wallet running low",
+      title: "Shiprocket wallet too low - bookings are failing",
       body:
         `The Shiprocket wallet has ${money(balance)} left. ` +
-        (bookingFailed
-          ? "A booking just got no courier because the freight couldn't be taken from it. "
-          : "Freight is taken from it when a courier is assigned, and a booking it can't cover gets no courier. ") +
+        "A booking just got no courier because the freight couldn't be taken from it. " +
         "Recharge it in Shiprocket (live and stage share this account).",
       link: "/admin?tab=orders",
     });
   } catch (e) {
     console.error("alertAdminsWallet failed", errorMessage(e));
   }
-}
-
-async function warnIfWalletLow(supabase: SupabaseClient) {
-  const balance = await shiprocketWalletBalance(supabase);
-  if (balance !== null && balance < walletAlertBelow()) await alertAdminsWallet(supabase, balance, false);
 }
 
 // What the person pressing Ship Now is told when Shiprocket assigned no
@@ -879,7 +873,7 @@ async function noCourierError(
 ): Promise<CourierError> {
   const balance = await shiprocketWalletBalance(supabase);
   if (balance !== null && balance < walletAlertBelow()) {
-    await alertAdminsWallet(supabase, balance, true);
+    await alertAdminsWallet(supabase, balance);
     return new CourierError(
       `Shiprocket didn't assign a courier: its wallet has ${money(balance)} left, not enough for the freight. ` +
         "AllBoutiqs has been told to recharge it. Nothing was booked - press Ship Now again once that's done.",
