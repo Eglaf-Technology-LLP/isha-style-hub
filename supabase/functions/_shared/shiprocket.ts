@@ -786,9 +786,10 @@ export async function bookForwardShipment(
     // The whole answer, to see why (its error_message alone can be as vague
     // as "Save Eway Bill Detail Error").
     console.error("Shiprocket forward-shipment refused", params.channelOrderId, JSON.stringify(result));
-    // The wrapper may have made the order before failing (e.g. at the e-way
-    // bill step) - cancel it so a retry doesn't leave a stray NEW order.
-    await cancelOrphanedShiprocketOrder(supabase, toIntOrNull(result.payload?.order_id ?? result.order_id));
+    // The wrapper may have made the order - even assigned the courier - before
+    // failing (e.g. at the e-way bill step): cancel it so a retry doesn't
+    // leave a stray order, or freight taken for a parcel that never goes.
+    await cancelRefusedBooking(supabase, result, params.channelOrderId);
     const reason = result.payload?.error_message || result.message || "Shiprocket rejected the shipment request";
     if (params.ewayBill && /eway/i.test(String(reason))) {
       const why =
@@ -810,7 +811,7 @@ export async function bookForwardShipment(
     // recording it showed "Courier assigned" with nothing booked. Cancel it
     // and say why instead, so Ship Now can simply be pressed again.
     console.error("Shiprocket forward-shipment assigned no courier", params.channelOrderId, JSON.stringify(result));
-    await cancelOrphanedShiprocketOrder(supabase, toIntOrNull(p.order_id));
+    await cancelRefusedBooking(supabase, result, params.channelOrderId);
     throw await noCourierError(supabase, p);
   }
   // The wrapper can come back with the AWB but no label - ask for it directly.
@@ -900,6 +901,59 @@ async function noCourierError(
     `Shiprocket didn't assign a courier to this parcel${reason ? ` (${reason})` : ""}. Nothing was booked - try again, or pick another courier.`,
     `No courier was assigned to this parcel${safeReason ? ` (${safeReason})` : ""}. Nothing was booked - try again, or pick another courier.`,
   );
+}
+
+// Undoes whatever a refused booking left on Shiprocket. Its reply can carry
+// only the shipment, not the order: 7 Dec 2026 (stage) the courier was
+// assigned (AWB 90763639385, freight taken from the wallet), the e-way bill
+// step then failed, the reply had no order_id - and nothing was cancelled.
+// So: the order id from the reply, else from its shipment, else cancel the
+// AWB itself. If an AWB is left that couldn't be cancelled, admins are told
+// to cancel it by hand (the parcel isn't in our records, so nobody would).
+async function cancelRefusedBooking(supabase: SupabaseClient, reply: any, reference: string) {
+  const p = reply?.payload ?? {};
+  let orderId = toIntOrNull(p.order_id ?? reply?.order_id);
+  const shipmentId = toIntOrNull(p.shipment_id ?? reply?.shipment_id);
+  const awb = String(p.awb_code ?? "").trim();
+  if (!orderId && shipmentId) {
+    try {
+      const shipment = await shiprocketRequest(supabase, `/shipments/${shipmentId}`);
+      orderId = toIntOrNull(shipment?.data?.order_id ?? shipment?.order_id);
+    } catch (e) {
+      console.error("cancelRefusedBooking: shipment lookup failed", shipmentId, errorMessage(e));
+    }
+  }
+  let cancelled = false;
+  if (orderId) {
+    try {
+      await shiprocketRequest(supabase, "/orders/cancel", { method: "POST", body: { ids: [orderId] } });
+      cancelled = true;
+    } catch (e) {
+      console.error("cancelRefusedBooking: order cancel failed", orderId, errorMessage(e));
+    }
+  }
+  if (!cancelled && awb) {
+    try {
+      await shiprocketRequest(supabase, "/orders/cancel/shipment/awbs", { method: "POST", body: { awbs: [awb] } });
+      cancelled = true;
+    } catch (e) {
+      console.error("cancelRefusedBooking: AWB cancel failed", awb, errorMessage(e));
+    }
+  }
+  if (!cancelled && awb) {
+    try {
+      await notifyAllAdmins(supabase, {
+        type: "shiprocket_booking_left_open",
+        title: "Cancel a half-made courier booking",
+        body:
+          `A booking (${reference}) was refused after Shiprocket had assigned AWB ${awb}, and it couldn't be cancelled automatically. ` +
+          "Cancel that AWB in Shiprocket, or its freight stays taken from the wallet.",
+        link: "/admin?tab=orders",
+      });
+    } catch (e) {
+      console.error("cancelRefusedBooking: telling admins failed", errorMessage(e));
+    }
+  }
 }
 
 // A Shiprocket order exists but we failed to record it - cancel it back out
