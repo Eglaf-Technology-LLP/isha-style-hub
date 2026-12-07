@@ -14,6 +14,7 @@ import {
   cancelOrphanedShiprocketOrder,
   cancelBookingRow,
   Consignee,
+  courierOrderNumber,
   ForwardBookingItem,
   WarehouseRow,
   PICKUP_SKIPPED_NOTE,
@@ -345,13 +346,14 @@ async function ratesFor(supabase: Db, plan: ParcelPlan) {
 async function bookFromWarehouse(
   supabase: Db,
   plan: ParcelPlan,
-  channelPrefix: string,
+  // The customer's order: its number starts the label's Order#.
+  orderId: string,
   courierId: number | null,
   row: Record<string, unknown>,
   ewayBill: ShiprocketEwayBill | null = null,
 ) {
   const pickup = await ensureWarehousePickupLocation(supabase, plan.warehouse);
-  const channelOrderId = `${channelPrefix}-${Date.now()}`;
+  const channelOrderId = courierOrderNumber(orderId);
   const booking = await bookForwardShipment(supabase, {
     channelOrderId,
     orderDate: plan.orderDate,
@@ -670,7 +672,7 @@ Deno.serve(async (req) => {
         const shipment = await bookFromWarehouse(
           supabase,
           plan,
-          dispatch.id,
+          dispatch.order_id,
           body.courier_id ?? null,
           {
             shipment_type: "warehouse_to_customer",
@@ -722,7 +724,7 @@ Deno.serve(async (req) => {
         const shipment = await bookFromWarehouse(
           supabase,
           plan,
-          sendBack.id,
+          sendBack.order_id,
           body.courier_id ?? null,
           {
             shipment_type: "warehouse_to_boutique",

@@ -14,6 +14,7 @@ import {
   bookedCourierCost,
   cancelOrphanedShiprocketOrder,
   Consignee,
+  courierOrderNumber,
   PICKUP_SKIPPED_NOTE,
 } from "../_shared/shiprocket.ts";
 import { getWarehouse, PARCEL_DEFAULTS, toShiprocketItems, warehouseConsignee } from "../_shared/warehouse.ts";
@@ -287,17 +288,22 @@ Deno.serve(async (req) => {
     // on a retry after a cancellation returned the SAME stale cancelled
     // order (still bound to whatever pickup location it originally had)
     // instead of creating a genuinely fresh one, silently defeating a
-    // pickup-address fix that should have applied. Unique per attempt.
-    const channelOrderId = isReplacement
-      ? `${return_request_id}-RP-${Date.now()}`
-      : `${vendorOrder.id}-${Date.now()}`;
+    // pickup-address fix that should have applied. Unique per attempt, and
+    // since 7 Dec 2026 it starts with our order number (the label's Order#).
+    const channelOrderId = courierOrderNumber(order.id);
 
     const booking = await bookForwardShipment(supabase, {
       channelOrderId,
       orderDate: order.created_at,
       pickupLocationName: pickupLocation.name,
       consignee,
-      items: lines.map((l) => ({ name: l.name, sku: l.sku, units: l.quantity, selling_price: l.price })),
+      items: lines.map((l) => ({
+        name: l.name,
+        sku: l.sku,
+        units: l.quantity,
+        selling_price: l.price,
+        productId: l.product_id ?? null,
+      })),
       cod: isCod,
       subTotal,
       // On the warehouse route the customer's delivery charge belongs to the

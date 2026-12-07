@@ -596,6 +596,56 @@ export interface ForwardBookingItem {
   sku: string;
   units: number;
   selling_price: number;
+  // The product, for its HSN code on the label.
+  productId: string | null;
+}
+
+// Each product's HSN code: its category's, the same one the tax invoice
+// uses. Products whose category has none are left out.
+export async function productHsnCodes(
+  supabase: SupabaseClient,
+  productIds: (string | null | undefined)[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(productIds.filter((id): id is string => !!id))];
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase.from("products").select("id, categories(hsn_codes(code))").in("id", ids);
+  if (error) throw error;
+  const codes = new Map<string, string>();
+  for (const p of (data ?? []) as any[]) {
+    const code = p.categories?.hsn_codes?.code;
+    if (code) codes.set(String(p.id), String(code));
+  }
+  return codes;
+}
+
+// The HSN code of every line, in order - the label always carries one
+// (client, 7 Dec 2026: box 6, HSN, was empty on a label). A product without
+// one stops the booking before anything reaches the courier, naming the
+// product, as the tax invoice does.
+export async function requireHsnCodes(
+  supabase: SupabaseClient,
+  lines: { productId: string | null; name: string }[],
+): Promise<string[]> {
+  const codes = await productHsnCodes(supabase, lines.map((l) => l.productId));
+  const missing = [...new Set(lines.filter((l) => !l.productId || !codes.has(l.productId)).map((l) => `"${l.name}"`))];
+  if (missing.length) {
+    const names = missing.join(", ");
+    throw new CourierError(
+      `No HSN code for ${names} - set it on the product's category in Admin > Categories, then book again`,
+      `${names} can't be booked yet: AllBoutiqs needs to add its HSN code. Please contact AllBoutiqs.`,
+    );
+  }
+  return lines.map((l) => codes.get(l.productId!)!);
+}
+
+// The Order# on the courier label: our order number as customers and admins
+// see it (#0805D610, sent without the #), then a short code for this booking
+// (client, 7 Dec 2026: it showed a ~50-character id). Shiprocket treats the
+// number as the booking's key - sending one again returns the earlier, maybe
+// cancelled, order instead of making a new one - so each booking (every leg,
+// every boutique part, every retry) needs its own: "0805D610-K3Z9Q".
+export function courierOrderNumber(orderId: string): string {
+  return `${orderId.slice(0, 8).toUpperCase()}-${Date.now().toString(36).slice(-5).toUpperCase()}`;
 }
 
 // An e-way bill as Shiprocket takes it with a booking: with ewaybill_no it
@@ -651,6 +701,7 @@ export async function bookForwardShipment(
 ): Promise<ForwardBookingResult> {
   const a = params.consignee.address;
   const requestPickup = !pickupSkipped();
+  const hsnCodes = await requireHsnCodes(supabase, params.items);
   const result = await shiprocketRequest(supabase, "/shipments/create/forward-shipment", {
     method: "POST",
     body: {
@@ -673,11 +724,11 @@ export async function bookForwardShipment(
       billing_email: params.consignee.email,
       billing_phone: params.consignee.phone,
       shipping_is_billing: "1",
-      order_items: params.items.map((i) => ({
+      order_items: params.items.map((i, idx) => ({
         name: i.name,
         sku: i.sku,
         units: i.units,
-        hsn: "",
+        hsn: hsnCodes[idx],
         selling_price: i.selling_price,
         discount: "0",
         tax: "0",
