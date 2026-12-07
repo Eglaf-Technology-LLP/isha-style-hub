@@ -697,6 +697,11 @@ export async function bookForwardShipment(
     // warehouse parcel holding several boutiques' parts sends the first (all
     // printed copies go in the parcel - see the packing slip).
     ewayBill?: ShiprocketEwayBill | null;
+    // Our tax invoice number, for the label's "Invoice No." in place of
+    // Shiprocket's own series ("Retail00028") (client, 7 Dec 2026). A parcel
+    // holding several boutiques' parts sends the first part's, like the
+    // e-way bill. Unset = Shiprocket's own number stays.
+    invoiceNumber?: string | null;
   },
 ): Promise<ForwardBookingResult> {
   const a = params.consignee.address;
@@ -749,6 +754,7 @@ export async function bookForwardShipment(
             ewaybill_invoice: params.ewayBill.invoice,
           }
         : {}),
+      ...(params.invoiceNumber ? { invoice_number: params.invoiceNumber } : {}),
     },
   });
 

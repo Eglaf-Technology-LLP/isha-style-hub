@@ -89,6 +89,8 @@ interface ParcelPlan {
   shippingCharges: number;
   totalDiscount: number;
   orderDate: string;
+  // Our tax invoice number for the label (customer parcels only).
+  invoiceNumber?: string | null;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -124,6 +126,9 @@ async function loadDispatchPlan(supabase: Db, dispatchId: string) {
   let totalDiscount = 0;
   let leadVendorOrderId: string | null = null;
   let vendorOrderIds: string[] = [];
+  // The label's "Invoice No.": the first boutique part's tax invoice (issued
+  // when it left the boutique). None yet = Shiprocket's own number.
+  let invoiceNumber: string | null = null;
   // Per boutique part: the goods in this parcel, for its e-way bill (null =
   // the whole part).
   const movedByPart = new Map<string, { order_item_id: string; quantity: number }[] | null>();
@@ -137,6 +142,12 @@ async function loadDispatchPlan(supabase: Db, dispatchId: string) {
     if (!vendorOrders?.length) throw new ActionError("This parcel is empty");
     leadVendorOrderId = vendorOrders[0].id;
     vendorOrderIds = vendorOrders.map((v) => v.id);
+    const { data: leadInvoice } = await supabase
+      .from("invoices")
+      .select("invoice_number")
+      .eq("vendor_order_id", leadVendorOrderId)
+      .maybeSingle();
+    invoiceNumber = leadInvoice?.invoice_number ?? null;
     for (const id of vendorOrderIds) movedByPart.set(id, null);
     const { data: lines } = await supabase
       .from("order_items")
@@ -213,6 +224,7 @@ async function loadDispatchPlan(supabase: Db, dispatchId: string) {
     shippingCharges,
     totalDiscount,
     orderDate: order.created_at,
+    invoiceNumber,
   };
   // One e-way bill per boutique part over the limit, on a delivery challan
   // from the warehouse (an exchange / failed return carries only its items).
@@ -370,6 +382,7 @@ async function bookFromWarehouse(
     heightCm: plan.heightCm,
     courierId,
     ewayBill,
+    invoiceNumber: plan.invoiceNumber ?? null,
   });
   const courierCost = await bookedCourierCost(supabase, {
     pickupPincode: plan.warehouse.address.pincode ?? "",
