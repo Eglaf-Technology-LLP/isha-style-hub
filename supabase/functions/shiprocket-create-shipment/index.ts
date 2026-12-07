@@ -17,7 +17,7 @@ import {
   courierOrderNumber,
   PICKUP_SKIPPED_NOTE,
 } from "../_shared/shiprocket.ts";
-import { getWarehouse, PARCEL_DEFAULTS, toShiprocketItems, warehouseConsignee } from "../_shared/warehouse.ts";
+import { computeParcelSize, getWarehouse, toShiprocketItems, warehouseConsignee } from "../_shared/warehouse.ts";
 import { ensureInvoice, InvoiceError } from "../_shared/invoice.ts";
 import {
   EwayBill,
@@ -232,6 +232,8 @@ Deno.serve(async (req) => {
     }
 
     const weightKg = await computeTotalWeightKg(supabase, lines);
+    // The box: its products' parcel sizes (the default box where left blank).
+    const size = await computeParcelSize(supabase, lines);
     const pickupLocation = await ensurePickupLocation(supabase, vendor as any);
     const warehouse = viaWarehouse ? await getWarehouse(supabase, order.warehouse_id) : null;
 
@@ -313,9 +315,9 @@ Deno.serve(async (req) => {
       shippingCharges: warehouse || isReplacement ? 0 : Number(vendorOrder.shipping_cost),
       totalDiscount: 0,
       weightKg,
-      lengthCm: PARCEL_DEFAULTS.lengthCm,
-      breadthCm: PARCEL_DEFAULTS.breadthCm,
-      heightCm: PARCEL_DEFAULTS.heightCm,
+      lengthCm: size.lengthCm,
+      breadthCm: size.breadthCm,
+      heightCm: size.heightCm,
       courierId: courier_id ?? null,
       ewayBill: shiprocketEwayBill,
       invoiceNumber,
@@ -331,6 +333,7 @@ Deno.serve(async (req) => {
       courierId: booking.courierId,
       // The booking's sub_total: the cost then includes Shiprocket's coverage.
       declaredValue: subTotal,
+      size,
     });
 
     const { data: shipment, error: insertErr } = await supabase

@@ -20,7 +20,16 @@ import {
   PICKUP_SKIPPED_NOTE,
   ShiprocketEwayBill,
 } from "../_shared/shiprocket.ts";
-import { addWorkingDays, getWarehouse, istToday, loadHolidays, loadWarehouseSettings, PARCEL_DEFAULTS, toShiprocketItems } from "../_shared/warehouse.ts";
+import {
+  addWorkingDays,
+  computeParcelSize,
+  getWarehouse,
+  istToday,
+  loadHolidays,
+  loadWarehouseSettings,
+  PARCEL_DEFAULTS,
+  toShiprocketItems,
+} from "../_shared/warehouse.ts";
 import {
   CHARGE_FREE_RETURN_REASONS,
   loadRefundCharge,
@@ -315,9 +324,8 @@ async function loadSendBackPlan(supabase: Db, sendBackId: string) {
     },
     items,
     weightKg: await computeTotalWeightKg(supabase, lines),
-    lengthCm: PARCEL_DEFAULTS.lengthCm,
-    breadthCm: PARCEL_DEFAULTS.breadthCm,
-    heightCm: PARCEL_DEFAULTS.heightCm,
+    // Back in the boutique's own pieces' sizes.
+    ...(await computeParcelSize(supabase, lines)),
     cod: false,
     subTotal: items.reduce((sum, i) => sum + i.selling_price * i.units, 0),
     shippingCharges: 0,
@@ -352,6 +360,7 @@ async function ratesFor(supabase: Db, plan: ParcelPlan) {
     // The parcel's value as the booking sends it: Shiprocket's coverage
     // charge is a share of it, so the courier picker shows the real fare.
     declaredValue: plan.subTotal,
+    size: plan,
   });
 }
 
@@ -391,6 +400,7 @@ async function bookFromWarehouse(
     weightKg: plan.weightKg,
     courierId: booking.courierId,
     declaredValue: plan.subTotal,
+    size: plan,
   });
   const { data: shipment, error } = await supabase
     .from("shipments")

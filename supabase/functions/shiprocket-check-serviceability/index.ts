@@ -9,7 +9,7 @@ import {
   checkCourierServiceability,
   courierErrorFor,
 } from "../_shared/shiprocket.ts";
-import { getWarehouse } from "../_shared/warehouse.ts";
+import { computeParcelSize, getWarehouse } from "../_shared/warehouse.ts";
 import { ewayBillPreview } from "../_shared/ewayBill.ts";
 
 // Step 1 of "Ship Now": before booking anything, show the vendor which
@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
 
     const isCod = !warehouse && order.payment_method === "cod";
     const weightKg = await computeTotalWeightKg(supabase, parcelItems);
+    // The box the booking will send (its products' parcel sizes).
+    const size = await computeParcelSize(supabase, parcelItems);
     // The parcel's value, as the booking sends it (shiprocket-create-shipment's
     // subTotal): Shiprocket's coverage charge is a share of it.
     const declaredValue = return_request_id
@@ -102,6 +104,7 @@ Deno.serve(async (req) => {
       cod: isCod,
       weightKg,
       declaredValue,
+      size,
     });
 
     if (couriers.length === 0) {
