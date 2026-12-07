@@ -248,13 +248,15 @@ Deno.serve(async (req) => {
       ? lines.reduce((sum, l) => sum + l.price * l.quantity, 0)
       : Number(vendorOrder.subtotal);
 
+    // Its number goes on the courier label as "Invoice No.".
+    let invoiceNumber: string | null = null;
     if (!isReplacement) {
       // Dated the day the goods leave (unless an e-way bill needed it when the
       // order was placed). A problem with it only stops the booking when an
       // e-way bill needs it (below); otherwise it can still be issued later,
       // on first view.
       try {
-        await ensureInvoice(supabase, vendorOrder.id);
+        invoiceNumber = (await ensureInvoice(supabase, vendorOrder.id)).invoice?.invoice_number ?? null;
       } catch (e) {
         console.error("shiprocket-create-shipment: invoice not issued", errorMessage(e));
       }
@@ -316,6 +318,7 @@ Deno.serve(async (req) => {
       heightCm: PARCEL_DEFAULTS.heightCm,
       courierId: courier_id ?? null,
       ewayBill: shiprocketEwayBill,
+      invoiceNumber,
     });
 
     const courierCost = await bookedCourierCost(supabase, {
