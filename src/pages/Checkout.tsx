@@ -661,18 +661,23 @@ export default function Checkout() {
   const codOffMadeToOrder = [...new Set(items.filter((i) => i.soldOutTerms).map((i) => i.productName))];
   const codDisabled =
     codOffVendors.length > 0 || codOffProducts.length > 0 || codOffMadeToOrder.length > 0 || codOffAtPin;
-  const codUnavailableReason = codDisabled
-    ? [
-        codOffMadeToOrder.length > 0 &&
-          `Cash on Delivery isn't available for made-to-order pieces (${codOffMadeToOrder.map((n) => `"${n}"`).join(", ")}) - please pay online`,
-        codOffAtPin && "Cash on Delivery isn't available for this PIN code",
-        codOffProducts.length > 0 &&
-          `Cash on Delivery isn't available for ${codOffProducts.map((n) => `"${n}"`).join(", ")}`,
-        codOffVendors.length > 0 && `${codOffVendors.join(", ")} ${codOffVendors.length > 1 ? "don't" : "doesn't"} offer Cash on Delivery`,
-      ]
-        .filter(Boolean)
-        .join(". ") + "."
-    : null;
+  // A product whose listing has Cash on Delivery off gets no line of its own
+  // (client, 7 Dec 2026): the option just isn't there. Only when online
+  // payment is out too does the customer get a plain "not available" line,
+  // so they know why neither way works.
+  const codReasons = [
+    codOffMadeToOrder.length > 0 &&
+      `Cash on Delivery isn't available for made-to-order pieces (${codOffMadeToOrder.map((n) => `"${n}"`).join(", ")}) - please pay online`,
+    codOffAtPin && "Cash on Delivery isn't available for this PIN code",
+    codOffVendors.length > 0 && `${codOffVendors.join(", ")} ${codOffVendors.length > 1 ? "don't" : "doesn't"} offer Cash on Delivery`,
+  ].filter(Boolean);
+  const codUnavailableReason = !codDisabled
+    ? null
+    : codReasons.length > 0
+      ? codReasons.join(". ") + "."
+      : onlineUnavailable
+        ? "Cash on Delivery isn't available for this order."
+        : null;
 
   // Card EMI has a minimum order value per bank plan; cardless EMI and Pay
   // Later are checked by Razorpay itself on the next step.
@@ -1823,7 +1828,7 @@ export default function Checkout() {
                         : "Please pay online."}
                   </p>
                 )}
-                {aboveOnlineMaximum && !codUnavailableReason && (
+                {aboveOnlineMaximum && !codDisabled && (
                   <p className="text-sm text-muted-foreground">
                     Online payment is limited to {formatINR(MAX_ONLINE_PAYMENT_AMOUNT)} per order. Pay by Cash on Delivery, or split the cart into smaller orders.
                   </p>
