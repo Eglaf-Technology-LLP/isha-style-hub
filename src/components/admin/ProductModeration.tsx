@@ -20,7 +20,8 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Loader2, CheckCircle2, XCircle, ImageOff } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, ImageOff, Eye } from "lucide-react";
+import { ProductViewDialog } from "./ProductViewDialog";
 import { toast } from "sonner";
 import { aiContentLabel } from "@/lib/aiContent";
 import { useSignedOriginalUrls } from "@/lib/productOriginals";
@@ -92,6 +93,8 @@ export function ProductModeration() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  // The product open in the read-only View dialog.
+  const [viewing, setViewing] = useState<ModeratedProduct | null>(null);
 
   useEffect(() => {
     setSelected(new Set());
@@ -377,6 +380,9 @@ export function ProductModeration() {
                   <Badge variant="outline" className="capitalize flex-shrink-0">
                     {p.approval_status.replace("_", " ")}
                   </Badge>
+                  <Button size="sm" variant="outline" onClick={() => setViewing(p)} className="flex-shrink-0">
+                    <Eye className="h-4 w-4 mr-1" /> View
+                  </Button>
                   {p.approval_status === "pending_review" && (
                     <div className="flex gap-1 flex-shrink-0">
                       <Button
@@ -406,6 +412,12 @@ export function ProductModeration() {
           </div>
         )}
       </CardContent>
+
+      <ProductViewDialog
+        productId={viewing?.id ?? null}
+        vendorName={viewing?.vendors?.name}
+        onOpenChange={(o) => !o && setViewing(null)}
+      />
 
       <Dialog open={!!rejecting} onOpenChange={(o) => !o && !rejectingBusy && setRejecting(null)}>
         <DialogContent>
