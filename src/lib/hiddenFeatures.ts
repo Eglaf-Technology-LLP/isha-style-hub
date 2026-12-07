@@ -44,6 +44,12 @@ export const GIFT_CARDS_TAB_ENABLED = false;
 // further down still show, and a super admin still sees the status.
 export const VENDOR_DETAILS_PAYOUT_STATUS_ENABLED = false;
 
+// Admin > Vendors > View: the "Cash on Delivery" and "Returns" switches under
+// Fees & Policies. Off since 2026-12-07 (client): every boutique has both on.
+// While false, Save leaves the boutique's saved values as they are; a super
+// admin still sees and can change them.
+export const VENDOR_DETAILS_COD_RETURNS_ENABLED = false;
+
 // Admin > Disputes tab.
 export const DISPUTES_TAB_ENABLED = false;
 
