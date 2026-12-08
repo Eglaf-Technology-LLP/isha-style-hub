@@ -172,6 +172,15 @@ const STATUS_MAP: Record<string, CoarseStatus> = {
   "CANCELED": { shipmentStatus: "cancelled", vendorOrderStatus: null },
   "CANCELLED": { shipmentStatus: "cancelled", vendorOrderStatus: null },
   "RETURN PENDING": { shipmentStatus: "pending", vendorOrderStatus: null },
+  // A reverse pickup (customer return) reports its own "RETURN ..." strings,
+  // not the forward ones (seen on stage, Dec 2026: "RETURN IN TRANSIT",
+  // "RETURN DELIVERED"). Unmapped, "RETURN DELIVERED" fell to the in_transit
+  // default and the return never reached at_warehouse, so the warehouse had
+  // no Confirm receipt button. No boutique order status on these legs.
+  "RETURN PICKED UP": { shipmentStatus: "picked_up", vendorOrderStatus: null },
+  "RETURN IN TRANSIT": { shipmentStatus: "in_transit", vendorOrderStatus: null },
+  "RETURN OUT FOR DELIVERY": { shipmentStatus: "out_for_delivery", vendorOrderStatus: null },
+  "RETURN DELIVERED": { shipmentStatus: "delivered", vendorOrderStatus: null },
   "LOST": { shipmentStatus: "lost", vendorOrderStatus: null },
 };
 
