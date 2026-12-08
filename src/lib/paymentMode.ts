@@ -1,5 +1,9 @@
 import { formatINR } from './format';
-import { REFUND_STATE_LABEL, RefundSummary } from './orderRefunds';
+import {
+  REFUND_PROCESSING_NOTE,
+  REFUND_STATE_LABEL,
+  RefundSummary,
+} from './orderRefunds';
 
 // How the customer paid - the website's src/lib/paymentMode.ts (client, 24
 // Nov 2026): "Paid by UPI / Card / Card EMI / Netbanking"; Cash on Delivery
@@ -76,31 +80,28 @@ export function orderPaymentLine(
 // OrderHistory.tsx). A cancelled order doesn't read "Payment: Pending" (COD
 // that will never be collected) or "Paid" (a refund is under way);
 // otherwise it says how the order was paid - "Paid by UPI", or "Cash on
-// Delivery" until the courier collects the cash.
+// Delivery" until the courier collects the cash. note: the line under the
+// pills ("Refund within 5-7 working days..." while the refund is processing).
 export function paymentPill(
   o: PaymentModeOrder & { payment_status: string; order_status: string },
   // The order's refunds (src/lib/orderRefunds.ts). A cancelled order's pill
   // follows them (client, 27 Nov 2026; website 4b0e1ed): one credited to the
   // AllBoutiqs Wallet is "Refunded" at once though the payment stays "paid".
   refunds?: RefundSummary | null,
-): { text: string; tone: 'done' | 'progress' | 'stopped' } {
+): { text: string; tone: 'done' | 'progress' | 'stopped'; note?: string } {
+  const processing = {
+    text: `Payment: ${REFUND_STATE_LABEL.processing}`,
+    tone: 'progress' as const,
+    note: REFUND_PROCESSING_NOTE,
+  };
   if (o.order_status === 'cancelled' && refunds) {
-    const refunded = refunds.state === 'refunded';
-    return {
-      text: `Payment: ${
-        REFUND_STATE_LABEL[refunded ? 'refunded' : 'processing']
-      }`,
-      tone: refunded ? 'done' : 'progress',
-    };
+    if (refunds.state !== 'refunded') return processing;
+    return { text: `Payment: ${REFUND_STATE_LABEL.refunded}`, tone: 'done' };
   }
   if (o.order_status === 'cancelled' && o.payment_status !== 'refunded') {
     if (o.payment_method === 'cod')
       return { text: 'Payment: Not Required', tone: 'stopped' };
-    if (o.payment_status === 'paid')
-      return {
-        text: `Payment: ${REFUND_STATE_LABEL.processing}`,
-        tone: 'progress',
-      };
+    if (o.payment_status === 'paid') return processing;
   }
   if (o.payment_method === 'cod' && o.payment_status === 'pending')
     return { text: 'Cash on Delivery', tone: 'progress' };

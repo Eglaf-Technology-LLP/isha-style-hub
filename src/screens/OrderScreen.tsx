@@ -86,7 +86,7 @@ export default function OrderScreen() {
   // cancelled order follows them (website 4b0e1ed).
   const { data: refunds } = useOrderRefunds(id ? [id] : []);
   // Product value / customisation / GST, as checkout showed them.
-  const splitGoods = useGoodsSplitter(true);
+  const splitGoods = useGoodsSplitter();
   const o = orders?.find(x => x.id === id);
   const [sheet, setSheet] = useState<
     'cancel' | 'reorder' | 'return' | 'problem' | null
@@ -167,6 +167,7 @@ export default function OrderScreen() {
               {pay.text}
             </Text>
           </View>
+          {pay.note ? <Sans style={styles.meta}>{pay.note}</Sans> : null}
           <Sans style={styles.meta}>
             Placed on {formatDateTimeInWords(o.created_at)}
           </Sans>
@@ -584,7 +585,7 @@ function PartPapers({
     ? issued
       ? 'ready'
       : 'none'
-    : invoiceState(order.payment_status, part.status);
+    : invoiceState(order.payment_status, order.payment_method, part.status);
   return (
     <>
       {inv !== 'none' ? (
@@ -600,7 +601,7 @@ function PartPapers({
           <Text style={[styles.invoiceText, inv !== 'ready' && styles.muted]}>
             {inv === 'ready'
               ? `Tax invoice${label}`
-              : 'Invoice available once shipped'}
+              : 'Invoice available once paid'}
           </Text>
         </Touch>
       ) : null}

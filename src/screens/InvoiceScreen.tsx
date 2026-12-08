@@ -112,6 +112,10 @@ export default function InvoiceScreen() {
   >([]);
   // How the customer paid ("UPI", "Cash on Delivery") - from the server.
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
+  // A Cash on Delivery order - said in large type on the invoice (client,
+  // 8 Dec 2026; website f885b24). From the server; "Cash on Delivery" mode
+  // before it sent it.
+  const [cashOnDelivery, setCashOnDelivery] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -131,6 +135,9 @@ export default function InvoiceScreen() {
         setLines(data.lines ?? []);
         setEwb(data.eway_bills ?? []);
         setPaymentMode(data.payment_mode ?? null);
+        setCashOnDelivery(
+          data.cash_on_delivery ?? data.payment_mode === 'Cash on Delivery',
+        );
       });
   }, [id]);
 
@@ -147,6 +154,9 @@ export default function InvoiceScreen() {
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.card}>
             <Serif style={styles.title}>Tax Invoice</Serif>
+            {cashOnDelivery ? (
+              <Text style={styles.codBox}>CASH ON DELIVERY ORDER</Text>
+            ) : null}
             <Row label="Invoice no." value={invoice.invoice_number} />
             <Row
               label="Invoice date"
@@ -274,6 +284,12 @@ export default function InvoiceScreen() {
             <View style={styles.rule} />
             <Row label="Total" value={money(invoice.total)} strong />
             <Sans style={styles.words}>{amountInWords(invoice.total)}</Sans>
+            {cashOnDelivery ? (
+              <Text style={[styles.strong, styles.codPaid]}>
+                Payment: Cash on Delivery, paid in cash when the order is
+                delivered
+              </Text>
+            ) : null}
           </View>
           <View style={styles.card}>
             <Text style={styles.footStrong}>
@@ -335,6 +351,19 @@ const styles = StyleSheet.create({
   },
   card: { backgroundColor: colors.ivory, padding: 16, marginBottom: 8 },
   title: { fontSize: 24, marginBottom: 10 },
+  codBox: {
+    alignSelf: 'flex-start',
+    borderWidth: 2,
+    borderColor: colors.foreground,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginBottom: 10,
+    fontFamily: fonts.sansSemi,
+    fontSize: 14,
+    letterSpacing: 0.6,
+    color: colors.foreground,
+  },
+  codPaid: { marginTop: 8, textAlign: 'right' },
   head: { color: colors.foreground, marginBottom: 6 },
   gapTop: { marginTop: 16 },
   strong: { fontFamily: fonts.sansSemi, color: colors.foreground },

@@ -92,8 +92,8 @@ export default function OrdersScreen() {
           )
         }
         renderItem={({ item: o }) => {
-          // Where it is ("Waiting for boutique confirmation" until the
-          // boutique accepts) and how it was paid ("Paid by UPI").
+          // Where it is ("Order placed" until the boutique confirms, then
+          // "Being prepared" and on) and how it was paid ("Paid by UPI").
           const label = orderStatus(o);
           const pay = paymentPill(o, summariseRefunds(refunds?.get(o.id)));
           const first = o.items[0];
@@ -129,6 +129,7 @@ export default function OrdersScreen() {
                     </Text>
                   ))}
                 </View>
+                {pay.note ? <Text style={styles.meta}>{pay.note}</Text> : null}
                 <Text style={styles.name} numberOfLines={1}>
                   {first?.product_title}
                   {o.items.length > 1 ? ` + ${o.items.length - 1} more` : ''}

@@ -1,7 +1,9 @@
 // The customer's order tracker - the website's src/lib/orderStatus.ts
 // (Live-Vendor a4e8e67): our own vendor_orders.status progression mapped to
-// friendly steps, each with its date and time (client, 24 Nov 2026). Until
-// the boutique accepts, the order reads "Waiting for boutique confirmation".
+// friendly steps, each with its date and time (client, 24 Nov 2026). The
+// customer never sees the boutique in a status (client, 8 Dec 2026; website
+// ae9d194): "Order placed" until the boutique confirms, "Being prepared" from
+// its confirmation.
 
 export interface ShipmentTimestamps {
   created_at: string | null;
@@ -16,7 +18,6 @@ export type TimelineStageState = 'complete' | 'current' | 'upcoming';
 export interface TimelineStage {
   key:
     | 'placed'
-    | 'confirmed'
     | 'preparing'
     | 'quality_check'
     | 'shipped'
@@ -29,8 +30,8 @@ export interface TimelineStage {
 
 export interface OrderTimeline {
   kind: 'progress' | 'cancelled' | 'returned';
-  // Where the order is now, for the status pill: "Waiting for boutique
-  // confirmation" until the boutique accepts, then the current step's label.
+  // Where the order is now, for the status pill: the current step's label,
+  // the same on Orders and the order page.
   currentLabel: string;
   stages: TimelineStage[];
   isNdr: boolean;
@@ -40,14 +41,9 @@ export interface OrderTimeline {
   note?: string | null;
 }
 
-// Until the boutique accepts, the order is placed but not yet confirmed
-// (client, 24 Nov 2026 - it used to read "Being prepared" straight after
-// payment).
-export const AWAITING_CONFIRMATION_LABEL = 'Waiting for boutique confirmation';
-
 const STAGE_DEFS: { key: TimelineStage['key']; label: string }[] = [
   { key: 'placed', label: 'Order placed' },
-  { key: 'confirmed', label: 'Confirmed by boutique' },
+  { key: 'preparing', label: 'Being prepared' },
   { key: 'shipped', label: 'Shipped' },
   { key: 'out_for_delivery', label: 'Out for delivery' },
   { key: 'delivered', label: 'Delivered' },
@@ -55,7 +51,8 @@ const STAGE_DEFS: { key: TimelineStage['key']; label: string }[] = [
 
 const CANCELLED_LABEL = 'Cancelled';
 
-// "processing" is the same step as "confirmed" for the customer; "ndr" (a
+// "processing" is the same step as "confirmed" (Being prepared) for the
+// customer; "ndr" (a
 // failed delivery attempt) stays at "out_for_delivery" with a warning.
 const STATUS_TO_STAGE_INDEX: Record<string, number> = {
   pending: 0,
@@ -104,7 +101,7 @@ export function buildOrderTimeline(
     switch (key) {
       case 'placed':
         return orderPlacedAt;
-      case 'confirmed':
+      case 'preparing':
         return input.confirmedAt ?? null;
       case 'shipped':
         return (
@@ -139,10 +136,7 @@ export function buildOrderTimeline(
 
   return {
     kind: 'progress',
-    currentLabel:
-      currentIndex === 0
-        ? AWAITING_CONFIRMATION_LABEL
-        : stages[currentIndex].label,
+    currentLabel: stages[currentIndex].label,
     stages,
     isNdr: vendorOrderStatus === 'ndr',
     estimatedDeliveryDate:
@@ -156,34 +150,36 @@ export function buildOrderTimeline(
 // ---------- warehouse route ----------
 //
 // The customer sees one parcel from AllBoutiqs, not one per boutique: a single
-// timeline for the whole order - Order placed -> Confirmed by boutique ->
-// Being prepared by the boutique -> At our quality-check centre -> Packed and
-// shipped -> Out for delivery -> Delivered, each with its date and time
-// (client, 24 Nov 2026). "Being prepared" starts when the boutique has
-// packed it and booked the courier to our centre (Ship Now).
+// timeline for the whole order - Order placed -> Being prepared -> At our
+// quality-check centre -> Packed and shipped -> Out for delivery ->
+// Delivered, each with its date and time (client, 24 Nov 2026). "Order
+// placed" until the boutique confirms; "Being prepared" from its
+// confirmation (client, 8 Dec 2026: no boutique wording for the customer).
 
 const WAREHOUSE_STAGE_DEFS: { key: TimelineStage['key']; label: string }[] = [
   { key: 'placed', label: 'Order placed' },
-  { key: 'confirmed', label: 'Confirmed by boutique' },
-  { key: 'preparing', label: 'Being prepared by the boutique' },
+  { key: 'preparing', label: 'Being prepared' },
   { key: 'quality_check', label: 'At our quality-check centre' },
   { key: 'shipped', label: 'Packed and shipped' },
   { key: 'out_for_delivery', label: 'Out for delivery' },
   { key: 'delivered', label: 'Delivered' },
 ];
 const LAST_WAREHOUSE_STAGE = WAREHOUSE_STAGE_DEFS.length - 1;
+const WAREHOUSE_SHIPPED_STAGE = WAREHOUSE_STAGE_DEFS.findIndex(
+  d => d.key === 'shipped',
+);
 
 const WAREHOUSE_STATUS_TO_STAGE_INDEX: Record<string, number> = {
   pending: 0,
   confirmed: 1,
-  processing: 2,
-  in_transit_to_warehouse: 2,
-  at_warehouse: 3,
-  qc_failed: 3,
-  shipped: 4,
-  out_for_delivery: 5,
-  ndr: 5,
-  delivered: 6,
+  processing: 1,
+  in_transit_to_warehouse: 1,
+  at_warehouse: 2,
+  qc_failed: 2,
+  shipped: 3,
+  out_for_delivery: 4,
+  ndr: 4,
+  delivered: 5,
 };
 
 export interface WarehouseTimelinePart {
@@ -195,39 +191,10 @@ export interface WarehouseTimelinePart {
   confirmed_at?: string | null;
   out_for_delivery_at?: string | null;
   delivered_at?: string | null;
-  // When the boutique booked the courier to our centre (its shipment).
-  inbound_booked_at?: string | null;
 }
 
-// When the boutique booked the courier to our centre (Ship Now): its own
-// shipment there, not an exchange replacement's.
-export function inboundBookedAt(
-  shipments:
-    | {
-        shipment_type: string;
-        return_request_id?: string | null;
-        created_at: string | null;
-      }[]
-    | null
-    | undefined,
-): string | null {
-  return (
-    (shipments ?? [])
-      .filter(
-        s =>
-          s.shipment_type === 'to_warehouse' &&
-          !s.return_request_id &&
-          s.created_at,
-      )
-      .map(s => s.created_at as string)
-      .sort()[0] ?? null
-  );
-}
-
-// A confirmed part whose courier to our centre is booked is being prepared.
 function warehouseStageIndex(p: WarehouseTimelinePart): number {
-  const index = WAREHOUSE_STATUS_TO_STAGE_INDEX[p.status] ?? 0;
-  return p.status === 'confirmed' && p.inbound_booked_at ? 2 : index;
+  return WAREHOUSE_STATUS_TO_STAGE_INDEX[p.status] ?? 0;
 }
 
 export interface BuildWarehouseTimelineInput {
@@ -291,10 +258,8 @@ export function buildWarehouseOrderTimeline(
       case 'placed':
         return input.orderPlacedAt;
       // The order is as far as its last part: the latest time of each step.
-      case 'confirmed':
-        return latest(live.map(p => p.confirmed_at));
       case 'preparing':
-        return latest(live.map(p => p.inbound_booked_at));
+        return latest(live.map(p => p.confirmed_at));
       case 'quality_check':
         return latest(live.map(p => p.arrived_at_warehouse_at));
       case 'shipped':
@@ -332,10 +297,7 @@ export function buildWarehouseOrderTimeline(
   const parcelEtd = latest(parcels.map(s => s.estimated_delivery_date));
   return {
     kind: 'progress',
-    currentLabel:
-      currentIndex === 0
-        ? AWAITING_CONFIRMATION_LABEL
-        : stages[currentIndex].label,
+    currentLabel: stages[currentIndex].label,
     stages,
     isNdr: live.some(p => p.status === 'ndr'),
     estimatedDeliveryDate:
@@ -344,7 +306,7 @@ export function buildWarehouseOrderTimeline(
         : parcelEtd ?? input.orderEstimatedDeliveryDate,
     terminalAt: null,
     note:
-      furthest > currentIndex && furthest >= 4
+      furthest > currentIndex && furthest >= WAREHOUSE_SHIPPED_STAGE
         ? 'Part of your order is already on its way - the rest will follow in a separate parcel.'
         : null,
   };

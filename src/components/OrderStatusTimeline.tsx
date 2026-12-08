@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   Ban,
-  CheckCircle2,
   MapPin,
   Package,
   PackageCheck,
@@ -23,7 +22,6 @@ import { Sans } from './ui';
 
 const STAGE_ICONS: Record<TimelineStage['key'], typeof Package> = {
   placed: Package,
-  confirmed: CheckCircle2,
   preparing: Scissors,
   quality_check: ShieldCheck,
   shipped: Truck,

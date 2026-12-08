@@ -7,6 +7,7 @@ import { Address, normalizeState } from './account';
 import { useSession } from './auth';
 import { formatINR } from './format';
 import { customisationForOrder } from './customisation';
+import { orderNumber } from './orders';
 import { stockLinesFirst } from './cartSplit';
 import { CartItem, cartLineKey } from './stores';
 import { supabase } from './supabase';
@@ -865,7 +866,9 @@ export async function payOnline(
       currency: 'INR',
       order_id: razorpay.razorpayOrderId,
       name: 'AllBoutiqs',
-      description: `Order ${orderId.slice(0, 8)}`,
+      // One way everywhere: "Order #2A9947D7" (client, 8 Dec 2026; website
+      // 5e2079e).
+      description: `Order ${orderNumber(orderId)}`,
       prefill,
       // The storefront's maroon.
       theme: { color: '#7E3626' },

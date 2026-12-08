@@ -4,10 +4,8 @@ import type { CustomisationChoice } from './customisation';
 import { formatDateInWords, formatDateTimeInWords } from './dates';
 import { formatMoney } from './format';
 import {
-  AWAITING_CONFIRMATION_LABEL,
   buildOrderTimeline,
   buildWarehouseOrderTimeline,
-  inboundBookedAt,
   OrderTimeline,
   ShipmentTimestamps,
 } from './orderStatus';
@@ -72,11 +70,10 @@ export interface Shipment {
   shipping_cost: number | null;
   // Step times for the tracker (src/lib/orderStatus.ts): reached our centre,
   // boutique accepted and courier out for delivery (migration
-  // 20261124110000), boutique booked the courier to our centre.
+  // 20261124110000).
   arrived_at_warehouse_at: string | null;
   confirmed_at: string | null;
   out_for_delivery_at: string | null;
-  inbound_booked_at: string | null;
   // Direct route: the boutique's courier to the customer.
   forward: CourierShipment | null;
   // Warehouse route: the warehouse's parcel to the customer carrying it.
@@ -231,7 +228,6 @@ export function useMyOrders() {
             return {
               ...part,
               inParcel: !!parcel,
-              inbound_booked_at: inboundBookedAt(shipments),
               forward: forward ? courier(forward) : null,
               parcel,
             };
@@ -272,7 +268,6 @@ export function orderTracking(o: Order): OrderTracking {
               confirmed_at: s.confirmed_at,
               out_for_delivery_at: s.out_for_delivery_at,
               delivered_at: s.delivered_at,
-              inbound_booked_at: s.inbound_booked_at,
             })),
           })
         : null,
@@ -311,8 +306,8 @@ const reached = (t: OrderTimeline) =>
   t.stages.filter(st => st.state !== 'upcoming').length +
   (t.stages.every(st => st.state === 'complete') ? 1 : 0);
 
-// The status pill: "Waiting for boutique confirmation" until the boutique
-// accepts, then the tracker's step. With several boutique parts (the
+// The status pill: the tracker's step ("Order placed" until the boutique
+// confirms, then "Being prepared" and on). With several boutique parts (the
 // website shows no pill then) the least advanced part's step.
 export function orderStatus(
   o: Order,
@@ -327,7 +322,7 @@ export function orderStatus(
       .sort((x, y) => reached(x) - reached(y))[0] ??
     [...tracking.parts.values()].find(x => x.kind === 'returned') ??
     [...tracking.parts.values()][0];
-  if (!t) return { text: AWAITING_CONFIRMATION_LABEL, tone: 'progress' };
+  if (!t) return { text: 'Order placed', tone: 'progress' };
   return { text: t.currentLabel, tone: timelineTone(t) };
 }
 
@@ -568,21 +563,16 @@ export interface Refund {
 
 // ---------- invoice (generate-invoice) ----------
 
-// COD: the invoice exists once the goods are on their way (server checks too).
-const COD_INVOICE_STATUSES = [
-  'at_warehouse',
-  'shipped',
-  'out_for_delivery',
-  'delivered',
-  'ndr',
-];
+// Issued when the order is placed (client, 8 Dec 2026; website f885b24):
+// online and wallet orders once paid, Cash on Delivery straight away. The
+// server (generate-invoice) checks the same.
 export function invoiceState(
   paymentStatus: string,
+  paymentMethod: string,
   partStatus: string,
 ): 'none' | 'later' | 'ready' {
   if (partStatus === 'cancelled' || partStatus === 'qc_failed') return 'none';
-  if (paymentStatus !== 'paid' && !COD_INVOICE_STATUSES.includes(partStatus))
-    return 'later';
+  if (paymentStatus !== 'paid' && paymentMethod !== 'cod') return 'later';
   return 'ready';
 }
 

@@ -86,6 +86,15 @@ Shopper-side changes on the website are ported here by hand (the website is Reac
 
 Work that is still only on the stage branch, `Stage-allboutiqs.com-Main`, is ported too when the user asks for it. Brought up to date with it at **9b19d35 (2 Dec 2026)**: `git log origin/allboutiqs.com-Main..origin/Stage-allboutiqs.com-Main` lists what is stage-only. Ported from there: made to order only above the stock, with the bag's + stopping at the stock or stock + 10 (f3a5785, `src/lib/cartSplit.ts`), and older cancellations' refunds (bba75ba). Its migration `20261202110000_sold_out_split_stock_and_made_to_order.sql` is copied into `supabase/migrations`; the database the app talks to needs it before this build goes out (see below).
 
+Also ported from stage on 8 Dec 2026 (the website's commits of 7-8 Dec that a shopper sees):
+- Checkout: no "COD isn't available for <product>" or made-to-order line; Cash on Delivery simply isn't offered then (689763e, 35a928c). Only the PIN code or a boutique still gets a line. `src/screens/CheckoutScreen.tsx`
+- Order status words: "Order placed" until the boutique confirms, then "Being prepared"; no "Confirmed by boutique" / "Waiting for boutique confirmation". "Refund within 5-7 working days after approval." under "Refund processing" (ae9d194). `src/lib/orderStatus.ts`, `src/lib/paymentMode.ts`, `src/components/OrderActions.tsx`
+- GST and product value to the paisa, as on the tax invoice (6eeb383). `src/lib/orderAmounts.ts`
+- Cash on Delivery tax invoice from the moment the order is placed, marked "CASH ON DELIVERY ORDER" (f885b24). `src/lib/orders.ts` (`invoiceState`), `src/screens/InvoiceScreen.tsx`
+- Razorpay window: "Order #2A9947D7", capitals like everywhere else (5e2079e). `src/lib/checkout.ts`
+
+No app migration comes with these. But the shared backend must have the stage release of 8 Dec before a Play Store / App Store build with them goes out: `generate-invoice` (f885b24) and `20261208150000_invoice_on_order_placed`, otherwise a COD customer's Tax invoice button opens "The invoice will be ready when this item is shipped". The bell's new wording also arrives only with `20261208130000_customer_bell_no_boutique_wording`.
+
 ## Backend (`supabase/`)
 
 Copied from `allboutiqs.com-Main`, which runs on the live project (`allboutiqs-marketplace-live`). It is shared with the website and the seller/admin areas. Deploy backend changes from **one** branch only (today: `allboutiqs.com-Main`) and copy them here, so the two copies don't drift. Never run `supabase db push` from this branch against live without checking it matches `allboutiqs.com-Main`. This app's own pieces (delete account, push notifications) are applied by hand and not recorded in `schema_migrations`; see `docs/PUSH-NOTIFICATIONS.md`.

@@ -165,6 +165,11 @@ export const REFUND_STATE_LABEL: Record<RefundState, string> = {
   failed: 'Refund failed',
 };
 
+// The customer's line under "Refund processing" (client, 8 Dec 2026; website
+// ae9d194: a cancelled order showed the badge with nothing under it).
+export const REFUND_PROCESSING_NOTE =
+  'Refund within 5-7 working days after approval.';
+
 // "to your AllBoutiqs Wallet" / "to your original payment method".
 export function refundDestinationText(
   destinations: RefundDestination[],

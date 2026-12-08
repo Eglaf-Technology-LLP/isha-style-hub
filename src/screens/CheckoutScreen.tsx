@@ -140,7 +140,7 @@ export default function CheckoutScreen() {
   // Product value and GST on separate lines (website 2.9.2), and any
   // customisation charge on its own, before GST (website 87776a5). Prices
   // include GST; the GST is what the tax invoice will charge on each line
-  // after its coupon share, in whole rupees. Product value is the rest, so
+  // after its coupon share, to the paisa. Product value is the rest, so
   // product value + customisation + GST - coupon is exactly what the items
   // cost.
   const gstReady = !!gstRules && !!data;
@@ -155,7 +155,6 @@ export default function CheckoutScreen() {
         rule: categoryId ? gstRules?.get(categoryId) ?? null : null,
       };
     }),
-    true,
   );
   // Cash on Delivery fee: 3% of each boutique part + 18% GST on it, quoted
   // by the server for this PIN code (see codQuote).
@@ -195,24 +194,25 @@ export default function CheckoutScreen() {
     codOffProducts.length > 0 ||
     codOffMadeToOrder.length > 0 ||
     cod.status === 'unavailable';
-  const codReason = codDisabled
-    ? [
-        codOffMadeToOrder.length > 0 &&
-          `Isn't available for made-to-order pieces (${codOffMadeToOrder
-            .map(n => `"${n}"`)
-            .join(', ')}) - please pay online`,
-        cod.status === 'unavailable' && "Isn't available for this PIN code",
-        codOffProducts.length > 0 &&
-          `Not available for ${codOffProducts
-            .map(i => `"${i.productName}"`)
-            .join(', ')}`,
-        codOffVendors.length > 0 &&
-          `${codOffVendors.map(g => g.vendorName ?? 'A boutique').join(', ')} ${
-            codOffVendors.length > 1 ? "don't" : "doesn't"
-          } offer it`,
-      ]
-        .filter(Boolean)
-        .join('. ') + '.'
+  // A product whose listing has Cash on Delivery off, and a made-to-order
+  // piece, get no line of their own (client, 7 Dec 2026; website 689763e,
+  // 35a928c): the option just isn't there. Only when online payment is out
+  // too does the customer get a plain "not available" line, so they know why
+  // neither way works.
+  const codReasons = [
+    cod.status === 'unavailable' &&
+      "Cash on Delivery isn't available for this PIN code",
+    codOffVendors.length > 0 &&
+      `${codOffVendors.map(g => g.vendorName ?? 'A boutique').join(', ')} ${
+        codOffVendors.length > 1 ? "don't" : "doesn't"
+      } offer Cash on Delivery`,
+  ].filter(Boolean);
+  const codReason = !codDisabled
+    ? null
+    : codReasons.length > 0
+    ? codReasons.join('. ') + '.'
+    : onlineUnavailable
+    ? "Cash on Delivery isn't available for this order."
     : null;
 
   useEffect(() => {
@@ -656,22 +656,23 @@ export default function CheckoutScreen() {
                 : 'UPI, cards, netbanking and wallets - secured by Razorpay'
             }
           />
-          <PayOption
-            on={!paidByWallet && method === 'cod'}
-            disabled={codDisabled}
-            onPress={() => {
-              setWalletOn(false);
-              setMethod('cod');
-            }}
-            icon={
-              <Truck size={18} color={colors.foreground} strokeWidth={1.6} />
-            }
-            title="Cash on Delivery"
-            note={
-              codReason ??
-              (walletOn && !paidByWallet
-                ? "Pays the whole order - your wallet isn't used with Cash on Delivery · "
-                : '') +
+          {/* Cash on Delivery shows only where it can be used (the website
+              hides it the same way). */}
+          {!codDisabled ? (
+            <PayOption
+              on={!paidByWallet && method === 'cod'}
+              onPress={() => {
+                setWalletOn(false);
+                setMethod('cod');
+              }}
+              icon={
+                <Truck size={18} color={colors.foreground} strokeWidth={1.6} />
+              }
+              title="Cash on Delivery"
+              note={
+                (walletOn && !paidByWallet
+                  ? "Pays the whole order - your wallet isn't used with Cash on Delivery · "
+                  : '') +
                 (cod.status === 'ready'
                   ? `Pay when your order arrives · COD fee ${formatINR(
                       cod.amount,
@@ -681,8 +682,15 @@ export default function CheckoutScreen() {
                   : cod.status === 'error'
                   ? "Pay when your order arrives · couldn't work out the COD fee - check the PIN code"
                   : 'Pay when your order arrives · the COD fee shows once you enter your PIN code')
-            }
-          />
+              }
+            />
+          ) : null}
+          {codReason ? (
+            <Sans style={styles.small}>
+              {codReason}
+              {onlineUnavailable ? '' : ' Please pay online.'}
+            </Sans>
+          ) : null}
           {codDisabled && onlineUnavailable ? (
             <Text style={styles.error}>
               {belowOnlineMinimum

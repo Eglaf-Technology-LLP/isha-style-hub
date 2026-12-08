@@ -19,7 +19,7 @@ export default function OrderPlacedScreen() {
   const insets = useSafeAreaInsets();
   const { data: orders } = useMyOrders();
   // Product value / customisation / GST, as checkout showed them.
-  const splitGoods = useGoodsSplitter(true);
+  const splitGoods = useGoodsSplitter();
   const o = orders?.find(x => x.id === id);
   const a = o?.shipping_address ?? {};
   const place = [a.city, a.state].filter(Boolean).join(', ');

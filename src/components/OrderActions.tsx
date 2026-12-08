@@ -32,6 +32,7 @@ import {
   useRefundCharge,
 } from '@/lib/orders';
 import {
+  REFUND_PROCESSING_NOTE,
   REFUND_STATE_LABEL,
   refundDestinationText,
   useOrderRefunds,
@@ -474,6 +475,9 @@ export function RefundHistory({ orderId }: { orderId: string }) {
                     } ${where}`
                   : 'Not sent yet - AllBoutiqs is sorting it out'}
               </Sans>
+              {state === 'processing' ? (
+                <Sans style={styles.small}>{REFUND_PROCESSING_NOTE}</Sans>
+              ) : null}
               <Sans style={styles.small}>
                 {formatDateTimeInWords(e.at)}
                 {e.reason ? ` · ${e.reason}` : ''}
