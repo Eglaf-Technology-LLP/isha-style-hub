@@ -5,7 +5,6 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { customisationHtml } from "../_shared/customisation.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmail, emailTemplate } from "../_shared/email.ts";
-import { money } from "../_shared/money.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -104,13 +103,14 @@ const handler = async (req: Request): Promise<Response> => {
     const escapeHtml = (value: string) =>
       value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
     // "Size XS · Colour Red" under each piece, so the boutique knows what to make.
+    // No amounts anywhere in the new-order emails (client, 8 Dec 2026).
     const optionsHtml = (i: VendorItem) => {
       const label = itemOptionsLabel(i);
       return label ? `<br><span style="color:#8a8a8a; font-size:13px;">${escapeHtml(label)}</span>` : "";
     };
     const itemsHtml = (list: VendorItem[]) =>
       `<ul style="margin:0; padding-left:20px; color:#3a3a3a;">${list
-        .map((i) => `<li style="margin-bottom:4px;">${i.product_title} × ${i.quantity} — ${money((i.price * i.quantity))}${optionsHtml(i)}${customisationHtml(i.customisation)}</li>`)
+        .map((i) => `<li style="margin-bottom:4px;">${i.product_title} × ${i.quantity}${optionsHtml(i)}${customisationHtml(i.customisation)}</li>`)
         .join("")}</ul>`;
 
     const vendorSends = (vendors ?? [])
@@ -161,7 +161,7 @@ const handler = async (req: Request): Promise<Response> => {
         emailTemplate({
           heading: "New order placed",
           preheader: `Order ${orderRef(orderId)} from ${order.customer_name}`,
-          bodyHtml: `<p style="color:#5a5a5a;">Order ${orderRef(orderId)} from <strong>${order.customer_name}</strong> — ${money(Number(order.total))} (${order.payment_method.toUpperCase()}).</p>`,
+          bodyHtml: `<p style="color:#5a5a5a;">Order ${orderRef(orderId)} from <strong>${order.customer_name}</strong> (${order.payment_method.toUpperCase()}).</p>`,
           ctaLabel: "View in Admin",
           ctaUrl: `${SITE_URL}/admin`,
         })
