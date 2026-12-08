@@ -15,7 +15,8 @@ import {
 
 // Product page "Size guide": the boutique's own size chart for this category
 // (else AllBoutiqs' standard numbers, if set), in the category's fixed
-// template, with how to take each measurement. Hidden when there's nothing
+// template, then "How to measure": the category's picture (Admin >
+// Categories) and how to take each measurement. Hidden when there's nothing
 // to show.
 export function SizeGuideModal({ categoryId, vendorId }: { categoryId?: string | null; vendorId?: string | null }) {
   const [template, setTemplate] = useState<SizeChartTemplate | null>(null);
@@ -86,9 +87,17 @@ export function SizeGuideModal({ categoryId, vendorId }: { categoryId?: string |
           </Table>
         </div>
 
-        {rows.some((m) => m.hint) && (
+        {(template.howToMeasureImageUrl || rows.some((m) => m.hint)) && (
           <div className="mt-2 p-4 bg-muted/50 rounded-lg">
             <h4 className="font-medium mb-2">How to measure</h4>
+            {template.howToMeasureImageUrl && (
+              <img
+                src={template.howToMeasureImageUrl}
+                alt={`How to measure · ${template.name}`}
+                loading="lazy"
+                className="mx-auto mb-3 max-h-[28rem] w-full max-w-md rounded-md bg-white object-contain"
+              />
+            )}
             <ul className="text-sm text-muted-foreground space-y-1">
               {rows
                 .filter((m) => m.hint)

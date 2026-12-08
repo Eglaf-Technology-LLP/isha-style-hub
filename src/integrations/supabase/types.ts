@@ -186,6 +186,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          how_to_measure_image_url: string | null
           hsn_code_id: string | null
           id: string
           image_url: string | null
@@ -198,6 +199,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          how_to_measure_image_url?: string | null
           hsn_code_id?: string | null
           id?: string
           image_url?: string | null
@@ -210,6 +212,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          how_to_measure_image_url?: string | null
           hsn_code_id?: string | null
           id?: string
           image_url?: string | null
