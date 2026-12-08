@@ -94,7 +94,13 @@ Deno.serve(async (req) => {
     await Promise.all([
       supabase.functions
         .invoke("send-order-email", {
-          body: { orderId: order.id, type: "cancelled", vendorOrderId: part.id, cancelReason: "The boutique couldn't fulfil it." },
+          body: {
+            orderId: order.id,
+            type: "cancelled",
+            vendorOrderIds: [part.id],
+            cancelledBy: "seller",
+            cancelReason: "The seller couldn't fulfil it.",
+          },
         })
         .catch((e: unknown) => console.error("vendor-cancel-order: customer email failed", errorMessage(e))),
       result.cancellationId
