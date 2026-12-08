@@ -75,7 +75,7 @@ export const WAREHOUSE_EXTRA_SETTINGS_ENABLED = true;
 export const VENDOR_PAYOUT_SAVE_BUTTON_ENABLED = false;
 
 // Boutique's add / edit product page: the "Returnable" switch (the product's
-// return policy). While false: new products are returnable, edits keep what
+// return policy). While false: new products are not returnable, edits keep what
 // the product has; admins still set it in Vendors > Manage Catalogue.
 export const VENDOR_RETURNABLE_SWITCH_ENABLED = true;
 
