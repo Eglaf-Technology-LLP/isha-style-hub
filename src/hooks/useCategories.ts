@@ -9,6 +9,9 @@ export interface Category {
   slug: string;
   description: string | null;
   image_url: string | null;
+  // "How to measure" picture under the size chart of this category's
+  // products (migration 20261208231000). Null = none.
+  how_to_measure_image_url?: string | null;
   // GST: the category's HSN code (see hsn_codes); its products are taxed at
   // that code's rate on the customer invoice.
   hsn_code_id?: string | null;
@@ -52,6 +55,7 @@ export function useCategories() {
     imageUrl?: string,
     hsnCodeId?: string | null,
     placement?: { show_in_header: boolean; show_on_home: boolean },
+    measureImageFile?: File,
   ) => {
     try {
       const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -67,6 +71,11 @@ export function useCategories() {
         if (!url) throw new Error('Category image upload failed');
         image_url = url;
       }
+      let how_to_measure_image_url: string | null = null;
+      if (measureImageFile) {
+        how_to_measure_image_url = await uploadShopMedia(measureImageFile, 'categories');
+        if (!how_to_measure_image_url) throw new Error('How to measure picture upload failed');
+      }
 
       const { data, error } = await supabase
         .from('categories')
@@ -75,6 +84,7 @@ export function useCategories() {
           slug,
           description: description || null,
           image_url,
+          ...(how_to_measure_image_url ? { how_to_measure_image_url } : {}),
           hsn_code_id: hsnCodeId ?? null,
           ...(placement ?? {}),
         })
@@ -97,7 +107,9 @@ export function useCategories() {
     }
   };
 
-  const updateCategory = async (id: string, updates: Partial<Category>, imageFile?: File) => {
+  // measureImageFile: a new "How to measure" picture; to remove it, pass
+  // updates.how_to_measure_image_url = null.
+  const updateCategory = async (id: string, updates: Partial<Category>, imageFile?: File, measureImageFile?: File) => {
     try {
       // updates.image_url already carries the bulk-import URL path when
       // set directly by the caller (no separate imageUrl param needed here
@@ -110,12 +122,19 @@ export function useCategories() {
         if (!url) throw new Error('Category image upload failed');
         image_url = url;
       }
+      let how_to_measure_image_url = updates.how_to_measure_image_url;
+      if (measureImageFile) {
+        const url = await uploadShopMedia(measureImageFile, 'categories');
+        if (!url) throw new Error('How to measure picture upload failed');
+        how_to_measure_image_url = url;
+      }
 
       const { data, error } = await supabase
         .from('categories')
         .update({
           ...updates,
           image_url,
+          how_to_measure_image_url,
           slug: updates.name ? updates.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : undefined,
         })
         .eq('id', id)

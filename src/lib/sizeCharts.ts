@@ -19,6 +19,9 @@ export interface SizeChartTemplate {
   unit: "in" | "cm";
   sizes: string[];
   measurements: ChartMeasurement[];
+  // The category's "How to measure" picture, shown under the chart
+  // (categories.how_to_measure_image_url). Only fetchChart fills it.
+  howToMeasureImageUrl?: string | null;
 }
 
 // A boutique's numbers: { measurementKey: { size: "34" } }
@@ -106,13 +109,16 @@ export async function fetchTemplate(categoryId: string): Promise<SizeChartTempla
 }
 
 // The chart shoppers and boutiques see for a category (see chartFor).
+// With the category's "How to measure" picture. The category is read whole
+// ("*") so the chart still loads on a database without that column yet
+// (migration 20261208231000).
 export async function fetchChart(categoryId: string): Promise<SizeChartTemplate | null> {
-  if (!SIZE_CHART_STANDARD_ONLY) return fetchTemplate(categoryId);
   const [template, { data: category }] = await Promise.all([
     fetchTemplate(categoryId),
-    supabase.from("categories").select("name").eq("id", categoryId).maybeSingle(),
+    supabase.from("categories").select("*").eq("id", categoryId).maybeSingle(),
   ]);
-  return chartFor(template, categoryId, category?.name ?? "Size chart");
+  const chart = SIZE_CHART_STANDARD_ONLY ? chartFor(template, categoryId, category?.name ?? "Size chart") : template;
+  return chart ? { ...chart, howToMeasureImageUrl: category?.how_to_measure_image_url || null } : null;
 }
 
 export async function fetchVendorChart(vendorId: string, categoryId: string): Promise<ChartValues | null> {

@@ -35,6 +35,7 @@ import {
   X,
   Edit,
   Trash2,
+  Ruler,
 } from "lucide-react";
 import { useCategories, Category } from "@/hooks/useCategories";
 import { describeGst, useHsnCodes } from "@/hooks/useHsnCodes";
@@ -71,12 +72,36 @@ export function CategoryManagement() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  // "How to measure" picture under the size chart of this category's
+  // products (client, 8 Dec 2026). measureRemoved: the saved one was crossed out.
+  const [measureImage, setMeasureImage] = useState<File | null>(null);
+  const [measurePreview, setMeasurePreview] = useState<string | null>(null);
+  const [measureRemoved, setMeasureRemoved] = useState(false);
+  const measureInputRef = useRef<HTMLInputElement>(null);
 
   const resetForm = () => {
     setCategoryForm({ name: "", description: "", hsn_code_id: "", show_in_header: false, show_on_home: false });
     setCategoryImage(null);
     setImagePreview(null);
+    setMeasureImage(null);
+    setMeasurePreview(null);
+    setMeasureRemoved(false);
     setEditingCategory(null);
+  };
+
+  const applyMeasureFile = async (picked: File | undefined) => {
+    if (!picked) return;
+    let file: File;
+    try {
+      file = await preparePhoto(picked);
+    } catch (e) {
+      toast.error(uploadProblemMessage(e, picked.name));
+      return;
+    }
+    setMeasureImage(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setMeasurePreview(reader.result as string);
+    reader.readAsDataURL(file);
   };
 
   // HEIC becomes JPG and photos over 5 MB are compressed (lib/uploadPrep).
@@ -113,7 +138,8 @@ export function CategoryManagement() {
       categoryImage || undefined,
       undefined,
       categoryForm.hsn_code_id || null,
-      { show_in_header: categoryForm.show_in_header, show_on_home: categoryForm.show_on_home }
+      { show_in_header: categoryForm.show_in_header, show_on_home: categoryForm.show_on_home },
+      measureImage || undefined
     );
     setIsSubmitting(false);
 
@@ -135,8 +161,10 @@ export function CategoryManagement() {
         hsn_code_id: categoryForm.hsn_code_id || null,
         show_in_header: categoryForm.show_in_header,
         show_on_home: categoryForm.show_on_home,
+        ...(measureRemoved && !measureImage ? { how_to_measure_image_url: null } : {}),
       },
-      categoryImage || undefined
+      categoryImage || undefined,
+      measureImage || undefined
     );
     setIsSubmitting(false);
 
@@ -157,6 +185,9 @@ export function CategoryManagement() {
     });
     setCategoryImage(null);
     setImagePreview(category.image_url || null);
+    setMeasureImage(null);
+    setMeasurePreview(category.how_to_measure_image_url || null);
+    setMeasureRemoved(false);
   };
 
   const handleDeleteCategory = async (id: string) => {
@@ -303,6 +334,55 @@ export function CategoryManagement() {
         )}
       </div>
 
+      <div className="space-y-2">
+        <Label>How to measure picture (size guide)</Label>
+        <p className="text-xs text-muted-foreground">
+          Shown under the size chart on every product in this category, on the website and the app: a drawing of the garment
+          with where each measurement is taken. Use your own or a licensed drawing (JPG, PNG or WEBP).
+        </p>
+        <input
+          type="file"
+          ref={measureInputRef}
+          accept={PHOTO_ACCEPT}
+          onChange={(e) => {
+            applyMeasureFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+          className="hidden"
+        />
+        {measurePreview ? (
+          <div className="relative rounded-lg border border-border bg-white">
+            <img src={measurePreview} alt="How to measure preview" className="mx-auto h-56 w-full object-contain" />
+            <Button
+              variant="destructive"
+              size="icon"
+              className="absolute top-2 right-2"
+              aria-label="Remove the how to measure picture"
+              onClick={() => {
+                setMeasureImage(null);
+                setMeasurePreview(null);
+                setMeasureRemoved(true);
+              }}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div
+            onClick={() => measureInputRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              applyMeasureFile(e.dataTransfer.files?.[0]);
+            }}
+            className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer transition-colors hover:border-primary"
+          >
+            <Ruler className="h-7 w-7 mx-auto text-muted-foreground mb-2" />
+            <p className="text-sm text-muted-foreground">Drag and drop the picture here, or click to upload</p>
+          </div>
+        )}
+      </div>
+
       <div className="flex justify-end gap-3 pt-4">
         <Button
           variant="outline"
@@ -403,6 +483,11 @@ export function CategoryManagement() {
                         {(category.show_on_home ?? true) && <Badge variant="secondary" className="text-[10px]">Home page</Badge>}
                         {!(category.show_in_header ?? true) && !(category.show_on_home ?? true) && (
                           <Badge variant="outline" className="text-[10px] text-muted-foreground">Filter only</Badge>
+                        )}
+                        {category.how_to_measure_image_url ? (
+                          <Badge variant="secondary" className="text-[10px]">How to measure</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] text-muted-foreground">No how to measure picture</Badge>
                         )}
                       </div>
                       {category.description && (
