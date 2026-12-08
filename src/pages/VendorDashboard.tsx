@@ -106,6 +106,7 @@ import { formatDate } from "@/lib/dates";
 import { businessTypeLabel } from "@/lib/vendorKyc";
 import { CUSTOMISATION_ENABLED } from "@/lib/customisation";
 import { formatMoney, orderIdQuery, orderRef } from "@/lib/format";
+import { notYetPaidOut } from "@/lib/vendorMoney";
 import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { boutiqueDiscountShare } from "@/lib/coupons";
@@ -173,6 +174,9 @@ interface VendorOrder {
   rzp_settlement_utr: string | null;
   // COD: when this part's cash reached AllBoutiqs from Shiprocket.
   cod_received_at?: string | null;
+  // Cancelled / returned after it left the boutique: the courier &
+  // logistics charge stays, taken off the next payout.
+  logistics_kept?: boolean;
   status: string;
   tracking_number: string | null;
   carrier: string | null;
@@ -510,7 +514,7 @@ export default function VendorDashboard() {
         supabase
           .from("vendor_orders")
           .select(
-            "id, order_id, subtotal, shipping_cost, commission_amount, net_payable, status, tracking_number, carrier, created_at, updated_at, delivered_at, payout_eligible_on, payout_id, rzp_transfer_status, rzp_transfer_amount, rzp_transfer_error, rzp_released_at, rzp_settled_at, rzp_settlement_utr, cod_received_at, ready_by, qc_status, qc_notes, arrived_at_warehouse_at"
+            "id, order_id, subtotal, shipping_cost, commission_amount, net_payable, status, tracking_number, carrier, created_at, updated_at, delivered_at, payout_eligible_on, payout_id, rzp_transfer_status, rzp_transfer_amount, rzp_transfer_error, rzp_released_at, rzp_settled_at, rzp_settlement_utr, cod_received_at, logistics_kept, ready_by, qc_status, qc_notes, arrived_at_warehouse_at"
           )
           .eq("vendor_id", vendor.id)
           .order("created_at", { ascending: false }),
@@ -806,12 +810,11 @@ export default function VendorDashboard() {
   if (!vendor) return <Navigate to="/sell-with-us" replace />;
   if (vendor.status !== "approved") return <Navigate to="/vendor/pending" replace />;
 
-  // Was summing net_payable across every vendor_order regardless of
-  // status or whether the order was ever actually paid - a cancelled or
-  // still-unpaid order's figures were counting as live revenue.
-  const revenue = orders
-    .filter((o) => o.status !== "cancelled" && o.payment_status === "paid")
-    .reduce((s, o) => s + Number(o.net_payable || 0), 0);
+  // Expected earnings: every order that counts for payouts (Cash on Delivery
+  // too) and isn't in a payout yet, after commission, fees and taxes - less
+  // the charges on orders cancelled / returned after dispatch. The same
+  // total Payouts > Overview shows as "Not yet sent to your bank".
+  const revenue = notYetPaidOut(orders);
   const pendingOrders = orders.filter((o) => o.status === "pending").length;
 
   return (
@@ -946,6 +949,9 @@ export default function VendorDashboard() {
                 <CardContent>
                   <p className="text-3xl font-bold">
                     {dataLoading ? "..." : formatMoney(revenue)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Not yet sent to your bank, after commission, fees and taxes
                   </p>
                   <p className="text-xs text-muted-foreground">{commissionLine()}</p>
                   <Link to="/vendor?tab=payouts" className="mt-1 inline-block text-xs text-primary hover:underline">

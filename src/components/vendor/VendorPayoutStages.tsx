@@ -1,4 +1,4 @@
-import { AlertTriangle, Banknote, CalendarClock, CheckCircle2, Clock, FileText, Hourglass, Landmark, Loader2, XCircle } from "lucide-react";
+import { AlertTriangle, Banknote, CalendarClock, CheckCircle2, Clock, FileText, Hourglass, Landmark, Loader2, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PayoutBreakdownDialog } from "@/components/PayoutBreakdownDialog";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
 import { payoutWeekOrders } from "@/lib/statement";
 import { formatMoney, orderRef } from "@/lib/format";
+import { notDeliveredParts, notYetPaidOut, owedParts } from "@/lib/vendorMoney";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface PayoutOrder {
@@ -31,6 +32,7 @@ interface PayoutOrder {
   payment_method?: string;
   payment_status?: string;
   cod_received_at?: string | null;
+  logistics_kept?: boolean | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -50,6 +52,63 @@ interface VendorPayoutStagesProps {
 // Every amount on the seller dashboard has paise (Part 8, 6).
 const rupees = (n: number) => formatMoney(n);
 const sum = (rows: { net_payable: number }[]) => rows.reduce((s, r) => s + Number(r.net_payable || 0), 0);
+
+// How the stages add up: what is not yet sent to the bank, and the
+// boutique's total earnings (= Net Payable in the Earnings Breakdown).
+function MoneyTotals({
+  notDelivered,
+  waiting,
+  queued,
+  owed,
+  owedCount,
+  notYetSent,
+  transferring,
+  paid,
+}: {
+  notDelivered: number;
+  waiting: number;
+  queued: number;
+  owed: number;
+  owedCount: number;
+  notYetSent: number;
+  transferring: number;
+  paid: number;
+}) {
+  const line = (op: string, label: string, amount: number, strong = false) => (
+    <li className={cn("flex justify-between gap-3", strong && "border-t border-border pt-1 font-semibold text-foreground")}>
+      <span>
+        <span className="inline-block w-4 font-mono">{op}</span>
+        {label}
+      </span>
+      <span className={cn("tabular-nums", amount < 0 && "text-red-600 dark:text-red-400")}>{rupees(amount)}</span>
+    </li>
+  );
+  const total = Math.round((notYetSent + transferring + paid) * 100) / 100;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <ul className="space-y-1 rounded-lg border border-border p-3 text-sm text-muted-foreground">
+        {line("+", "Orders not delivered yet", notDelivered)}
+        {line("+", "Waiting for return window / COD cash", waiting)}
+        {line("+", "In queue for bank transfer", queued)}
+        {owedCount > 0 &&
+          line("-", `Courier & logistics charges on ${owedCount} cancelled / returned order(s)`, Math.abs(owed))}
+        {line("=", "Not yet sent to your bank", notYetSent, true)}
+      </ul>
+      <ul className="space-y-1 rounded-lg border border-border p-3 text-sm text-muted-foreground">
+        {line("+", "Not yet sent to your bank", notYetSent)}
+        {line("+", "Being transferred to your bank", transferring)}
+        {line("+", "Paid to your bank", paid)}
+        {line("=", "Your total earnings (Net Payable)", total, true)}
+      </ul>
+      {owedCount > 0 && (
+        <p className="md:col-span-2 text-xs text-muted-foreground">
+          An order cancelled or returned after it left your boutique keeps its courier &amp; logistics charge: it is
+          taken off your next payout.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Stage({
   icon: Icon,
@@ -134,8 +193,12 @@ export function VendorPayoutStages({
 
   const routeSent = (o: PayoutOrder) => o.rzp_transfer_status === "released";
   const unpaid = orders.filter(
-    (o) => o.status === "delivered" && !o.payout_id && o.payout_eligible_on && !routeSent(o) && o.rzp_transfer_status !== "reversed",
+    (o) => o.status === "delivered" && !o.payout_id && !routeSent(o) && o.rzp_transfer_status !== "reversed",
   );
+  // On the way to the customer, and charges owed on parts cancelled /
+  // returned after dispatch (taken off the next payout).
+  const notDelivered = notDeliveredParts(orders);
+  const owed = owedParts(orders);
   const sentViaRazorpay = orders
     .filter(routeSent)
     .sort((a, b) => ((a.rzp_released_at ?? "") < (b.rzp_released_at ?? "") ? 1 : -1));
@@ -144,11 +207,12 @@ export function VendorPayoutStages({
   const routeCredited = sentViaRazorpay.filter((o) => o.rzp_settled_at);
   // Cash on delivery: nothing to pay until Shiprocket sends the cash on.
   const codWaiting = (o: PayoutOrder) => o.payment_method === "cod" && !o.cod_received_at && o.payment_status !== "paid";
+  // No date yet = the delivery is still being confirmed: waiting too.
   const inWindow = unpaid
-    .filter((o) => o.payout_eligible_on! > today || codWaiting(o))
-    .sort((a, b) => (a.payout_eligible_on! < b.payout_eligible_on! ? -1 : 1));
+    .filter((o) => !o.payout_eligible_on || o.payout_eligible_on > today || codWaiting(o))
+    .sort((a, b) => ((a.payout_eligible_on ?? "9999") < (b.payout_eligible_on ?? "9999") ? -1 : 1));
   const queued = unpaid
-    .filter((o) => o.payout_eligible_on! <= today && !codWaiting(o))
+    .filter((o) => !!o.payout_eligible_on && o.payout_eligible_on <= today && !codWaiting(o))
     .sort((a, b) => (a.payout_eligible_on! < b.payout_eligible_on! ? -1 : 1));
   const processing = payouts.filter((p) => p.status === "pending" || p.status === "processing");
   const credited = payouts.filter((p) => p.status === "paid");
@@ -189,7 +253,8 @@ export function VendorPayoutStages({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <Stage icon={Truck} tone="muted" label="Orders not delivered yet" amount={sum(notDelivered)} hint={`${notDelivered.length} order(s)`} />
             <Stage icon={Hourglass} tone="muted" label="Waiting for return window / COD cash" amount={sum(inWindow)} hint={`${inWindow.length} order(s)`} />
             <Stage icon={Clock} tone="amber" label="In queue for bank transfer" amount={sum(queued)} hint={`${queued.length} order(s)`} />
             <Stage
@@ -212,6 +277,20 @@ export function VendorPayoutStages({
               hint={`${credited.length + routeCredited.length} payout(s) so far`}
             />
           </div>
+
+          <MoneyTotals
+            notDelivered={sum(notDelivered)}
+            waiting={sum(inWindow)}
+            queued={sum(queued)}
+            owed={sum(owed)}
+            owedCount={owed.length}
+            notYetSent={notYetPaidOut(orders)}
+            transferring={
+              processing.reduce((s, p) => s + Number(p.net_payable), 0) +
+              routeProcessing.reduce((s, o) => s + routeAmount(o), 0)
+            }
+            paid={credited.reduce((s, p) => s + Number(p.net_payable), 0) + routeCredited.reduce((s, o) => s + routeAmount(o), 0)}
+          />
 
           {blocked && (queued.length > 0 || inWindow.length > 0) && (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
@@ -278,7 +357,8 @@ export function VendorPayoutStages({
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="gap-1">
-                            <CalendarClock className="h-3 w-3" /> {formatPayoutDate(o.payout_eligible_on!)}
+                            <CalendarClock className="h-3 w-3" />{" "}
+                            {o.payout_eligible_on ? formatPayoutDate(o.payout_eligible_on) : "Once the delivery is confirmed"}
                           </Badge>
                         )}
                       </TableCell>

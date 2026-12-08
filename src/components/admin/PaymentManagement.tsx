@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { amountTone } from "@/lib/amountTone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,16 +29,10 @@ import {
   CheckCircle,
   XCircle,
   RotateCcw,
-  TrendingUp,
-  Clock,
   AlertCircle,
-  Store,
-  Percent,
-  Landmark,
-  PiggyBank,
 } from "lucide-react";
 import { usePayments, Payment } from "@/hooks/usePayments";
-import { usePlatformRevenue } from "@/hooks/usePlatformRevenue";
+import { AdminMoneySummary } from "@/components/admin/AdminMoneySummary";
 import { useRefunds } from "@/hooks/useRefunds";
 import { VendorFilterSelect } from "./VendorFilterSelect";
 import { RefundHistory } from "@/components/RefundHistory";
@@ -60,9 +53,7 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
     markPaymentComplete,
     markPaymentFailed,
     processRefund,
-    getPaymentStats,
   } = usePayments(isAdmin);
-  const { stats: revenueStats, loading: revenueLoading } = usePlatformRevenue(isAdmin);
 
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
@@ -76,7 +67,6 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
     (r) => r.status === "initiated" || r.status === "processing"
   );
 
-  const stats = getPaymentStats();
   const visiblePayments = vendorFilter
     ? payments.filter((p) =>
         p.order?.order_items?.some((i) => i.vendor_id === vendorFilter)
@@ -149,148 +139,8 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
 
   return (
     <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              Total Received
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-primary">
-              {formatMoney(stats.totalReceived)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {stats.completedCount} payments
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Clock className="h-4 w-4 text-yellow-500" />
-              Pending
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{formatMoney(stats.totalPending)}</p>
-            <p className="text-xs text-muted-foreground">
-              {stats.pendingCount} payments
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <RotateCcw className="h-4 w-4 text-muted-foreground" />
-              Refunded
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-muted-foreground">
-              {formatMoney(stats.totalRefunded)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {stats.refundedCount} refunds
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Wallet className="h-4 w-4 text-primary" />
-              Collected (After Refunds)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className={`text-2xl font-bold ${amountTone(stats.totalReceived - stats.totalRefunded, "text-primary")}`}>
-              {formatMoney((stats.totalReceived - stats.totalRefunded))}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Platform Earnings Breakdown - what the platform actually keeps,
-          separate from the gross amounts collected on vendors' behalf above */}
-      <div>
-        <h3 className="text-lg font-semibold mb-3">Platform Earnings Breakdown</h3>
-        {revenueLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-4 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Store className="h-4 w-4 text-muted-foreground" />
-                  Vendor Payout Obligation
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">
-                  {formatMoney((revenueStats?.vendorPayoutObligation || 0))}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Owed to vendors on {revenueStats?.paidVendorOrderCount || 0} paid orders
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Percent className="h-4 w-4 text-primary" />
-                  Commission Earned
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold text-primary">
-                  {formatMoney((revenueStats?.platformCommissionEarned || 0))}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Platform's cut before gateway fees
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Landmark className="h-4 w-4 text-yellow-500" />
-                  Gateway Fees Paid
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">
-                  {formatMoney((revenueStats?.gatewayFeesPaid || 0))}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Razorpay's cut (incl. GST), COD has none
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <PiggyBank className={`h-4 w-4 ${amountTone(revenueStats?.netPlatformRevenue || 0, "text-green-600")}`} />
-                  True Net Platform Revenue
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {/* Green when the platform earns, red when gateway fees outrun
-                    the commission (client, 27 Nov 2026: minus is always red). */}
-                <p className={`text-2xl font-bold ${amountTone(revenueStats?.netPlatformRevenue || 0, "text-green-600")}`}>
-                  {formatMoney((revenueStats?.netPlatformRevenue || 0))}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Commission earned minus gateway fees
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </div>
+      {/* Every money figure, each with its sum, and the money check */}
+      <AdminMoneySummary isAdmin={isAdmin} />
 
       {/* Payments Table */}
       <Card>
@@ -365,19 +215,36 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
                           <p className="font-medium">
                             {formatMoney(payment.amount)}
                           </p>
+                          {/* Card + wallet: this row is the card part only. */}
+                          {payment.payment_method === "razorpay" && payment.walletPaid > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              + Wallet: {formatMoney(payment.walletPaid)} (order {formatMoney(payment.order?.total)})
+                            </p>
+                          )}
                           {!!payment.gateway_fee && (
                             <p className="text-xs text-muted-foreground">
-                              Gateway fee: {formatMoney(payment.gateway_fee)}
+                              Gateway fee{payment.payment_status === "refunded" ? " (Razorpay kept it)" : ""}:{" "}
+                              {formatMoney(payment.gateway_fee)}
                             </p>
                           )}
                           {payment.refund_amount > 0 && (
                             <p className="text-xs text-muted-foreground">
-                              Refunded: {formatMoney(payment.refund_amount)}
+                              Refunded to card / UPI: {formatMoney(payment.refund_amount)}
+                            </p>
+                          )}
+                          {payment.walletRefunded > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Refunded to wallet: {formatMoney(payment.walletRefunded)}
                             </p>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{getStatusBadge(payment.payment_status)}</TableCell>
+                      <TableCell>
+                        {getStatusBadge(payment.payment_status)}
+                        {payment.order?.order_status === "cancelled" && (
+                          <p className="text-xs text-muted-foreground mt-1">Order cancelled</p>
+                        )}
+                      </TableCell>
                       <RecordDateCells created={payment.created_at} updated={payment.updated_at} />
                       <TableCell>
                         <div className="flex items-center gap-1 flex-wrap">

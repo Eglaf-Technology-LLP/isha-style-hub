@@ -4587,6 +4587,7 @@ export type Database = {
         Args: { _email: string; _enabled: boolean }
         Returns: string
       }
+      admin_money_summary: { Args: never; Returns: Json }
       admin_user_ids: { Args: never; Returns: string[] }
       admin_user_ids_and_warehouse: { Args: never; Returns: string[] }
       announce_vendor_order: {

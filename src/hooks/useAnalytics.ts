@@ -94,6 +94,24 @@ export function useAnalytics(
 
       if (prevError) throw prevError;
 
+      // Each order's boutique parts: what the customer kept (cancelled parts
+      // and returned pieces out), as Admin > Dashboard "Net sales" counts it.
+      const { data: parts, error: partsError } = await supabase
+        .from("vendor_orders")
+        .select("id, order_id, status, goods_value, subtotal, shipping_cost")
+        .gte("created_at", previousPeriodStart.toISOString());
+      if (partsError) throw partsError;
+      const keptParts = (parts ?? []).filter((vo) => vo.status !== "cancelled" && vo.status !== "returned");
+      const keptByOrder = new Map<string, number>();
+      keptParts.forEach((vo) => {
+        const value = Number(vo.goods_value ?? vo.subtotal ?? 0) + Number(vo.shipping_cost ?? 0);
+        keptByOrder.set(vo.order_id, (keptByOrder.get(vo.order_id) ?? 0) + value);
+      });
+      const keptPartIds = new Set(keptParts.map((vo) => vo.id));
+      // Net sale of one order: its kept parts plus the customer's COD charge.
+      const netSale = (o: { id: string; order_status: string; cod_charge: number | null }) =>
+        o.order_status === "cancelled" ? 0 : (keptByOrder.get(o.id) ?? 0) + Number(o.cod_charge ?? 0);
+
       // Fetch order items for top products
       const { data: allOrderItems, error: itemsError } = await supabase
         .from("order_items")
@@ -101,8 +119,11 @@ export function useAnalytics(
         .gte("created_at", dateFilter.toISOString());
 
       if (itemsError) throw itemsError;
-      const placedIds = new Set((orders ?? []).map((o) => o.id));
-      const orderItems = (allOrderItems ?? []).filter((i) => placedIds.has(i.order_id));
+      // Items of orders that weren't cancelled, from parts still sold.
+      const activeIds = new Set((orders ?? []).filter((o) => o.order_status !== "cancelled").map((o) => o.id));
+      const orderItems = (allOrderItems ?? []).filter(
+        (i) => activeIds.has(i.order_id) && (!i.vendor_order_id || keptPartIds.has(i.vendor_order_id)),
+      );
 
       // Fetch categories
       const { data: categories } = await supabase
@@ -114,17 +135,17 @@ export function useAnalytics(
         .from("products")
         .select("id, name, category_id");
 
-      // Calculate metrics. payment_status is 'pending'|'paid'|'failed'|'refunded' -
-      // there is no 'completed' value in the DB constraint, so filtering on it
-      // silently zeroed out revenue/dailySales/growth for all real data.
-      const paidOrders = orders?.filter(o => o.payment_status === "paid") || [];
-      const totalRevenue = paidOrders.reduce((sum, o) => sum + Number(o.total), 0);
+      // Net sales: orders that weren't cancelled (Cash on Delivery too, before
+      // the cash arrives), less cancelled parts and returned pieces - the same
+      // figure as Admin > Dashboard. Average over the same orders.
+      const activeOrders = orders?.filter((o) => o.order_status !== "cancelled") || [];
+      const totalRevenue = Math.round(activeOrders.reduce((sum, o) => sum + netSale(o), 0) * 100) / 100;
       const totalOrders = orders?.length || 0;
-      const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+      const averageOrderValue = activeOrders.length > 0 ? totalRevenue / activeOrders.length : 0;
 
       // Previous period metrics
-      const prevPaidOrders = previousOrders?.filter(o => o.payment_status === "paid") || [];
-      const prevRevenue = prevPaidOrders.reduce((sum, o) => sum + Number(o.total), 0);
+      const prevActiveOrders = previousOrders?.filter((o) => o.order_status !== "cancelled") || [];
+      const prevRevenue = prevActiveOrders.reduce((sum, o) => sum + netSale(o), 0);
       const prevTotalOrders = previousOrders?.length || 0;
 
       // Growth calculations
@@ -146,12 +167,12 @@ export function useAnalytics(
       };
 
       const salesByDate: Record<string, DailySales> = {};
-      paidOrders.forEach(order => {
+      activeOrders.forEach(order => {
         const date = format(bucketStart(order.created_at), "yyyy-MM-dd");
         if (!salesByDate[date]) {
           salesByDate[date] = { date, revenue: 0, orders: 0 };
         }
-        salesByDate[date].revenue += Number(order.total);
+        salesByDate[date].revenue += netSale(order);
         salesByDate[date].orders += 1;
       });
       const dailySales = Object.values(salesByDate).sort((a, b) => a.date.localeCompare(b.date));

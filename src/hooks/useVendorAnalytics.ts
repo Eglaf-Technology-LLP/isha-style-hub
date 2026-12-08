@@ -41,14 +41,14 @@ export function useVendorAnalytics(
     try {
       const { data: vendorOrders, error: voError } = await supabase
         .from("vendor_orders")
-        .select("subtotal, shipping_cost, status, created_at, order:orders(payment_status)")
+        .select("id, subtotal, goods_value, shipping_cost, shipping_to_boutique, status, created_at, order:orders(payment_status, payment_method)")
         .eq("vendor_id", vendorId)
         .gte("created_at", dateFilter.toISOString());
       if (voError) throw voError;
 
       const { data: prevVendorOrders, error: prevError } = await supabase
         .from("vendor_orders")
-        .select("subtotal, shipping_cost, status, order:orders(payment_status)")
+        .select("id, subtotal, goods_value, shipping_cost, shipping_to_boutique, status, order:orders(payment_status, payment_method)")
         .eq("vendor_id", vendorId)
         .gte("created_at", previousPeriodStart.toISOString())
         .lt("created_at", dateFilter.toISOString());
@@ -67,30 +67,37 @@ export function useVendorAnalytics(
         .select("id, name, category_id")
         .eq("vendor_id", vendorId);
 
-      const paymentStatusOf = (order: unknown) => {
+      const orderOf = (order: unknown) => {
         const o = Array.isArray(order) ? order[0] : order;
-        return (o as { payment_status?: string } | null)?.payment_status;
+        return (o as { payment_status?: string; payment_method?: string } | null) ?? null;
       };
+      // A real order: Cash on Delivery, or paid online / from the wallet
+      // (an online checkout never paid isn't one).
+      const placed = (vo: { order: unknown }) => {
+        const o = orderOf(vo.order);
+        return o?.payment_method === "cod" || ["paid", "partially_refunded", "refunded"].includes(o?.payment_status ?? "");
+      };
+      // Sold: placed and not cancelled or sent back. Sales are worked out as
+      // the Earnings Breakdown's Gross Sales (returned pieces out, the
+      // delivery charge only when it goes to the boutique), so both agree.
+      const sold = (vo: { status: string; order: unknown }) =>
+        placed(vo) && vo.status !== "cancelled" && vo.status !== "returned";
+      const orderRevenue = (vo: {
+        subtotal: number;
+        goods_value: number | null;
+        shipping_cost: number;
+        shipping_to_boutique: boolean | null;
+      }) => Number(vo.goods_value ?? vo.subtotal ?? 0) + (vo.shipping_to_boutique ? Number(vo.shipping_cost || 0) : 0);
 
-      // A cancelled vendor_order's subtotal must not keep counting as revenue -
-      // the parent order's own payment_status alone can't catch this (a
-      // partial cancellation on a multi-vendor order never moves
-      // orders.payment_status off "paid").
-      const paidOrders = (vendorOrders || []).filter(
-        (vo) => paymentStatusOf(vo.order) === "paid" && vo.status !== "cancelled",
-      );
-      const orderRevenue = (vo: { subtotal: number; shipping_cost: number }) =>
-        Number(vo.subtotal || 0) + Number(vo.shipping_cost || 0);
+      const placedOrders = (vendorOrders || []).filter(placed);
+      const paidOrders = placedOrders.filter(sold);
+      const totalRevenue = Math.round(paidOrders.reduce((sum, vo) => sum + orderRevenue(vo), 0) * 100) / 100;
+      const totalOrders = placedOrders.length;
+      const averageOrderValue = paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0;
 
-      const totalRevenue = paidOrders.reduce((sum, vo) => sum + orderRevenue(vo), 0);
-      const totalOrders = vendorOrders?.length || 0;
-      const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-
-      const prevPaidOrders = (prevVendorOrders || []).filter(
-        (vo) => paymentStatusOf(vo.order) === "paid" && vo.status !== "cancelled",
-      );
-      const prevRevenue = prevPaidOrders.reduce((sum, vo) => sum + orderRevenue(vo), 0);
-      const prevTotalOrders = prevVendorOrders?.length || 0;
+      const prevPlaced = (prevVendorOrders || []).filter(placed);
+      const prevRevenue = prevPlaced.filter(sold).reduce((sum, vo) => sum + orderRevenue(vo), 0);
+      const prevTotalOrders = prevPlaced.length;
 
       const revenueGrowth = prevRevenue > 0 ? ((totalRevenue - prevRevenue) / prevRevenue) * 100 : 0;
       const ordersGrowth =
@@ -112,8 +119,12 @@ export function useVendorAnalytics(
       });
       const dailySales = Object.values(salesByDate).sort((a, b) => a.date.localeCompare(b.date));
 
+      // Items of parts still sold only.
+      const soldIds = new Set(paidOrders.map((vo) => vo.id));
+      const soldItems = (orderItems ?? []).filter((item) => !!item.vendor_order_id && soldIds.has(item.vendor_order_id));
+
       const productSales: Record<string, ProductSales> = {};
-      orderItems?.forEach((item) => {
+      soldItems.forEach((item) => {
         const key = item.product_id;
         if (!productSales[key]) {
           productSales[key] = {
@@ -134,7 +145,7 @@ export function useVendorAnalytics(
       const productCategoryMap = new Map(products?.map((p) => [p.id, p.category_id]) || []);
 
       const catPerf: Record<string, CategoryPerformance> = {};
-      orderItems?.forEach((item) => {
+      soldItems.forEach((item) => {
         const catId = productCategoryMap.get(item.product_id) || "uncategorized";
         const catName = categoryMap.get(catId) || "Uncategorized";
         if (!catPerf[catId]) {
@@ -145,9 +156,9 @@ export function useVendorAnalytics(
       });
       const categoryPerformance = Object.values(catPerf).sort((a, b) => b.revenue - a.revenue);
 
-      const pendingOrders = vendorOrders?.filter((vo) => vo.status === "pending").length || 0;
-      const completedOrders = vendorOrders?.filter((vo) => vo.status === "delivered").length || 0;
-      const cancelledOrders = vendorOrders?.filter((vo) => vo.status === "cancelled").length || 0;
+      const pendingOrders = placedOrders.filter((vo) => vo.status === "pending").length;
+      const completedOrders = placedOrders.filter((vo) => vo.status === "delivered").length;
+      const cancelledOrders = placedOrders.filter((vo) => vo.status === "cancelled").length;
 
       setData({
         totalRevenue,

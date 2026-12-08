@@ -59,7 +59,7 @@ export function VendorEarningsBreakdown({ vendorId }: VendorEarningsBreakdownPro
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold tabular-nums">{formatMoney(summary?.grossSales)}</p>
-            <p className="text-xs text-muted-foreground">Across {summary?.orders.length || 0} paid orders</p>
+            <p className="text-xs text-muted-foreground">Across {summary?.orders.length || 0} orders, Cash on Delivery included</p>
           </CardContent>
         </Card>
         <Card>
