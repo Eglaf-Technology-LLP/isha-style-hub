@@ -264,6 +264,7 @@ export function OrderFulfillmentSection({ order }: { order: Order }) {
                 <InvoiceDownloadButton
                   vendorOrderId={vendorOrderId}
                   paymentStatus={order.payment_status}
+                  paymentMethod={order.payment_method}
                   vendorOrderStatus={status}
                 />
                 {/* Delivered parts too: a completed return has one. */}
