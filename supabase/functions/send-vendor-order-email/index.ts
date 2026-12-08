@@ -88,8 +88,21 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { data: vendorOrders } = await supabase
       .from("vendor_orders")
-      .select("id, vendor_id, status")
+      .select("id, vendor_id, status, subtotal, goods_value, net_payable, fees_computed_at")
       .eq("order_id", orderId);
+
+    // "Order value ₹2,100 · Your payout ₹1,217" - the same amounts, in whole
+    // rupees, as the "New order received" alert (new_order_alert_text() in
+    // the database; client, 8 Dec 2026). An amount that rounds to ₹0 is left
+    // out rather than shown as ₹0.
+    const rupees = (n: number) => `${n < 0 ? "-" : ""}₹${Math.abs(n).toLocaleString("en-IN")}`;
+    const amountsLine = (vo: { subtotal: number | null; goods_value: number | null; net_payable: number | null; fees_computed_at: string | null }) => {
+      const value = Math.round(Number(vo.goods_value) || Number(vo.subtotal) || 0);
+      const payout = vo.fees_computed_at ? Math.round(Number(vo.net_payable) || 0) : 0;
+      return [value > 0 ? `Order value <strong>${rupees(value)}</strong>` : null, payout !== 0 ? `Your payout <strong>${rupees(payout)}</strong>` : null]
+        .filter(Boolean)
+        .join(" · ");
+    };
 
     // The email's button opens the order (client, 1 Dec 2026): the site's
     // /vendor/confirm-order sends the signed-in boutique to its Orders with
@@ -103,7 +116,6 @@ const handler = async (req: Request): Promise<Response> => {
     const escapeHtml = (value: string) =>
       value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
     // "Size XS · Colour Red" under each piece, so the boutique knows what to make.
-    // No amounts anywhere in the new-order emails (client, 8 Dec 2026).
     const optionsHtml = (i: VendorItem) => {
       const label = itemOptionsLabel(i);
       return label ? `<br><span style="color:#8a8a8a; font-size:13px;">${escapeHtml(label)}</span>` : "";
@@ -128,6 +140,7 @@ const handler = async (req: Request): Promise<Response> => {
               preheader: `A new order from ${order.customer_name} is waiting to be confirmed.`,
               bodyHtml: `
                 <p style="color:#5a5a5a;">A new order from <strong>${order.customer_name}</strong> is waiting to be confirmed.</p>
+                ${vendorOrder && amountsLine(vendorOrder) ? `<p style="color:#3a3a3a;">${amountsLine(vendorOrder)}</p>` : ""}
                 ${itemsHtml(byVendor.get(v.id) ?? [])}
                 ${canAccept ? '<p style="color:#5a5a5a; margin-top:20px;">The button opens this order in your Seller Dashboard (sign in if asked). Press <strong>Confirm order</strong> there.</p>' : ""}
               `,
