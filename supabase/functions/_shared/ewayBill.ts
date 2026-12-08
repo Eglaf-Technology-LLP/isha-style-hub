@@ -133,7 +133,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // The date in India, for a document date.
 const istDate = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
-export const orderRef = (orderId: string) => `#${orderId.slice(0, 8).toUpperCase()}`;
+import { orderRef } from "./orderRef.ts";
+export { orderRef };
 
 // ---------- a movement of goods ----------
 

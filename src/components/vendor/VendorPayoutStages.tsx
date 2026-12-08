@@ -11,7 +11,7 @@ import { formatPayoutDate, todayIst } from "@/lib/payoutDates";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
 import { payoutWeekOrders } from "@/lib/statement";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 interface PayoutOrder {
@@ -266,7 +266,7 @@ export function VendorPayoutStages({
                 <TableBody>
                   {inWindow.map((o) => (
                     <TableRow key={o.id} data-focus-id={o.id}>
-                      <TableCell className="font-mono text-sm">{o.order_id.slice(0, 8)}</TableCell>
+                      <TableCell className="font-mono text-sm">{orderRef(o.order_id)}</TableCell>
                       <TableCell className="text-sm">
                         {o.delivered_at ? formatDate(new Date(o.delivered_at)) : "—"}
                       </TableCell>
@@ -316,7 +316,7 @@ export function VendorPayoutStages({
                 <TableBody>
                   {queued.map((o) => (
                     <TableRow key={o.id} data-focus-id={o.id}>
-                      <TableCell className="font-mono text-sm">{o.order_id.slice(0, 8)}</TableCell>
+                      <TableCell className="font-mono text-sm">{orderRef(o.order_id)}</TableCell>
                       <TableCell className="text-sm">{formatPayoutDate(o.payout_eligible_on!)}</TableCell>
                       <TableCell className="font-medium tabular-nums">{rupees(Number(o.net_payable))}</TableCell>
                       <TableCell>
@@ -372,7 +372,7 @@ function RazorpaySent({ orders, amount }: { orders: PayoutOrder[]; amount: (o: P
             <TableBody>
               {orders.map((o) => (
                 <TableRow key={o.id} data-focus-id={o.id}>
-                  <TableCell className="font-mono text-sm">{o.order_id.slice(0, 8)}</TableCell>
+                  <TableCell className="font-mono text-sm">{orderRef(o.order_id)}</TableCell>
                   <TableCell className="text-sm">{o.rzp_released_at ? formatDate(new Date(o.rzp_released_at)) : "—"}</TableCell>
                   <TableCell className="font-medium tabular-nums">{rupees(amount(o))}</TableCell>
                   <TableCell>

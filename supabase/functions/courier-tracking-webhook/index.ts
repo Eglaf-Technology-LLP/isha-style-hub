@@ -1,3 +1,4 @@
+import { orderRef } from "../_shared/orderRef.ts";
 import {
   corsHeaders,
   jsonResponse,
@@ -200,7 +201,7 @@ Deno.serve(async (req) => {
           supabase.from("user_roles").select("user_id").eq("role", "admin"),
         ]);
         // Same order number the boutique sees in its Orders list.
-        const orderRef = `#${String(vo?.order_id ?? shipment.vendor_order_id).slice(0, 8)}`;
+        const ref = orderRef(String(vo?.order_id ?? shipment.vendor_order_id));
         const notifications = [
           ...(members ?? []).map((m) => ({ user_id: m.user_id, link_url: links.vendorOrder(shipment.vendor_order_id) })),
           ...(admins ?? []).map((a) => ({ user_id: a.user_id, link_url: links.adminOrder(shipment.vendor_order_id) })),
@@ -209,7 +210,7 @@ Deno.serve(async (req) => {
           category: "order",
           type: "pickup_cancelled",
           title: "Courier pickup cancelled",
-          body: `${statusRaw} (AWB ${awbCode}) for order ${orderRef}. Please book the shipment again.`,
+          body: `${statusRaw} (AWB ${awbCode}) for order ${ref}. Please book the shipment again.`,
         }));
         if (notifications.length) {
           const { error: notifyErr } = await supabase.from("notifications").insert(notifications);
@@ -384,7 +385,7 @@ async function handleInboundToWarehouse(
       body:
         cancelled?.status === "cancelled"
           ? `A parcel (AWB ${awbCode}) for a cancelled order was delivered. Receive it - it goes back to the boutique.`
-          : `A boutique's parcel (AWB ${awbCode}) for order #${String(vo?.order_id ?? "").slice(0, 8)} was delivered. Receive and inspect it.`,
+          : `A boutique's parcel (AWB ${awbCode}) for order ${orderRef(String(vo?.order_id ?? ""))} was delivered. Receive and inspect it.`,
       link: `/warehouse?tab=inspect&focus=${vendorOrderId}`,
     });
     return;
@@ -399,7 +400,7 @@ async function handleInboundToWarehouse(
       .select("vendor_id, order_id")
       .maybeSingle();
     if (vo) {
-      const body = `The courier is returning the parcel for order #${String(vo.order_id).slice(0, 8)} to you (${statusRaw}, AWB ${awbCode}). Please book it to the warehouse again once it's back.`;
+      const body = `The courier is returning the parcel for order ${orderRef(String(vo.order_id))} to you (${statusRaw}, AWB ${awbCode}). Please book it to the warehouse again once it's back.`;
       await notifyVendorMembers(supabase, vo.vendor_id, {
         type: "warehouse_inbound_rto",
         title: "Parcel to the warehouse is coming back",
@@ -449,7 +450,7 @@ async function handleLastMile(
     await notifyWarehouseStaff(supabase, {
       type: "pickup_cancelled",
       title: "Courier pickup cancelled",
-      body: `${statusRaw} (AWB ${awbCode}) for order #${String(dispatch.order_id).slice(0, 8)}. Please book the parcel again.`,
+      body: `${statusRaw} (AWB ${awbCode}) for order ${orderRef(String(dispatch.order_id))}. Please book the parcel again.`,
       link: `/warehouse?tab=pack&focus=${dispatch.order_id}`,
     });
     return;
@@ -493,7 +494,7 @@ async function handleLastMile(
       await notifyWarehouseStaff(supabase, {
         type: "warehouse_rto",
         title: "Parcel couldn't be delivered",
-        body: `The parcel for order #${String(dispatch.order_id).slice(0, 8)} is coming back to the warehouse (${statusRaw}). Receive it, then admin decides to send it again or cancel.`,
+        body: `The parcel for order ${orderRef(String(dispatch.order_id))} is coming back to the warehouse (${statusRaw}). Receive it, then admin decides to send it again or cancel.`,
         link: `/warehouse?tab=dispatched&focus=${dispatch.order_id}`,
       });
     }

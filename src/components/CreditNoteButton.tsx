@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { orderRef } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FileMinus, Printer } from "lucide-react";
@@ -133,7 +134,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
             )}
             <p>
               <span className="text-muted-foreground">Order No: </span>
-              {note.order_id.slice(0, 8).toUpperCase()}
+              {orderRef(note.order_id)}
             </p>
             {note.reason && (
               <p>

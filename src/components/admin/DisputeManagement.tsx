@@ -11,7 +11,7 @@ import {
 import { Loader2, ShieldAlert, ExternalLink } from "lucide-react";
 import { useDisputes } from "@/hooks/useDisputes";
 import { formatDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -92,7 +92,7 @@ export function DisputeManagement({ isAdmin }: DisputeManagementProps) {
                         {dispute.razorpay_dispute_id}
                       </TableCell>
                       <TableCell className="font-mono text-sm">
-                        {dispute.order_id ? dispute.order_id.slice(0, 8).toUpperCase() : "—"}
+                        {dispute.order_id ? orderRef(dispute.order_id) : "—"}
                       </TableCell>
                       <TableCell className="font-medium">{formatMoney(dispute.amount)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">

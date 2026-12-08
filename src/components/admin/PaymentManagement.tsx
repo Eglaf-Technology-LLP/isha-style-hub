@@ -45,7 +45,7 @@ import { VendorFilterSelect } from "./VendorFilterSelect";
 import { RefundHistory } from "@/components/RefundHistory";
 import { VendorOrderDetailsDialog } from "./VendorOrderDetailsDialog";
 import { formatDate, formatTime } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 import { paymentModeName } from "@/lib/paymentMode";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
@@ -345,7 +345,7 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
                         </span>
                       </TableCell>
                       <TableCell className="font-mono text-sm">
-                        {payment.order_id.slice(0, 8)}...
+                        {orderRef(payment.order_id)}
                       </TableCell>
                       <TableCell>
                         <div>
@@ -434,8 +434,7 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
                                   <DialogHeader>
                                     <DialogTitle>Process Refund</DialogTitle>
                                     <DialogDescription>
-                                      Refund payment for order #
-                                      {payment.order_id.slice(0, 8)}
+                                      Refund payment for order {orderRef(payment.order_id)}
                                     </DialogDescription>
                                   </DialogHeader>
                                   <div className="space-y-4 mt-4">

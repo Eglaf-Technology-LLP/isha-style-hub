@@ -1,3 +1,4 @@
+import { orderRef } from "../_shared/orderRef.ts";
 import { corsHeaders, jsonResponse, serviceClient, errorMessage } from "../_shared/auth.ts";
 import { applyPayoutEntity, applyValidation } from "../_shared/razorpayx.ts";
 import { reconcileRefundTotals } from "../_shared/refunds.ts";
@@ -187,7 +188,7 @@ Deno.serve(async (req) => {
             .select("id, order_id, vendor_id, net_payable")
             .maybeSingle();
           if (vo) {
-            const ref = `#${String(vo.order_id).slice(0, 8)}`;
+            const ref = orderRef(String(vo.order_id));
             await notifyAdmins(supabase, "payout_transfer_failed", "Razorpay payout failed", `Order ${ref}: ${reason}. It will be retried in the next payout run.`);
             await notifyVendor(
               supabase,

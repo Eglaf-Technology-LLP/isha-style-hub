@@ -6,7 +6,7 @@ import { Printer, Receipt as ReceiptIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Refund } from "@/hooks/useRefunds";
 import { formatDate, formatDateTime } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 
 interface OrderInfo {
   id: string;
@@ -67,7 +67,7 @@ export function RefundReceiptDialog({ refund }: { refund: Refund }) {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="text-xs text-muted-foreground">Order Reference</p>
-                <p className="font-mono">{refund.order_id.slice(0, 8).toUpperCase()}</p>
+                <p className="font-mono">{orderRef(refund.order_id)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Refund Date</p>

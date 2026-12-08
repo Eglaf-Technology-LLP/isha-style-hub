@@ -1,3 +1,4 @@
+import { orderRef } from "./orderRef.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { errorMessage } from "./auth.ts";
 import { cancelShiprocketShipment } from "./shiprocket.ts";
@@ -126,7 +127,7 @@ export async function cancelOneVendorOrder(
       .eq("vendor_order_id", vendorOrder.id)
       .in("shipment_type", ["forward", "to_warehouse"])
       .is("return_request_id", null);
-    const ref = `#${String(vo?.order_id ?? order.id).slice(0, 8)}`;
+    const ref = orderRef(String(vo?.order_id ?? order.id));
     // The boutique only hears "courier": Shiprocket's name and its panel are
     // AllBoutiqs' side (client, 27 Nov 2026), and the admins cancel it there.
     if (vo?.vendor_id) {

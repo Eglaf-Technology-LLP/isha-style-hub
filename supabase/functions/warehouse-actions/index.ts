@@ -1,3 +1,4 @@
+import { orderRef } from "../_shared/orderRef.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
   corsHeaders,
@@ -505,7 +506,7 @@ async function createReturnSendBacks(supabase: Db, ctx: ReturnContext, reason: s
     });
     byVendor.set(line.vendor_id, group);
   }
-  const ref = `#${String(ctx.rr.order_id).slice(0, 8)}`;
+  const ref = orderRef(String(ctx.rr.order_id));
   for (const [vendorId, group] of byVendor) {
     const { error } = await supabase.from("boutique_send_backs").insert({
       warehouse_id: ctx.order.warehouse_id,
@@ -858,7 +859,7 @@ Deno.serve(async (req) => {
           .eq("id", ctx.rr.id);
         await createReturnSendBacks(supabase, ctx, "return_forward", notes);
 
-        const ref = `#${String(ctx.rr.order_id).slice(0, 8)}`;
+        const ref = orderRef(String(ctx.rr.order_id));
         if (refunded || amount <= 0) {
           returnEmail(supabase, ctx.rr.id, "completed", { refundAmount: amount });
         } else {
@@ -901,7 +902,7 @@ Deno.serve(async (req) => {
           await notifyVendorMembers(supabase, vendorId, {
             type: "exchange_replacement_failed",
             title: "Replacement failed inspection",
-            body: `The replacement you sent for the exchange on order #${String(ctx.rr.order_id).slice(0, 8)} failed our quality check: ${notes}. It's coming back to you - please send another.`,
+            body: `The replacement you sent for the exchange on order ${orderRef(String(ctx.rr.order_id))} failed our quality check: ${notes}. It's coming back to you - please send another.`,
             link: links.vendorReturn(ctx.rr.id),
           });
         }
@@ -917,7 +918,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (!vo) throw new ActionError("Order not found", 404);
         if (vo.status !== "qc_failed") throw new ActionError("This item isn't waiting on an inspection decision");
-        const ref = `#${String(vo.order_id).slice(0, 8)}`;
+        const ref = orderRef(String(vo.order_id));
 
         if (body.decision === "replacement") {
           const settings = await loadWarehouseSettings(supabase);

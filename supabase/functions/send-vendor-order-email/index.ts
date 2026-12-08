@@ -1,5 +1,6 @@
 // The website the email link sends the boutique to (live).
 const SITE_URL = "https://allboutiqs.com";
+import { orderRef } from "../_shared/orderRef.ts";
 import { itemOptionsLabel } from "../_shared/itemOptions.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { customisationHtml } from "../_shared/customisation.ts";
@@ -119,7 +120,7 @@ const handler = async (req: Request): Promise<Response> => {
           const ctaUrl = vendorOrder ? orderLinkUrl(vendorOrder.id) : `${SITE_URL}/vendor?tab=orders`;
           await sendEmail(
             v.contact_email!,
-            `New order received - #${orderId.slice(0, 8)} | AllBoutiqs`,
+            `New order received - ${orderRef(orderId)} | AllBoutiqs`,
             emailTemplate({
               heading: "You've got a new order!",
               preheader: `A new order from ${order.customer_name} is waiting to be confirmed.`,
@@ -154,11 +155,11 @@ const handler = async (req: Request): Promise<Response> => {
     const adminSends = adminEmails.map((email) =>
       sendEmail(
         email,
-        `New order placed - #${orderId.slice(0, 8)} | AllBoutiqs`,
+        `New order placed - ${orderRef(orderId)} | AllBoutiqs`,
         emailTemplate({
           heading: "New order placed",
-          preheader: `Order #${orderId.slice(0, 8)} from ${order.customer_name}`,
-          bodyHtml: `<p style="color:#5a5a5a;">Order #${orderId.slice(0, 8)} from <strong>${order.customer_name}</strong> — ${money(Number(order.total))} (${order.payment_method.toUpperCase()}).</p>`,
+          preheader: `Order ${orderRef(orderId)} from ${order.customer_name}`,
+          bodyHtml: `<p style="color:#5a5a5a;">Order ${orderRef(orderId)} from <strong>${order.customer_name}</strong> — ${money(Number(order.total))} (${order.payment_method.toUpperCase()}).</p>`,
           ctaLabel: "View in Admin",
           ctaUrl: `${SITE_URL}/admin`,
         })
