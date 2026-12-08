@@ -95,7 +95,7 @@ export function SizeGuideModal({ categoryId, vendorId }: { categoryId?: string |
                 src={template.howToMeasureImageUrl}
                 alt={`How to measure · ${template.name}`}
                 loading="lazy"
-                className="mx-auto mb-3 max-h-[28rem] w-full max-w-md rounded-md bg-white object-contain"
+                className="mx-auto mb-3 block h-auto max-h-[30rem] w-auto max-w-full rounded-md"
               />
             )}
             <ul className="text-sm text-muted-foreground space-y-1">
