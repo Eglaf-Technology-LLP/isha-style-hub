@@ -121,10 +121,7 @@ export function OrdersSection() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   // Product value / customisation / GST for each order (as checkout showed them).
-  const splitGoods = useGoodsSplitter(
-    orders.flatMap((o) => o.order_items.map((i) => i.product_id)),
-    true,
-  );
+  const splitGoods = useGoodsSplitter(orders.flatMap((o) => o.order_items.map((i) => i.product_id)));
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
   const [reorderingOrder, setReorderingOrder] = useState<Order | null>(null);
   const { returnRequests, cancelReturnRequest } = useReturnRequests();
