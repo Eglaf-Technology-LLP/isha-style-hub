@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { itemOptionsLabel } from "@/lib/itemOptions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -146,6 +146,9 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
   const [vendorFilter, setVendorFilter] = useState<string | null>(null);
   const [hasShipment, setHasShipment] = useState<boolean | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // The request the detail panel shows now: a pickup check that finishes
+  // after the admin opened another request must not land on that one.
+  const openRequestId = useRef<string | null>(null);
 
   const visibleRequests = vendorFilter
     ? returnRequests.filter((r) => r.vendorIds.includes(vendorFilter))
@@ -165,7 +168,35 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     onMissing: () => toast.error("That return request is no longer in this list."),
   });
 
+  // Whether the customer's pickup is booked (admin only; the boutique never
+  // sees the "no courier pickup" warning). The customer's pickup only - an
+  // exchange replacement's own parcel carries the same return_request_id.
+  const checkPickup = async (requestId: string) => {
+    if (readOnly) return;
+    const { data } = await supabase
+      .from("shipments")
+      .select("id")
+      .eq("return_request_id", requestId)
+      .in("shipment_type", ["return", "return_to_warehouse", "exchange_return"])
+      .limit(1)
+      .maybeSingle();
+    if (openRequestId.current === requestId) setHasShipment(!!data);
+  };
+
+  // Approving books the customer's pickup. The "no courier pickup" warning
+  // used to show on every approve, booked or not: the check made when the
+  // request was opened (still pending, so no pickup) was never redone. Now
+  // it stays hidden while the booking runs, then shows what was really booked.
+  const bookPickup = async (request: ReturnRequest) => {
+    setHasShipment(null);
+    const fnName = request.request_type === "exchange" ? "shiprocket-create-exchange" : "shiprocket-create-return";
+    const result = await invokeEdgeFunction(fnName, { return_request_id: request.id });
+    await checkPickup(request.id);
+    return result;
+  };
+
   const openDetail = async (request: ReturnRequest) => {
+    openRequestId.current = request.id;
     setSelectedRequest(request);
     setAdminNotes(request.admin_notes || "");
     // Default to the actual value of the items the customer selected,
@@ -190,17 +221,8 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     setVendorNote("");
     setIsDetailOpen(true);
 
-    if (!readOnly && ["pending", "approved"].includes(request.status)) {
-      // The customer's pickup only - an exchange replacement's own parcel
-      // carries the same return_request_id.
-      const { data } = await supabase
-        .from("shipments")
-        .select("id")
-        .eq("return_request_id", request.id)
-        .in("shipment_type", ["return", "return_to_warehouse", "exchange_return"])
-        .limit(1)
-        .maybeSingle();
-      setHasShipment(!!data);
+    if (["pending", "approved"].includes(request.status)) {
+      await checkPickup(request.id);
     }
   };
 
@@ -235,9 +257,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
     if (updated) {
       setSelectedRequest((prev) => (prev ? { ...prev, ...updated } : null));
       if (decision === "approved") {
-        const fnName =
-          selectedRequest.request_type === "exchange" ? "shiprocket-create-exchange" : "shiprocket-create-return";
-        const { errorMessage } = await invokeEdgeFunction(fnName, { return_request_id: selectedRequest.id });
+        const { errorMessage } = await bookPickup(selectedRequest);
         if (errorMessage) {
           toast.error(`Accepted, but scheduling the courier pickup failed: ${errorMessage}`);
         } else {
@@ -275,11 +295,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
       // so a courier-side failure surfaces as a toast to retry, not a
       // rollback of the approval.
       if (status === "approved") {
-        const fnName =
-          selectedRequest.request_type === "exchange" ? "shiprocket-create-exchange" : "shiprocket-create-return";
-        const { errorMessage } = await invokeEdgeFunction(fnName, {
-          return_request_id: selectedRequest.id,
-        });
+        const { errorMessage } = await bookPickup(selectedRequest);
         if (errorMessage) {
           toast.error(`Approved, but scheduling the courier pickup failed: ${errorMessage}`);
         } else {
