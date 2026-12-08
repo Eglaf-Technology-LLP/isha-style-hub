@@ -296,10 +296,7 @@ function returnWindowFor(
 export default function OrderHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
   // Product value / customisation / GST for each order (as checkout showed them).
-  const splitGoods = useGoodsSplitter(
-    orders.flatMap((o) => o.order_items.map((i) => i.product_id)),
-    true,
-  );
+  const splitGoods = useGoodsSplitter(orders.flatMap((o) => o.order_items.map((i) => i.product_id)));
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [returnOrderId, setReturnOrderId] = useState<string | null>(null);

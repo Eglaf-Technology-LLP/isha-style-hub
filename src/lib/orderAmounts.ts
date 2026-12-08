@@ -26,10 +26,10 @@ export interface GoodsSplit {
   gst: number;
 }
 
-// wholeRupees: GST (and the customisation charge) in whole rupees, as the
-// shop's checkout shows them; otherwise to the paisa (seller and admin pages).
-export function splitGoods(lines: GoodsLine[], wholeRupees = false): GoodsSplit {
-  const r = wholeRupees ? Math.round : round2;
+// To the paisa on every screen, customer's and boutique's alike, never in
+// whole rupees (client, 8 Dec 2026: one order showed GST 7,780.00 to the
+// customer and 7,779.66 to the boutique).
+export function splitGoods(lines: GoodsLine[]): GoodsSplit {
   let subtotal = 0;
   let gst = 0;
   let customisation = 0;
@@ -44,8 +44,8 @@ export function splitGoods(lines: GoodsLine[], wholeRupees = false): GoodsSplit 
       customisation += (Number(l.customisation) * qty) / (1 + rate / 100);
     }
   }
-  const g = r(gst);
-  const c = r(customisation);
+  const g = round2(gst);
+  const c = round2(customisation);
   return { productValue: round2(subtotal - g - c), customisation: c, gst: g };
 }
 
@@ -132,13 +132,13 @@ export function useProductCategories(productIds: string[]): Map<string, string |
 
 // Product categories and GST rules for a screen of orders: split(items, coupon)
 // gives each order's (or part's) split, or null while loading / unknown.
-export function useGoodsSplitter(productIds: string[], wholeRupees = false) {
+export function useGoodsSplitter(productIds: string[]) {
   const categories = useProductCategories(productIds);
   const rules = useCategoryGstRules();
   const ready = !!categories && !rules.loading;
   return (items: OrderItemAmounts[] | null | undefined, coupon?: OrderCoupon | null): GoodsSplit | null => {
     if (!ready || !items?.length) return null;
     const lines = goodsLinesFor(items, coupon, categories, rules.ruleFor);
-    return lines ? splitGoods(lines, wholeRupees) : null;
+    return lines ? splitGoods(lines) : null;
   };
 }

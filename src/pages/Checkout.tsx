@@ -534,8 +534,8 @@ export default function Checkout() {
 
   // 2.9.2: product value and GST on separate lines, and any customisation
   // charge on its own (before GST). Prices include GST; the GST is what the
-  // tax invoice will charge on each line after its coupon share, in whole
-  // rupees. Product value is the rest of the items' price, so product value
+  // tax invoice will charge on each line after its coupon share, to the
+  // paisa (no rounding to rupees). Product value is the rest of the items' price, so product value
   // + customisation + GST - coupon is exactly what the items cost.
   const gstRules = useCategoryGstRules();
   const gstReady = !gstRules.loading && items.every((i) => i.productId in categoryByProduct);
@@ -551,7 +551,6 @@ export default function Checkout() {
       customisation: customisationPrice(i.customisation),
       rule: gstRules.ruleFor(categoryByProduct[i.productId]),
     })),
-    true,
   );
 
   // Cash on Delivery fee (client, 13 Nov 2026): 3% of what each boutique

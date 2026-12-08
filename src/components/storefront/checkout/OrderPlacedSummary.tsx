@@ -49,7 +49,7 @@ const isPlaced = (o: Pick<PlacedOrder, "payment_method" | "payment_status">) =>
 export function OrderPlacedSummary({ orderId, onMissing }: { orderId: string; onMissing: () => void }) {
   const [order, setOrder] = useState<PlacedOrder | null>(null);
   // Product value / customisation / GST, as checkout showed them.
-  const splitGoods = useGoodsSplitter(order?.order_items.map((i) => i.product_id) ?? [], true);
+  const splitGoods = useGoodsSplitter(order?.order_items.map((i) => i.product_id) ?? []);
 
   useEffect(() => {
     let cancelled = false;
