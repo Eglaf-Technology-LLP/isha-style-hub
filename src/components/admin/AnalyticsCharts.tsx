@@ -40,7 +40,7 @@ export function AnalyticsCharts({
   onDateRangeChange,
   groupBy,
   onGroupByChange,
-  revenueLabel = "Total Revenue",
+  revenueLabel = "Net Sales",
 }: AnalyticsChartsProps) {
   if (loading) {
     return (
@@ -137,6 +137,7 @@ export function AnalyticsCharts({
               </span>
               <span className="text-muted-foreground ml-1">vs previous period</span>
             </div>
+            <p className="text-xs text-muted-foreground mt-1">Cancelled orders and returned pieces not counted</p>
           </CardContent>
         </Card>
 
@@ -173,7 +174,7 @@ export function AnalyticsCharts({
           <CardContent>
             <div className="text-2xl font-bold">{formatINR(data.averageOrderValue)}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              Per completed order
+              Per order, cancelled ones not counted
             </p>
           </CardContent>
         </Card>

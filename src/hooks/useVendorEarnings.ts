@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { buildWorkbook } from "@/lib/excelImportExport";
 import { format } from "date-fns";
 import { formatDate } from "@/lib/dates";
+import { countsForPayout } from "@/lib/vendorMoney";
 
 export interface VendorOrderEarning {
   id: string;
@@ -63,7 +64,7 @@ const unwrapOne = <T,>(value: T | T[] | null | undefined): T | null =>
 
 // The vendor_orders columns an earning is worked out from.
 export const VENDOR_EARNING_COLUMNS =
-  "id, order_id, created_at, updated_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, order:orders(payment_status, cod_charge)";
+  "id, order_id, created_at, updated_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, logistics_kept, order:orders(payment_status, payment_method, cod_charge)";
 
 // One boutique order's sale, commission, fees and net - the same stored
 // figures net_payable is made of, so Gross - Commission - Fees always equals
@@ -130,14 +131,7 @@ export function useVendorEarnings(vendorId: string | undefined) {
         .order("created_at", { ascending: false });
       if (error) throw error;
 
-      // Same exclusion every other revenue surface in this app applies -
-      // a cancelled vendor_order's figures must not count as live earnings.
-      const eligible = (vendorOrders || []).filter((vo) => {
-        const order = unwrapOne(vo.order);
-        // A part cancelled / back undelivered after it left the boutique still
-        // owes the courier & logistics charge.
-        return (order?.payment_status === "paid" && vo.status !== "cancelled") || (vo.status === "cancelled" && Number(vo.logistics_fee_amount) > 0);
-      });
+      const eligible = (vendorOrders || []).filter((vo) => countsForPayout(vo, unwrapOne(vo.order)));
 
       const orders: VendorOrderEarning[] = eligible.map(toVendorOrderEarning);
 

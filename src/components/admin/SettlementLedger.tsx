@@ -7,7 +7,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Loader2, Landmark } from "lucide-react";
+import { Loader2, Landmark, CreditCard, Scale } from "lucide-react";
+import { MoneyCard } from "@/components/admin/MoneyCard";
+import { useMoneySummary } from "@/hooks/useMoneySummary";
 import { useSettlements } from "@/hooks/useSettlements";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
@@ -37,20 +39,8 @@ export function SettlementLedger({ isAdmin }: SettlementLedgerProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Landmark className="h-4 w-4 text-primary" />
-              Total Settled to Bank
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-primary">{formatMoney(totalSettled)}</p>
-            <p className="text-xs text-muted-foreground">{settlements.length} settlements</p>
-          </CardContent>
-        </Card>
-      </div>
+      <SettlementCheck isAdmin={isAdmin} totalSettled={totalSettled} count={settlements.length} />
+
 
       <Card>
         <div className="p-6 border-b border-border">
@@ -104,6 +94,49 @@ export function SettlementLedger({ isAdmin }: SettlementLedgerProps) {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+// What Razorpay should have sent to the bank (card payments, less card
+// refunds and Razorpay's fees) against what it did send, so a missing or
+// extra settlement shows at once (user, 8 Dec 2026).
+function SettlementCheck({ isAdmin, totalSettled, count }: { isAdmin: boolean; totalSettled: number; count: number }) {
+  const { raw, figures: f } = useMoneySummary(isAdmin);
+  const gap = f?.notYetSettled ?? 0;
+  return (
+    <div className="grid md:grid-cols-3 gap-4">
+      {raw && f && (
+        <MoneyCard
+          icon={CreditCard}
+          title="Razorpay should send to the bank"
+          amount={f.expectedFromRazorpay}
+          lines={[
+            { op: "+", label: "Card / UPI charged", amount: raw.card.charged, count: raw.card.charged_n },
+            { op: "-", label: "Refunded to card / UPI", amount: raw.card_refunds.done, count: raw.card_refunds.done_n },
+            { op: "-", label: "Razorpay fees (kept + refunded payments)", amount: f.razorpayFees },
+            { op: "=", label: "To the bank", amount: f.expectedFromRazorpay },
+          ]}
+        />
+      )}
+      <MoneyCard icon={Landmark} title="Total settled to bank" tone="primary" amount={totalSettled} sub={`${count} settlement(s)`} />
+      {raw && f && (
+        <MoneyCard
+          icon={Scale}
+          title={gap >= 0 ? "Still with Razorpay" : "Settled more than expected"}
+          amount={gap}
+          lines={[
+            { op: "+", label: "Razorpay should send", amount: f.expectedFromRazorpay },
+            { op: "-", label: "Settled to bank", amount: totalSettled },
+            { op: "=", label: "Difference", amount: gap },
+          ]}
+          note={
+            gap >= 0
+              ? "Normal for recent payments: Razorpay settles a few days later."
+              : "The bank got more than this site's card payments explain: the Razorpay account has payments from somewhere else (another site or test runs)."
+          }
+        />
+      )}
     </div>
   );
 }

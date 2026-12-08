@@ -33,6 +33,11 @@ export interface Payment {
   // several vendor_orders. Used to link to the full order/shipment
   // breakdown per vendor_order, same as the Cancelled/Returns lists.
   vendorOrderIds: string[];
+  // From the wallet ledger: the part of the order paid from the wallet (a
+  // card payment row is only the card part) and what went back to the
+  // wallet on a cancellation or return.
+  walletPaid: number;
+  walletRefunded: number;
 }
 
 export interface PaymentFormData {
@@ -67,6 +72,23 @@ export function usePayments(isAdmin: boolean = false) {
 
       if (error) throw error;
 
+      // Small ledger, admins can read all of it.
+      const { data: walletRows, error: walletError } = await supabase
+        .from("wallet_transactions")
+        .select("order_id, kind, amount")
+        .in("kind", ["order_payment", "order_payment_released", "cancellation_refund", "return_refund"])
+        .not("order_id", "is", null);
+      if (walletError) throw walletError;
+      const walletByOrder = new Map<string, { paid: number; refunded: number }>();
+      (walletRows ?? []).forEach((w) => {
+        const entry = walletByOrder.get(w.order_id!) ?? { paid: 0, refunded: 0 };
+        const amount = Number(w.amount);
+        if (w.kind === "order_payment" || w.kind === "order_payment_released") entry.paid -= amount;
+        else entry.refunded += amount;
+        walletByOrder.set(w.order_id!, entry);
+      });
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+
       const typedPayments: Payment[] = (data || []).map(p => {
         const order = Array.isArray(p.order) ? p.order[0] : p.order;
         return {
@@ -81,6 +103,8 @@ export function usePayments(isAdmin: boolean = false) {
                 .filter((v): v is string => !!v),
             ),
           ],
+          walletPaid: r2(walletByOrder.get(p.order_id)?.paid ?? 0),
+          walletRefunded: r2(walletByOrder.get(p.order_id)?.refunded ?? 0),
         };
       });
 
@@ -118,6 +142,8 @@ export function usePayments(isAdmin: boolean = false) {
         metadata: (data.metadata as Record<string, any>) || {},
         order: Array.isArray(data.order) ? data.order[0] : data.order,
         vendorOrderIds: [],
+        walletPaid: 0,
+        walletRefunded: 0,
       };
 
       setPayments((prev) => [newPayment, ...prev]);
@@ -233,38 +259,6 @@ export function usePayments(isAdmin: boolean = false) {
     return payments.filter(p => p.order_id === orderId);
   };
 
-  const getPaymentStats = () => {
-    const stats = {
-      totalReceived: 0,
-      totalPending: 0,
-      totalRefunded: 0,
-      totalGatewayFees: 0,
-      completedCount: 0,
-      pendingCount: 0,
-      refundedCount: 0,
-    };
-
-    payments.forEach(payment => {
-      if (payment.payment_status === "paid") {
-        stats.totalReceived += payment.amount - payment.refund_amount;
-        stats.completedCount++;
-        stats.totalGatewayFees += payment.gateway_fee || 0;
-      } else if (payment.payment_status === "pending") {
-        stats.totalPending += payment.amount;
-        stats.pendingCount++;
-      }
-
-      if (payment.refund_amount > 0) {
-        stats.totalRefunded += payment.refund_amount;
-        if (payment.payment_status === "refunded" || payment.payment_status === "partially_refunded") {
-          stats.refundedCount++;
-        }
-      }
-    });
-
-    return stats;
-  };
-
   return {
     payments,
     loading,
@@ -273,7 +267,6 @@ export function usePayments(isAdmin: boolean = false) {
     markPaymentFailed,
     processRefund,
     getPaymentsByOrder,
-    getPaymentStats,
     refetch: fetchPayments,
   };
 }

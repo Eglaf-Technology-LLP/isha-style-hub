@@ -58,7 +58,7 @@ import { useOrders } from "@/hooks/useOrders";
 import { useProductCounts } from "@/hooks/useProducts";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useFlashSales } from "@/hooks/useFlashSales";
-import { usePayments } from "@/hooks/usePayments";
+import { useMoneySummary } from "@/hooks/useMoneySummary";
 import { useLowStockAlerts } from "@/hooks/useLowStockAlerts";
 import { useReturnRequests } from "@/hooks/useReturnRequests";
 import { ProductManagement } from "@/components/admin/ProductManagement";
@@ -93,7 +93,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { InlineSignInForm } from "@/components/auth/InlineSignInForm";
 import { AccessCheckFailed } from "@/components/auth/AccessCheckFailed";
 import logo from "@/assets/logo.png";
-import { formatINR } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 
 export default function Admin() {
   const navigate = useNavigate();
@@ -134,7 +134,8 @@ export default function Admin() {
   const { data: productCounts, isPending: productsLoading } = useProductCounts();
   const { discounts } = useDiscounts();
   const { activeFlashSales } = useFlashSales(isAdmin);
-  const { getPaymentStats } = usePayments(isAdmin);
+  // Same figures as Admin > Payments (admin_money_summary), so the two agree.
+  const { figures: money, raw: moneyRaw, loading: moneyLoading } = useMoneySummary(isAdmin);
   const { totalAlerts: lowStockAlerts } = useLowStockAlerts();
   const { returnRequests } = useReturnRequests(isAdmin);
 
@@ -151,8 +152,6 @@ export default function Admin() {
       .eq("status", "pending")
       .then(({ count }) => setPendingEwayBillsCount(count ?? 0));
   }, [isAdmin, tab]);
-  
-  const paymentStats = getPaymentStats();
 
   const handleSignOut = async () => {
     await signOut();
@@ -412,15 +411,23 @@ export default function Admin() {
                   <p className="text-4xl font-bold text-primary">
                     {ordersLoading ? '...' : orders.length}
                   </p>
+                  {moneyRaw && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {moneyRaw.orders.active_n} active · {moneyRaw.orders.cancelled_n} cancelled
+                    </p>
+                  )}
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Revenue</CardTitle>
+                  <CardTitle className="text-lg">Net sales</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-4xl font-bold text-primary">
-                    {formatINR(paymentStats.totalReceived)}
+                    {moneyLoading || !money ? '...' : formatMoney(money.netSales)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Cancelled orders and returns not counted. Details in Payments.
                   </p>
                 </CardContent>
               </Card>
