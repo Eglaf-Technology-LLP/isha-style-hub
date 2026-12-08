@@ -268,12 +268,15 @@ Deno.serve(async (req) => {
             .in("status", step.from)
             .select("id")
             .maybeSingle();
-          if (updated && step.to === "pickup_failed") {
-            supabase.functions
+          // The customer hears every step of the return (client, 8 Dec
+          // 2026) - awaited: left running after the response, it was cut off.
+          if (updated) {
+            await supabase.functions
               .invoke("send-return-status-email", {
-                body: { returnRequestId: shipment.return_request_id, newStatus: "pickup_failed" },
+                body: { returnRequestId: shipment.return_request_id, newStatus: step.to },
               })
-              .catch((e: unknown) => console.error("courier-tracking-webhook: pickup_failed notice failed", e));
+              .then(({ error }) => error && console.error("courier-tracking-webhook: return email failed", errorMessage(error)))
+              .catch((e: unknown) => console.error("courier-tracking-webhook: return email failed", errorMessage(e)));
           }
           if (updated && step.to === "at_warehouse") {
             await notifyWarehouseStaff(supabase, {
@@ -308,11 +311,12 @@ Deno.serve(async (req) => {
             .maybeSingle();
 
           if (updatedRequest && newReturnStatus === "pickup_failed") {
-            supabase.functions
+            await supabase.functions
               .invoke("send-return-status-email", {
                 body: { returnRequestId: shipment.return_request_id, newStatus: "pickup_failed" },
               })
-              .catch((e: unknown) => console.error("courier-tracking-webhook: pickup_failed notice failed", e));
+              .then(({ error }) => error && console.error("courier-tracking-webhook: pickup_failed notice failed", errorMessage(error)))
+              .catch((e: unknown) => console.error("courier-tracking-webhook: pickup_failed notice failed", errorMessage(e)));
           }
         }
       }

@@ -20,10 +20,37 @@ interface ReturnEmailRequest {
   refundAmount?: number;
 }
 
+// The return's status in the words My Orders shows it with
+// (returnStatusConfig in src/pages/OrderHistory.tsx) - email subject and badge.
+const RETURN_STATUS_LABEL: Record<string, string> = {
+  pending: "Pending Review",
+  approved: "Approved",
+  rejected: "Rejected",
+  picked_up: "Items Picked Up",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  pickup_failed: "Pickup Issue - We're On It",
+  pickup_scheduled: "Pickup Scheduled",
+  at_warehouse: "Received - Being Inspected",
+  qc_passed: "Passed Inspection",
+  qc_failed: "Didn't Pass Inspection - Sending Back",
+  replacement_shipped: "Replacement Shipped",
+  returned_to_customer: "Items Sent Back to You",
+};
+const returnStatusLabel = (status: string) =>
+  RETURN_STATUS_LABEL[status] ?? status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
 function getStatusContent(status: string, requestType: string) {
   const typeLabel = requestType === "exchange" ? "Exchange" : "Return";
 
   switch (status) {
+    // The customer's request, as soon as it is made (email_customer_return_requested).
+    case "pending":
+      return {
+        heading: `We've Received Your ${typeLabel} Request`,
+        message: `We've received your ${typeLabel.toLowerCase()} request and will review it shortly. We'll email you at every step.`,
+        color: "#f59e0b",
+      };
     case "approved":
       return {
         heading: `Your ${typeLabel} Request Has Been Approved!`,
@@ -200,12 +227,12 @@ const handler = async (req: Request): Promise<Response> => {
            </div>`
         : "";
 
-    const subject = `${returnReq.request_type === "exchange" ? "Exchange" : "Return"} Request ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)} – #${requestId} | AllBoutiqs`;
+    const subject = `${returnReq.request_type === "exchange" ? "Exchange" : "Return"}: ${returnStatusLabel(newStatus)} - #${orderNumber} | AllBoutiqs`;
 
     const bodyHtml = `
       <div style="text-align: center; margin-bottom: 20px;">
         <span style="display: inline-block; background: ${color}; color: white; padding: 6px 18px; border-radius: 20px; font-weight: 700; font-size: 13px; letter-spacing:0.03em;">
-          ${newStatus.replace("_", " ").toUpperCase()}
+          ${returnStatusLabel(newStatus).toUpperCase()}
         </span>
       </div>
       <p style="color: #5a5a5a; text-align: center;">${message}</p>

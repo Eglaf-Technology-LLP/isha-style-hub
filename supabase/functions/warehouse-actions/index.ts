@@ -609,10 +609,13 @@ async function refundReturn(
   return { fee, feeGst };
 }
 
-function returnEmail(supabase: Db, returnRequestId: string, newStatus: string, extra: Record<string, unknown> = {}) {
-  supabase.functions
+// Awaited by every caller: an email left running after the response is cut
+// off and never sent. A failed email never undoes the step.
+async function returnEmail(supabase: Db, returnRequestId: string, newStatus: string, extra: Record<string, unknown> = {}) {
+  await supabase.functions
     .invoke("send-return-status-email", { body: { returnRequestId, newStatus, ...extra } })
-    .catch((e: unknown) => console.error("warehouse-actions: return email failed", e));
+    .then(({ error }) => error && console.error("warehouse-actions: return email failed", errorMessage(error)))
+    .catch((e: unknown) => console.error("warehouse-actions: return email failed", errorMessage(e)));
 }
 
 // ---------- handler ----------
@@ -796,7 +799,7 @@ Deno.serve(async (req) => {
           if (ctx.rr.request_type === "exchange" && ctx.rr.replacement_received_at) {
             await createReturnSendBacks(supabase, ctx, "replacement_unused", "The old item failed inspection");
           }
-          returnEmail(supabase, ctx.rr.id, "qc_failed", { adminNotes: notes });
+          await returnEmail(supabase, ctx.rr.id, "qc_failed", { adminNotes: notes });
           return jsonResponse({ passed: false, send_back_dispatch_id: dispatchId });
         }
 
@@ -807,7 +810,7 @@ Deno.serve(async (req) => {
           if (ctx.rr.replacement_qc_status === "passed") {
             dispatchId = await createReturnDispatch(supabase, { ...ctx, rr: { ...ctx.rr } }, "exchange_replacement", userId);
           }
-          returnEmail(supabase, ctx.rr.id, "qc_passed");
+          await returnEmail(supabase, ctx.rr.id, "qc_passed");
           return jsonResponse({ passed: true, replacement_dispatch_id: dispatchId });
         }
 
@@ -861,9 +864,9 @@ Deno.serve(async (req) => {
 
         const ref = orderRef(String(ctx.rr.order_id));
         if (refunded || amount <= 0) {
-          returnEmail(supabase, ctx.rr.id, "completed", { refundAmount: amount });
+          await returnEmail(supabase, ctx.rr.id, "completed", { refundAmount: amount });
         } else {
-          returnEmail(supabase, ctx.rr.id, "qc_passed");
+          await returnEmail(supabase, ctx.rr.id, "qc_passed");
           await notifyAllAdmins(supabase, {
             type: "warehouse_refund_needed",
             title: refundError ? "Return refund failed" : "Refund this return by hand",
@@ -1027,15 +1030,23 @@ async function finishCancellation(
   if ((all ?? []).every((vo) => vo.status === "cancelled")) {
     await supabase.from("orders").update({ order_status: "cancelled" }).eq("id", orderId);
   }
-  for (const r of results) {
-    if (!r.cancelled || !r.cancellationId) continue;
+  const done = results.filter((r) => r.cancelled && r.cancellationId);
+  if (!done.length) return;
+  // Awaited (see returnEmail); one customer email for the whole cancellation.
+  await Promise.all([
     supabase.functions
-      .invoke("send-order-email", { body: { orderId, type: "cancelled", vendorOrderId: r.vendorOrderId, cancelReason } })
-      .catch((e: unknown) => console.error("warehouse-actions: customer email failed", e));
-    supabase.functions
-      .invoke("send-order-cancellation-notice", {
-        body: { order_cancellation_id: r.cancellationId, refund_error: r.refundError },
+      .invoke("send-order-email", {
+        body: { orderId, type: "cancelled", vendorOrderIds: done.map((r) => r.vendorOrderId), cancelledBy: "allboutiqs", cancelReason },
       })
-      .catch((e: unknown) => console.error("warehouse-actions: cancellation notice failed", e));
-  }
+      .then(({ error }) => error && console.error("warehouse-actions: customer email failed", errorMessage(error)))
+      .catch((e: unknown) => console.error("warehouse-actions: customer email failed", errorMessage(e))),
+    ...done.map((r) =>
+      supabase.functions
+        .invoke("send-order-cancellation-notice", {
+          body: { order_cancellation_id: r.cancellationId, refund_error: r.refundError },
+        })
+        .then(({ error }) => error && console.error("warehouse-actions: cancellation notice failed", errorMessage(error)))
+        .catch((e: unknown) => console.error("warehouse-actions: cancellation notice failed", errorMessage(e))),
+    ),
+  ]);
 }

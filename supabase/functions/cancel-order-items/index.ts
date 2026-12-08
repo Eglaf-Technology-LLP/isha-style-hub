@@ -126,20 +126,35 @@ Deno.serve(async (req) => {
       if (updateOrderErr) throw updateOrderErr;
     }
 
-    // Fire-and-forget per shipment actually cancelled - a notification
-    // failure must never undo an already-completed cancellation.
-    for (const result of results) {
-      if (!result.cancelled || !result.cancellationId) continue;
-      supabase.functions
-        .invoke("send-order-email", {
-          body: { orderId, type: "cancelled", vendorOrderId: result.vendorOrderId },
-        })
-        .catch((e: unknown) => console.error("cancel-order-items: customer email failed", e));
-      supabase.functions
-        .invoke("send-order-cancellation-notice", {
-          body: { order_cancellation_id: result.cancellationId, refund_error: result.refundError },
-        })
-        .catch((e: unknown) => console.error("cancel-order-items: vendor/admin email failed", e));
+    // The emails: one to the customer for everything cancelled here (who,
+    // why, the refund), one per part to the boutique and admins. Awaited -
+    // left running after the response, they were cut off and never sent
+    // (client, 8 Dec 2026: no cancel email for 5 orders). A failed email
+    // never undoes the cancellation.
+    const done = results.filter((r) => r.cancelled && r.cancellationId);
+    if (done.length) {
+      await Promise.all([
+        supabase.functions
+          .invoke("send-order-email", {
+            body: {
+              orderId,
+              type: "cancelled",
+              vendorOrderIds: done.map((r) => r.vendorOrderId),
+              cancelledBy: order.user_id === userId ? "customer" : "allboutiqs",
+              cancelReason: reason.trim(),
+            },
+          })
+          .then(({ error }) => error && console.error("cancel-order-items: customer email failed", errorMessage(error)))
+          .catch((e: unknown) => console.error("cancel-order-items: customer email failed", errorMessage(e))),
+        ...done.map((result) =>
+          supabase.functions
+            .invoke("send-order-cancellation-notice", {
+              body: { order_cancellation_id: result.cancellationId, refund_error: result.refundError },
+            })
+            .then(({ error }) => error && console.error("cancel-order-items: vendor/admin email failed", errorMessage(error)))
+            .catch((e: unknown) => console.error("cancel-order-items: vendor/admin email failed", errorMessage(e))),
+        ),
+      ]);
     }
 
     const skipped = [

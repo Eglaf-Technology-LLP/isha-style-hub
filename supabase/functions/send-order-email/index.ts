@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmail, emailTemplate } from "../_shared/email.ts";
 import { formatDateInWords, formatDateInWordsWithDay } from "../_shared/dates.ts";
 import { money } from "../_shared/money.ts";
-import { paymentModeLine } from "../_shared/paidVia.ts";
+import { paidViaLabel, paymentModeLine } from "../_shared/paidVia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,10 +14,21 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-// "confirmation" is the order-placed email checkout sends. The delivery
-// steps (confirmed .. delivered) are sent per boutique shipment by the
-// notify_customer_order_status trigger whenever a vendor_order's status
-// changes; "cancelled" comes from the cancellation flow.
+// The customer's email at every step (client, 8 Dec 2026), in the words of
+// the order tracker on My Orders (src/lib/orderStatus.ts): Order placed,
+// Being prepared, (At our quality-check centre,) Packed and shipped /
+// Shipped, Out for delivery, Delivered - never the boutique's name.
+// * "confirmation": Order placed - sent by checkout.
+// * "confirmed" .. "delivered": per shipment, by the
+//   notify_customer_order_status trigger when a vendor_order's status changes.
+// * "cancelled": by whoever cancelled (cancel-order-items, vendor-cancel-order,
+//   warehouse-actions), once per cancellation, after it is done: who
+//   cancelled, why, and the refund - how much, where to and by when.
+// * "refunded": a refund through the payment gateway reached the customer
+//   (refunds.status processed - email_customer_refund_done trigger).
+// * "credit_note": a GST credit note was issued on their invoice
+//   (email_customer_credit_note trigger).
+// Returns have their own emails (send-return-status-email).
 type EmailType =
   | "confirmation"
   | "confirmed"
@@ -25,31 +36,72 @@ type EmailType =
   | "out_for_delivery"
   | "delivery_failed"
   | "delivered"
-  | "cancelled";
+  | "cancelled"
+  | "refunded"
+  | "credit_note";
 
 interface OrderEmailRequest {
   orderId: string;
   type: EmailType;
   // The boutique's part of the order this update is about. Required for
-  // the delivery steps; for "cancelled" it phrases a partial cancellation
-  // correctly instead of implying the whole order was cancelled.
+  // the delivery steps.
   vendorOrderId?: string;
+  // "cancelled": every part cancelled in this one cancellation (one email).
+  vendorOrderIds?: string[];
   // Warehouse route: the warehouse's parcel this update is about - the
   // email then lists every item in that parcel, whichever boutique it's from.
   dispatchId?: string | null;
-  // Why a part was cancelled when the customer didn't ask for it (e.g. it
-  // failed inspection at the warehouse).
+  // "cancelled": who cancelled, and the reason as the customer may read it
+  // (a boutique's own words are never passed on).
+  cancelledBy?: "customer" | "seller" | "allboutiqs";
   cancelReason?: string;
+  refundId?: string;
+  creditNoteId?: string;
 }
 
-const STEPS = ["Placed", "Confirmed", "Shipped", "Out for delivery", "Delivered"];
-const STEP_FOR: Partial<Record<EmailType, number>> = {
-  confirmation: 0,
-  confirmed: 1,
-  shipped: 2,
-  out_for_delivery: 3,
-  delivery_failed: 3,
-  delivered: 4,
+type StepKey = "placed" | "preparing" | "shipped" | "out_for_delivery" | "delivered";
+const DIRECT_STEPS: [StepKey | "qc", string][] = [
+  ["placed", "Order placed"],
+  ["preparing", "Being prepared"],
+  ["shipped", "Shipped"],
+  ["out_for_delivery", "Out for delivery"],
+  ["delivered", "Delivered"],
+];
+const WAREHOUSE_STEPS: [StepKey | "qc", string][] = [
+  ["placed", "Order placed"],
+  ["preparing", "Being prepared"],
+  ["qc", "At our quality-check centre"],
+  ["shipped", "Packed and shipped"],
+  ["out_for_delivery", "Out for delivery"],
+  ["delivered", "Delivered"],
+];
+const STEP_FOR: Partial<Record<EmailType, StepKey>> = {
+  confirmation: "placed",
+  confirmed: "preparing",
+  shipped: "shipped",
+  out_for_delivery: "out_for_delivery",
+  delivery_failed: "out_for_delivery",
+  delivered: "delivered",
+};
+
+// A gateway refund reaches the customer in 5-7 working days (the words on
+// My Orders, REFUND_PROCESSING_NOTE).
+const REFUND_WORKING_DAYS = 7;
+function addWorkingDays(from: Date, days: number): Date {
+  const d = new Date(from);
+  let left = days;
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const dow = d.getUTCDay();
+    if (dow !== 0 && dow !== 6) left--;
+  }
+  return d;
+}
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const CREDIT_NOTE_REASON: Record<string, string> = {
+  return: "Items returned",
+  cancelled: "Order cancelled",
+  undelivered: "Order could not be delivered",
 };
 
 // Status updates may only come from our own server (the trigger or another
@@ -72,14 +124,15 @@ const escapeHtml = (s: unknown) =>
 // Email-safe progress tracker (tables only, no CSS the big clients drop).
 // Each step's cell carries its own left/right line segments, so the line
 // runs through the middle of the dots in every client.
-function progressTracker(current: number, failedAt: number | null): string {
+function progressTracker(steps: string[], current: number, failedAt: number | null): string {
   const maroon = "#7a2e22";
   const amber = "#b45309";
   const track = "#e6ddd4";
-  const last = STEPS.length - 1;
+  const last = steps.length - 1;
+  const width = `${Math.floor(100 / steps.length)}%`;
   const segment = (color: string) =>
     `<td valign="middle" style="padding:0;"><div style="height:3px; background:${color}; font-size:0; line-height:0;">&nbsp;</div></td>`;
-  const cells = STEPS.map((label, i) => {
+  const cells = steps.map((label, i) => {
     const failed = failedAt === i;
     const done = i < current || (i === current && failedAt === null);
     const isCurrent = i === current;
@@ -87,7 +140,7 @@ function progressTracker(current: number, failedAt: number | null): string {
     const dotBorder = failed ? amber : done || isCurrent ? maroon : "#d9cfc6";
     const mark = failed ? "!" : done ? "&#10003;" : "&nbsp;";
     const labelColor = failed ? amber : done || isCurrent ? "#1a1a1a" : "#9a9a9a";
-    return `<td width="20%" align="center" valign="top" style="padding:0;">
+    return `<td width="${width}" align="center" valign="top" style="padding:0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         ${segment(i === 0 ? "transparent" : i <= current ? maroon : track)}
         <td width="26" valign="middle" style="width:26px; padding:0;"><div style="width:22px; height:22px; border-radius:50%; background:${dotBg}; border:2px solid ${dotBorder}; color:#ffffff; font-size:12px; font-weight:700; line-height:22px; text-align:center;">${mark}</div></td>
@@ -112,7 +165,8 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { orderId, type, vendorOrderId, dispatchId, cancelReason }: OrderEmailRequest = await req.json();
+    const { orderId, type, vendorOrderId, vendorOrderIds, dispatchId, cancelledBy, cancelReason, refundId, creditNoteId }: OrderEmailRequest =
+      await req.json();
 
     if (!orderId || !type) {
       throw new Error("Missing orderId or type");
@@ -178,6 +232,8 @@ const handler = async (req: Request): Promise<Response> => {
     const thisVendorOrder = (vendorOrders ?? []).find((v: any) => v.id === vendorOrderId) as any;
     const viaWarehouse = order.fulfilment_route === "warehouse";
     const isDeliveryStep = type in STEP_FOR && type !== "confirmation";
+    // Refund and credit note emails are about money, not the items.
+    const aboutMoney = type === "refunded" || type === "credit_note";
     // Warehouse parcel: the boutique orders packed in it.
     const parcelVendorOrders = dispatchId
       ? (vendorOrders ?? []).filter((v: any) => v.dispatch_id === dispatchId)
@@ -185,9 +241,6 @@ const handler = async (req: Request): Promise<Response> => {
         ? [thisVendorOrder]
         : [];
     const parcelVendorOrderIds = new Set(parcelVendorOrders.map((v: any) => v.id));
-    // On the warehouse route the customer gets one parcel from AllBoutiqs,
-    // not separate boutique shipments - the boutique isn't named.
-    const boutique: string | null = viaWarehouse ? null : thisVendorOrder?.vendor?.name ?? null;
     const liveVendorOrders = (vendorOrders ?? []).filter((v: any) => v.status !== "cancelled");
     // Warehouse route: only a parcel's own updates can be "part of your
     // order" (the confirmation covers the whole order).
@@ -226,18 +279,16 @@ const handler = async (req: Request): Promise<Response> => {
             .limit(1)
             .maybeSingle();
 
-    // order.order_status is only "cancelled" here if every vendor_order was
-    // already cancelled by the time this fires - cancel-vendor-order updates
-    // that before invoking this function, so no race with the check below.
-    const isPartialCancellation = type === "cancelled" && order.order_status !== "cancelled";
+    // Sent once the cancellation is done, so the parts' statuses are final:
+    // any part not cancelled means the rest of the order goes on.
+    const isPartialCancellation = type === "cancelled" && liveVendorOrders.length > 0;
 
     const orderNumber = order.id.slice(0, 8).toUpperCase();
-    const from = boutique ? escapeHtml(boutique) : "The boutique";
     const partNote =
       isDeliveryStep && multiBoutique
         ? viaWarehouse
           ? `<p style="color:#6a6a6a; font-size:13px; margin:0 0 4px;">This parcel has part of your order. The rest will follow in a separate parcel, and you'll get updates for it too.</p>`
-          : `<p style="color:#6a6a6a; font-size:13px; margin:0 0 4px;">This update is for the items from ${escapeHtml(boutique)}. Other items in your order are shipped separately, and you'll get updates for them too.</p>`
+          : `<p style="color:#6a6a6a; font-size:13px; margin:0 0 4px;">This update is for some of the items in your order. The others are shipped separately, and you'll get updates for them too.</p>`
         : "";
     const trackingUrl = shipment?.awb_code ? `https://shiprocket.co/tracking/${encodeURIComponent(shipment.awb_code)}` : null;
     const eta = shipment?.estimated_delivery_date
@@ -253,32 +304,35 @@ const handler = async (req: Request): Promise<Response> => {
 
     switch (type) {
       case "confirmation":
-        subject = `Order Placed - #${orderNumber} | AllBoutiqs`;
+        subject = `Order placed - #${orderNumber} | AllBoutiqs`;
         heading = "Thank you for your order!";
-        message = "We've received your order. We'll email you as soon as the boutique confirms it, and again at every step until it reaches you.";
+        message = "We've received your order. We'll email you when it's being prepared, and again at every step until it reaches you.";
         break;
       case "confirmed":
-        subject = `Your order #${orderNumber} is confirmed | AllBoutiqs`;
-        heading = "Your order is confirmed";
+        subject = `Being prepared - #${orderNumber} | AllBoutiqs`;
+        heading = "Your order is being prepared";
         message = viaWarehouse
           ? "Your order is confirmed and being prepared. We'll check and pack it at our quality-check centre, then email you the tracking details as soon as it ships."
-          : `${from} has confirmed your order and is getting it ready to ship. We'll email you the tracking details as soon as it ships.`;
+          : "Your order is confirmed and being prepared. We'll email you the tracking details as soon as it ships.";
         break;
       case "shipped":
-        subject = `Your order #${orderNumber} has shipped | AllBoutiqs`;
+        subject = `${viaWarehouse ? "Packed and shipped" : "Shipped"} - #${orderNumber} | AllBoutiqs`;
         heading = "Your order is on its way!";
         message = viaWarehouse
           ? "Your order was checked and packed at our quality-check centre and handed to the courier."
-          : `${from} has handed your order to the courier.`;
+          : "Your order has been handed to the courier.";
         extraHtml = infoBox([
           ...(shipment?.courier_name ? [["Courier", escapeHtml(shipment.courier_name)] as [string, string]] : []),
-          ...(shipment?.awb_code ? [["Tracking number", escapeHtml(shipment.awb_code)] as [string, string]] : []),
+          ...(shipment?.awb_code ? [["AWB (tracking number)", escapeHtml(shipment.awb_code)] as [string, string]] : []),
+          ...(trackingUrl
+            ? [["Track it", `<a href="${trackingUrl}" style="color:#7a2e22;">${escapeHtml(trackingUrl)}</a>`] as [string, string]]
+            : []),
           ...(eta ? [["Expected delivery", eta] as [string, string]] : []),
         ]);
         if (trackingUrl) cta = { label: "Track Your Package", url: trackingUrl };
         break;
       case "out_for_delivery":
-        subject = `Out for delivery today - #${orderNumber} | AllBoutiqs`;
+        subject = `Out for delivery - #${orderNumber} | AllBoutiqs`;
         heading = "Your order is out for delivery";
         message = `Your order should reach you today. Please keep your phone reachable for the delivery partner${
           order.payment_method === "cod" ? ", and keep the Cash on Delivery amount ready" : ""
@@ -296,7 +350,7 @@ const handler = async (req: Request): Promise<Response> => {
         // One return window for every boutique, in hours (AllBoutiqs sets it).
         const { data: settings } = await supabase.from("platform_settings").select("return_window_hours").maybeSingle();
         const windowHours = Number(settings?.return_window_hours ?? 24);
-        subject = `Delivered - your order #${orderNumber} | AllBoutiqs`;
+        subject = `Delivered - #${orderNumber} | AllBoutiqs`;
         heading = "Your order has been delivered!";
         // The 24-hour unboxing rule (client, 27 Nov 2026) - same words as
         // UNBOXING_RULE in src/lib/unboxing.ts. No Report a problem and
@@ -305,57 +359,148 @@ const handler = async (req: Request): Promise<Response> => {
         break;
       }
       case "cancelled": {
-        // Where this cancellation's refund went: the wallet (instantly), the
-        // original online payment, or both (a part-wallet order).
-        const { data: walletRows } = vendorOrderId
-          ? await supabase
-              .from("wallet_transactions")
-              .select("amount")
-              .eq("vendor_order_id", vendorOrderId)
-              .eq("kind", "cancellation_refund")
+        // The parts cancelled in this one cancellation.
+        const partIds = vendorOrderIds?.length ? vendorOrderIds : vendorOrderId ? [vendorOrderId] : [];
+        if (!partIds.length) throw new Error("vendorOrderIds is required for a cancellation");
+        const { data: cancellationRows } = await supabase
+          .from("order_cancellations")
+          .select("vendor_order_id, cancelled_by, reason, refund_id, refund_amount, refund_fee, refund_fee_gst, created_at")
+          .in("vendor_order_id", partIds)
+          .order("created_at", { ascending: false });
+        const latest = new Map<string, any>();
+        for (const c of cancellationRows ?? []) if (!latest.has(c.vendor_order_id)) latest.set(c.vendor_order_id, c);
+        const cancellations = [...latest.values()];
+        const { data: walletRows } = await supabase
+          .from("wallet_transactions")
+          .select("amount")
+          .in("vendor_order_id", partIds)
+          .eq("kind", "cancellation_refund");
+        const refundIds = cancellations.map((c) => c.refund_id).filter(Boolean);
+        const { data: gatewayRows } = refundIds.length
+          ? await supabase.from("refunds").select("amount").in("id", refundIds)
           : { data: [] as { amount: number }[] };
-        const walletRefund = (walletRows ?? []).reduce((sum, r) => sum + Number(r.amount), 0);
-        const { data: cancellation } = vendorOrderId
-          ? await supabase
-              .from("order_cancellations")
-              .select("refund_id, refund_fee, refund_fee_gst")
-              .eq("vendor_order_id", vendorOrderId)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-          : { data: null };
-        let refundNote =
-          walletRefund > 0 ? ` ${money(walletRefund)} has been added to your AllBoutiqs wallet - you can use it on your next order.` : "";
-        if (order.payment_method === "razorpay" && (walletRefund === 0 || cancellation?.refund_id)) {
-          refundNote += " If you paid online, your refund will be credited to your original payment method within a few business days.";
-        }
-        const refundCharge = Number(cancellation?.refund_fee ?? 0) + Number(cancellation?.refund_fee_gst ?? 0);
-        if (refundCharge > 0) refundNote += ` A refund charge of ${money(refundCharge)} (incl. GST) was deducted from it.`;
-        const why = cancelReason ? ` ${escapeHtml(cancelReason)}` : "";
-        if (isPartialCancellation) {
-          subject = `Part of Your Order Cancelled - #${orderNumber} | AllBoutiqs`;
-          heading = "Part of your order has been cancelled";
-          message = cancelReason
-            ? `Some items in your order had to be cancelled.${why} The rest of your order is still being processed.${refundNote}`
-            : `The ${boutique ? escapeHtml(boutique) : "selected"} portion of your order has been cancelled as requested. The rest of your order is still being processed.${refundNote}`;
+        const sum = (rows: any[] | null | undefined, f: (r: any) => number) => round2((rows ?? []).reduce((s, r) => s + f(r), 0));
+        const due = sum(cancellations, (c) => Number(c.refund_amount ?? 0));
+        const charge = sum(cancellations, (c) => Number(c.refund_fee ?? 0) + Number(c.refund_fee_gst ?? 0));
+        const toWallet = sum(walletRows, (r) => Number(r.amount));
+        const sentToGateway = sum(gatewayRows, (r) => Number(r.amount));
+        // Owed but the automatic refund failed: our team sends it to the
+        // original payment, in the same time.
+        const toOriginal = round2(Math.max(0, due - charge - toWallet - sentToGateway) + sentToGateway);
+        const cancelledAt = cancellations[0]?.created_at ? new Date(cancellations[0].created_at) : new Date();
+
+        // Who cancelled: as the caller says; else the customer if it was
+        // their own account, otherwise AllBoutiqs.
+        const role =
+          cancelledBy ?? (cancellations.some((c) => c.cancelled_by && c.cancelled_by === order.user_id) ? "customer" : "allboutiqs");
+        const who = role === "customer" ? "You" : role === "seller" ? "The seller" : "AllBoutiqs";
+        const reasonText =
+          cancelReason?.trim() ||
+          (role === "customer" ? String(cancellations[0]?.reason ?? "").trim() : "") ||
+          (role === "seller" ? "The seller couldn't fulfil it." : "");
+
+        const paidVia = paidViaLabel(order.paid_via);
+        const rows: [string, string][] = [["Cancelled by", who]];
+        if (reasonText) rows.push(["Reason", escapeHtml(reasonText)]);
+        const refundTotal = round2(due - charge);
+        if (refundTotal <= 0) {
+          rows.push([
+            "Refund",
+            order.payment_method === "cod" && order.payment_status !== "paid"
+              ? "Nothing to refund - no payment was taken for this Cash on Delivery order"
+              : "Nothing to refund",
+          ]);
         } else {
-          subject = `Order Cancelled - #${orderNumber} | AllBoutiqs`;
+          rows.push([
+            "Refund amount",
+            charge > 0 ? `${money(refundTotal)} (${money(due)} less a ${money(charge)} refund charge, incl. GST)` : money(refundTotal),
+          ]);
+          if (toWallet > 0) {
+            rows.push(["Refunded to", `${money(toWallet)} to your AllBoutiqs wallet - added now, ready for your next order`]);
+          }
+          if (toOriginal > 0) {
+            rows.push([
+              toWallet > 0 ? "Being refunded to" : "Refund to",
+              `${money(toOriginal)} to your original payment method${paidVia ? ` (${escapeHtml(paidVia)})` : ""}`,
+            ]);
+            rows.push([
+              "Refund by",
+              `${formatDateInWordsWithDay(addWorkingDays(cancelledAt, REFUND_WORKING_DAYS).toISOString())} (within 5-7 working days)`,
+            ]);
+          }
+        }
+        extraHtml = infoBox(rows);
+
+        if (isPartialCancellation) {
+          subject = `Part of your order cancelled - #${orderNumber} | AllBoutiqs`;
+          heading = "Part of your order has been cancelled";
+          message = "The items below have been cancelled. The rest of your order is still on its way to you.";
+        } else {
+          subject = `Order cancelled - #${orderNumber} | AllBoutiqs`;
           heading = "Your order has been cancelled";
-          message = cancelReason ? `Your order had to be cancelled.${why}${refundNote}` : `As requested, your order has been cancelled.${refundNote}`;
+          message = role === "customer" ? "Your order has been cancelled as you asked." : "We're sorry - your order had to be cancelled.";
         }
-        if (cancelReason) {
-          // The cancelled items, not the whole order.
-          const cancelledIds = new Set([vendorOrderId]);
-          items.splice(0, items.length, ...(allItems ?? []).filter((i: any) => cancelledIds.has(i.vendor_order_id)));
+        // The cancelled items, not the whole order.
+        const cancelledIds = new Set(partIds);
+        items.splice(0, items.length, ...(allItems ?? []).filter((i: any) => cancelledIds.has(i.vendor_order_id)));
+        break;
+      }
+      case "refunded": {
+        if (!refundId) throw new Error("refundId is required");
+        const { data: refund } = await supabase
+          .from("refunds")
+          .select("amount, status, gateway_processed_at, return_request_id")
+          .eq("id", refundId)
+          .maybeSingle();
+        if (!refund || refund.status !== "processed") {
+          return new Response(JSON.stringify({ skipped: "refund not processed" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          });
         }
+        const paidVia = paidViaLabel(order.paid_via);
+        subject = `Refunded - #${orderNumber} | AllBoutiqs`;
+        heading = "Your refund is done";
+        message = `${money(refund.amount)} has been refunded to your original payment method${
+          paidVia ? ` (${escapeHtml(paidVia)})` : ""
+        }. Your bank can take a few more days to show it.`;
+        extraHtml = infoBox([
+          ["Refund amount", money(refund.amount)],
+          ["Refunded to", `Your original payment method${paidVia ? ` (${escapeHtml(paidVia)})` : ""}`],
+          ["Refunded on", formatDateInWords(refund.gateway_processed_at ?? new Date().toISOString())],
+          ["For", refund.return_request_id ? "Your return" : order.order_status === "cancelled" ? "Your cancelled order" : "Your order"],
+        ]);
+        break;
+      }
+      case "credit_note": {
+        if (!creditNoteId) throw new Error("creditNoteId is required");
+        const { data: note } = await supabase
+          .from("credit_notes")
+          .select("credit_note_number, issued_at, reason, invoice_number, invoice_date, total")
+          .eq("id", creditNoteId)
+          .maybeSingle();
+        if (!note) throw new Error("Credit note not found");
+        subject = `Credit note ${note.credit_note_number} - #${orderNumber} | AllBoutiqs`;
+        heading = "A GST credit note has been issued";
+        message = `We've issued a GST credit note against your tax invoice ${escapeHtml(note.invoice_number)}. You can view and download it in My Orders.`;
+        extraHtml = infoBox([
+          ["Credit note no.", escapeHtml(note.credit_note_number)],
+          ["Credit note date", formatDateInWords(note.issued_at)],
+          ["Against invoice", `${escapeHtml(note.invoice_number)}, dated ${formatDateInWords(note.invoice_date)}`],
+          ["Reason", CREDIT_NOTE_REASON[note.reason] ?? escapeHtml(note.reason)],
+          ["Credit note value", money(note.total)],
+        ]);
         break;
       }
       default:
         throw new Error("Invalid email type");
     }
 
-    const step = STEP_FOR[type];
-    const tracker = step === undefined ? "" : progressTracker(step, type === "delivery_failed" ? step : null);
+    const steps = viaWarehouse ? WAREHOUSE_STEPS : DIRECT_STEPS;
+    const stepKey = STEP_FOR[type];
+    const step = stepKey === undefined ? -1 : steps.findIndex(([k]) => k === stepKey);
+    const tracker =
+      step < 0 ? "" : progressTracker(steps.map(([, label]) => label), step, type === "delivery_failed" ? step : null);
 
     const itemsHtml = items.map((item: any) => `
       <tr>
@@ -374,7 +519,7 @@ const handler = async (req: Request): Promise<Response> => {
     `).join("");
 
     // The order total only makes sense when the email lists the whole order.
-    const showTotal = !isDeliveryStep || !multiBoutique;
+    const showTotal = (!isDeliveryStep || !multiBoutique) && type !== "cancelled";
     const shippingAddress = order.shipping_address as any;
 
     // How the customer paid: "Paid by UPI", or "Pay ₹X in cash when it
@@ -395,13 +540,12 @@ const handler = async (req: Request): Promise<Response> => {
         ["Order", `#${orderNumber}`],
         ["Placed on", formatDateInWords(order.created_at)],
         ...(paymentLine ? [["Payment", escapeHtml(paymentLine)] as [string, string]] : []),
-        ...(isDeliveryStep && boutique ? [["Boutique", escapeHtml(boutique)] as [string, string]] : []),
       ])}
       ${partNote}
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse; font-size:14px;">
+      ${aboutMoney ? "" : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse; font-size:14px;">
         <thead>
           <tr>
-            <th style="padding: 8px 0; text-align: left; border-bottom:2px solid #1a1a1a; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:#8a8a8a;">${isDeliveryStep && multiBoutique ? "Items in this shipment" : "Item"}</th>
+            <th style="padding: 8px 0; text-align: left; border-bottom:2px solid #1a1a1a; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:#8a8a8a;">${isDeliveryStep && multiBoutique ? "Items in this shipment" : type === "cancelled" ? "Cancelled items" : "Item"}</th>
             <th style="padding: 8px 0; text-align: center; border-bottom:2px solid #1a1a1a; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:#8a8a8a;">Qty</th>
             <th style="padding: 8px 0; text-align: right; border-bottom:2px solid #1a1a1a; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:#8a8a8a;">Price</th>
           </tr>
@@ -442,7 +586,7 @@ const handler = async (req: Request): Promise<Response> => {
           ${escapeHtml(shippingAddress?.city)}, ${escapeHtml(shippingAddress?.state)} - ${escapeHtml(shippingAddress?.pincode)}<br>
           ${escapeHtml(order.customer_phone)}</p>
         </td></tr>
-      </table>
+      </table>`}
     `;
 
     const emailHtml = emailTemplate({
