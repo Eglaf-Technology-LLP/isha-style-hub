@@ -1628,6 +1628,7 @@ export default function VendorDashboard() {
                               <InvoiceDownloadButton
                                 vendorOrderId={o.id}
                                 paymentStatus={o.payment_status ?? "pending"}
+                                paymentMethod={o.payment_method}
                                 vendorOrderStatus={o.status}
                               />
                               {mayHaveCreditNote(o.status) && <CreditNoteButton vendorOrderId={o.id} />}

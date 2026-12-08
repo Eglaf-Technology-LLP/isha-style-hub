@@ -11,8 +11,10 @@ import { ensureInvoice, findInvoice, findPlatformInvoice, InvoiceError } from ".
 import { paymentModeName } from "../_shared/paidVia.ts";
 
 // The customer's GST tax invoice for one boutique part of an order - see
-// _shared/invoice.ts for how it's made. Normally issued when the boutique
-// ships (Ship Now); otherwise on first request here, once it may be.
+// _shared/invoice.ts for how it's made. Issued as soon as the order is
+// placed (client, 8 Dec 2026, Cash on Delivery too): the database calls
+// this with the service role (issue_invoices_on_order_placed); Ship Now and
+// the first request here issue it if that call failed.
 // Returned with the e-way bill numbers the goods travelled on under it: the
 // boutique's parcel and, on the warehouse route, the warehouse's parcel on
 // its delivery challan. Returns and send-backs go on their own documents.
@@ -37,6 +39,17 @@ async function withEwayBills(
   return { invoice: result.invoice, lines: result.lines, eway_bills: ewayBills ?? [], platform_invoice: platformInvoice };
 }
 
+// The database's own call (invoke_edge_function signs it with the service
+// role key) - no user behind it.
+function isServiceRoleCall(req: Request): boolean {
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -46,8 +59,9 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "vendor_order_id is required" }, 400);
     }
 
-    const userId = await getCallerUserId(req);
-    if (!userId) return jsonResponse({ error: "Unauthorized" }, 401);
+    const internal = isServiceRoleCall(req);
+    const userId = internal ? null : await getCallerUserId(req);
+    if (!internal && !userId) return jsonResponse({ error: "Unauthorized" }, 401);
 
     const supabase = serviceClient();
 
@@ -68,15 +82,16 @@ Deno.serve(async (req) => {
     if (orderErr) throw orderErr;
     if (!order) return jsonResponse({ error: "Order not found" }, 404);
 
-    const isCustomer = order.user_id === userId;
-    const isAdminUser = !isCustomer && (await isAdmin(supabase, userId));
+    const isCustomer = !!userId && order.user_id === userId;
+    const isAdminUser = !!userId && !isCustomer && (await isAdmin(supabase, userId));
     // AllBoutiqs' own invoice (courier etc.) is between AllBoutiqs and the
     // customer - the boutique and the warehouse get only the goods invoice.
     const showPlatformInvoice = isCustomer || isAdminUser;
     const authorized =
+      internal ||
       isCustomer ||
       isAdminUser ||
-      (await isVendorMember(supabase, userId, vendorOrder.vendor_id)) ||
+      (await isVendorMember(supabase, userId!, vendorOrder.vendor_id)) ||
       // Warehouse staff print each boutique's invoice to go in the parcel.
       (await supabase.rpc("can_operate_warehouse", { _user_id: userId })).data === true;
     if (!authorized) return jsonResponse({ error: "Forbidden" }, 403);
@@ -84,31 +99,39 @@ Deno.serve(async (req) => {
     const existing = await findInvoice(supabase, vendor_order_id);
     // How the customer paid, printed on the invoice ("UPI", "Cash on Delivery").
     const payment_mode = paymentModeName(order);
-    if (existing) return jsonResponse({ ...(await withEwayBills(supabase, existing, showPlatformInvoice)), payment_mode });
+    const cash_on_delivery = order.payment_method === "cod";
+    if (existing) {
+      return jsonResponse({ ...(await withEwayBills(supabase, existing, showPlatformInvoice)), payment_mode, cash_on_delivery });
+    }
 
     if (vendorOrder.status === "cancelled" || vendorOrder.status === "qc_failed" || vendorOrder.qc_status === "failed") {
       return jsonResponse({ error: "This item was cancelled - no invoice applies" }, 400);
     }
-    // Online orders: once paid. Cash on Delivery: once the goods are on their
-    // way to the customer (shipped, or passed the warehouse quality check and
-    // being packed - warehouse staff put the invoice in the parcel).
-    const goodsGoing =
-      ["shipped", "out_for_delivery", "delivered", "ndr"].includes(vendorOrder.status) ||
-      (vendorOrder.status === "at_warehouse" && vendorOrder.qc_status === "passed") ||
-      !!vendorOrder.dispatch_id;
-    if (order.payment_status !== "paid" && !(order.payment_method === "cod" && goodsGoing)) {
+    // Online and wallet orders: once paid. Cash on Delivery: once the order is
+    // placed - priced and its stock taken, which is when checkout claims the
+    // order-placed email (orders.confirmation_email_sent_at); before that
+    // checkout may still drop it. Orders from before then that are already
+    // on their way count as placed too.
+    const codPlaced =
+      cash_on_delivery &&
+      order.order_status !== "cancelled" &&
+      (!!order.confirmation_email_sent_at || vendorOrder.status !== "pending" || !!vendorOrder.dispatch_id);
+    if (order.payment_status !== "paid" && !codPlaced) {
       return jsonResponse(
         {
-          error:
-            order.payment_method === "cod"
-              ? "The invoice will be ready when this item is shipped"
-              : "An invoice can only be generated for a paid order",
+          error: cash_on_delivery
+            ? "The invoice will be ready once the order is placed"
+            : "An invoice can only be generated for a paid order",
         },
         400,
       );
     }
 
-    return jsonResponse({ ...(await withEwayBills(supabase, await ensureInvoice(supabase, vendor_order_id), showPlatformInvoice)), payment_mode });
+    return jsonResponse({
+      ...(await withEwayBills(supabase, await ensureInvoice(supabase, vendor_order_id), showPlatformInvoice)),
+      payment_mode,
+      cash_on_delivery,
+    });
   } catch (e) {
     console.error("generate-invoice error", e);
     if (e instanceof InvoiceError) return jsonResponse({ error: e.message }, e.status);

@@ -748,6 +748,7 @@ export default function OrderHistory() {
                                   <InvoiceDownloadButton
                                     vendorOrderId={group.vendorOrderId}
                                     paymentStatus={order.payment_status}
+                                    paymentMethod={order.payment_method}
                                     vendorOrderStatus={group.vendorOrder.status}
                                   />
                                   {mayHaveCreditNote(group.vendorOrder.status, hasCompletedReturn) && (
@@ -784,6 +785,7 @@ export default function OrderHistory() {
                                       <InvoiceDownloadButton
                                         vendorOrderId={group.vendorOrderId}
                                         paymentStatus={order.payment_status}
+                                        paymentMethod={order.payment_method}
                                         vendorOrderStatus={group.vendorOrder?.status}
                                       />
                                       {mayHaveCreditNote(group.vendorOrder.status, hasCompletedReturn) && (

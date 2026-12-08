@@ -404,6 +404,7 @@ export function OrdersSection() {
                                 <InvoiceDownloadButton
                                   vendorOrderId={group.vendorOrderId}
                                   paymentStatus={order.payment_status}
+                                  paymentMethod={order.payment_method}
                                   vendorOrderStatus={group.vendorOrder?.status}
                                 />
                                 {mayHaveCreditNote(
