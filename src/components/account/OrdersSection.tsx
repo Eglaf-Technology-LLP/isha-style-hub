@@ -18,7 +18,7 @@ import { InvoiceDownloadButton } from "@/components/InvoiceDownloadButton";
 import { CreditNoteButton } from "@/components/CreditNoteButton";
 import { mayHaveCreditNote } from "@/lib/invoiceLine";
 import { OrderStatusTimeline } from "@/components/OrderStatusTimeline";
-import { buildOrderTimeline, buildWarehouseOrderTimeline, inboundBookedAt, OrderTimeline, ShipmentTimestamps } from "@/lib/orderStatus";
+import { buildOrderTimeline, buildWarehouseOrderTimeline, OrderTimeline, ShipmentTimestamps } from "@/lib/orderStatus";
 import { resolveOrderItemImages } from "@/lib/orderItemImage";
 import { AccountSectionTitle, StatusPill } from "@/components/storefront/account/AccountKit";
 import { formatDateInWords, formatDateTimeInWords } from "@/lib/dates";
@@ -65,7 +65,6 @@ interface VendorOrderInfo {
   delivered_at: string | null;
   confirmed_at: string | null;
   out_for_delivery_at: string | null;
-  inbound_booked_at: string | null;
   // The part's items and delivery charge - what a cancel refunds, less coupon.
   subtotal: number | null;
   shipping_cost: number | null;
@@ -197,7 +196,6 @@ export function OrdersSection() {
                 delivered_at: vo.delivered_at ?? null,
                 confirmed_at: vo.confirmed_at ?? null,
                 out_for_delivery_at: vo.out_for_delivery_at ?? null,
-                inbound_booked_at: inboundBookedAt(vo.shipments),
                 subtotal: vo.subtotal ?? null,
                 shipping_cost: vo.shipping_cost ?? null,
                 shipment: forwardShipment
@@ -279,8 +277,8 @@ export function OrdersSection() {
               .filter((g) => g.vendorOrder);
             const showGroupLabels = shipmentGroups.length > 1;
             // Warehouse route: one tracker for the whole order; otherwise one
-            // per boutique part. "Waiting for boutique confirmation" until
-            // the boutique accepts.
+            // per boutique part. The pill is the timeline's current step, the
+            // same label the My orders page shows.
             const viaWarehouse = order.fulfilment_route === "warehouse";
             const warehouseTimeline: OrderTimeline | null = viaWarehouse
               ? buildWarehouseOrderTimeline({
@@ -294,7 +292,6 @@ export function OrdersSection() {
                     confirmed_at: vo.confirmed_at,
                     out_for_delivery_at: vo.out_for_delivery_at,
                     delivered_at: vo.delivered_at,
-                    inbound_booked_at: vo.inbound_booked_at,
                   })),
                 })
               : null;

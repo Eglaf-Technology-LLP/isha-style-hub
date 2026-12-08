@@ -150,6 +150,10 @@ export function summariseRefunds(entries: RefundEntry[]): RefundSummary | null {
   return { amount: round2(entries.reduce((s, e) => s + e.amount, 0)), state, destinations };
 }
 
+// The customer's line under "Refund processing" (client, 8 Dec 2026: a
+// cancelled order showed the badge with nothing under it).
+export const REFUND_PROCESSING_NOTE = "Refund within 5-7 working days after approval.";
+
 export const REFUND_STATE_STYLE: Record<RefundState, { label: string; className: string }> = {
   processing: { label: "Refund processing", className: "bg-amber-100 text-amber-800 border-amber-200" },
   refunded: { label: "Refunded", className: "bg-green-100 text-green-800 border-green-200" },

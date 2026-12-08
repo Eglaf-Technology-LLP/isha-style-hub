@@ -1,10 +1,9 @@
-import { Package, CheckCircle2, Truck, MapPin, PackageCheck, Ban, RotateCcw, AlertTriangle, Scissors, ShieldCheck } from "lucide-react";
+import { Package, Truck, MapPin, PackageCheck, Ban, RotateCcw, AlertTriangle, Scissors, ShieldCheck } from "lucide-react";
 import { OrderTimeline, TimelineStage } from "@/lib/orderStatus";
 import { formatDateInWords as formatDay, formatDateInWordsWithDay, formatDateTimeInWords as formatDateTime } from "@/lib/dates";
 
 const STAGE_ICONS: Record<TimelineStage["key"], typeof Package> = {
   placed: Package,
-  confirmed: CheckCircle2,
   preparing: Scissors,
   quality_check: ShieldCheck,
   shipped: Truck,

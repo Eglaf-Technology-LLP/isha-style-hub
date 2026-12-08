@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { REFUND_STATE_STYLE, summariseRefunds, useOrderRefunds, type RefundSummary } from "@/hooks/useOrderRefunds";
+import { REFUND_PROCESSING_NOTE, REFUND_STATE_STYLE, summariseRefunds, useOrderRefunds, type RefundSummary } from "@/hooks/useOrderRefunds";
 import { CustomisationDetails } from "@/components/CustomisationDetails";
 import { MadeToOrderBadge } from "@/components/MadeToOrderNote";
 import type { CustomisationChoice } from "@/lib/customisation";
@@ -26,7 +26,7 @@ import { InvoiceDownloadButton } from "@/components/InvoiceDownloadButton";
 import { CreditNoteButton } from "@/components/CreditNoteButton";
 import { mayHaveCreditNote } from "@/lib/invoiceLine";
 import { OrderStatusTimeline } from "@/components/OrderStatusTimeline";
-import { buildOrderTimeline, buildWarehouseOrderTimeline, inboundBookedAt, ShipmentTimestamps } from "@/lib/orderStatus";
+import { buildOrderTimeline, buildWarehouseOrderTimeline, ShipmentTimestamps } from "@/lib/orderStatus";
 import { resolveOrderItemImages } from "@/lib/orderItemImage";
 import { useFocusTarget } from "@/hooks/useDeepLink";
 import { AccountAction, AccountHero, SignInCard, StatusPill } from "@/components/storefront/account/AccountKit";
@@ -88,11 +88,9 @@ interface VendorOrderInfo {
   return_window_ends_at: string | null;
   delivered_at?: string | null;
   // When the boutique accepted / the courier took it out for delivery
-  // (from migration 20261124110000), and when the boutique booked the
-  // courier to our centre (warehouse route).
+  // (from migration 20261124110000).
   confirmed_at?: string | null;
   out_for_delivery_at?: string | null;
-  inbound_booked_at?: string | null;
   // The part's items and delivery charge - what a cancel refunds, less coupon.
   subtotal?: number | null;
   shipping_cost?: number | null;
@@ -162,6 +160,8 @@ const paymentStatusColors: Record<string, string> = {
 // A cancelled order's refund comes from the refunds themselves (client, 27
 // Nov 2026): one credited to the AllBoutiqs Wallet is "Refunded" at once,
 // though the payment itself stays "paid"; amber while on its way, green done.
+// note: the line under the pills ("Refund within 5-7 working days..." while
+// the refund is processing).
 function paymentStatusDisplay(
   order: {
     payment_status: string;
@@ -170,18 +170,21 @@ function paymentStatusDisplay(
     order_status: string;
   },
   refunds: RefundSummary | null,
-): { label: string; className: string } {
+): { label: string; className: string; note?: string } {
+  const processing = {
+    label: `Payment: ${REFUND_STATE_STYLE.processing.label}`,
+    className: REFUND_STATE_STYLE.processing.className,
+    note: REFUND_PROCESSING_NOTE,
+  };
   if (order.order_status === "cancelled" && refunds) {
-    const style = REFUND_STATE_STYLE[refunds.state === "refunded" ? "refunded" : "processing"];
-    return { label: `Payment: ${style.label}`, className: style.className };
+    if (refunds.state !== "refunded") return processing;
+    return { label: `Payment: ${REFUND_STATE_STYLE.refunded.label}`, className: REFUND_STATE_STYLE.refunded.className };
   }
   if (order.order_status === "cancelled" && order.payment_status !== "refunded") {
     if (order.payment_method === "cod") {
       return { label: "Payment: Not Required", className: "bg-gray-100 text-gray-800" };
     }
-    if (order.payment_status === "paid") {
-      return { label: `Payment: ${REFUND_STATE_STYLE.processing.label}`, className: REFUND_STATE_STYLE.processing.className };
-    }
+    if (order.payment_status === "paid") return processing;
   }
   if (order.payment_method === "cod" && order.payment_status === "pending") {
     return { label: "Cash on Delivery", className: "bg-yellow-100 text-yellow-800" };
@@ -401,7 +404,6 @@ export default function OrderHistory() {
                 delivered_at: vo.delivered_at,
                 confirmed_at: vo.confirmed_at ?? null,
                 out_for_delivery_at: vo.out_for_delivery_at ?? null,
-                inbound_booked_at: inboundBookedAt(vo.shipments),
                 subtotal: vo.subtotal,
                 shipping_cost: vo.shipping_cost,
                 shipment: forwardShipment
@@ -574,7 +576,6 @@ export default function OrderHistory() {
                         confirmed_at: vo.confirmed_at,
                         out_for_delivery_at: vo.out_for_delivery_at,
                         delivered_at: vo.delivered_at,
-                        inbound_booked_at: vo.inbound_booked_at,
                       })),
                     })
                   : null;
@@ -592,7 +593,8 @@ export default function OrderHistory() {
                     outForDeliveryAt: vo.out_for_delivery_at,
                     deliveredAt: vo.delivered_at,
                   });
-                // "Waiting for boutique confirmation" until the boutique accepts.
+                // "Order placed" until the boutique confirms, then the current
+                // step - the same label My account's Recent orders shows.
                 const headerStatusLabel = warehouseTimeline?.currentLabel ?? null;
                 const showGroupLabels = !viaWarehouse && shipmentGroups.length > 1;
                 // A completed return has a credit note (on a part that stays delivered).
@@ -666,6 +668,7 @@ export default function OrderHistory() {
                           Reorder
                         </button>
                       )}
+                      {paymentDisplay.note && <p className="basis-full text-xs text-muted-foreground">{paymentDisplay.note}</p>}
                     </div>
                   </header>
 
