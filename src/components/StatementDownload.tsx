@@ -486,8 +486,15 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   const taxKeys = shownTaxSections.map(([k]) => k);
   const excel = (keys: SheetKey[], suffix = "") =>
     buildWorkbookSheets(keys.map((k) => SHEETS[k]), `${fileBase}${suffix}.xlsx`);
+  // Wide tables print in bands of columns, each repeating these (the first
+  // two a table has), so nothing is cut off at the page edge.
+  const PRINT = {
+    landscape: true,
+    fitWideTables: true,
+    keyHeaders: ["Boutique", "Order no.", "Invoice no.", "Credit note no.", "Document no.", "Month", "Check", "Reference"],
+  };
   const pdf = (elementId: string, label: string) =>
-    printElement(document.getElementById(elementId), `${label} - ${titleLine}`, { landscape: true });
+    printElement(document.getElementById(elementId), `${label} - ${titleLine}`, PRINT);
 
   // The whole statement prints every tab, not just the open one.
   const pdfAll = () => {
@@ -499,7 +506,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       n.setAttribute("data-state", "active");
       n.removeAttribute("hidden");
     });
-    printElement(copy, `Statement - ${titleLine}`, { landscape: true });
+    printElement(copy, `Statement - ${titleLine}`, PRINT);
   };
 
   // One tab per heading: the statement's three, then the tax reports shown
