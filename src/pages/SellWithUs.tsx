@@ -59,6 +59,7 @@ import {
   gstinChecksumOk,
   IFSC_RE,
   PAN_RE,
+  panConstitutionProblem,
   normalizeMobile,
   type BankProofType,
   type BusinessConstitution,
@@ -422,6 +423,8 @@ export default function SellWithUs() {
   const chooseConstitution = (value: BusinessConstitution) => {
     setConstitution(value);
     clearError("constitution");
+    // The PAN may have been flagged for not matching the old business type.
+    clearError("pan");
     // Drop files that don't belong to the new checklist.
     const keep = new Set<DocumentType>([...DOCUMENTS_BY_CONSTITUTION[value].map((d) => d.type), "bank_proof"]);
     setFiles((f) => Object.fromEntries(Object.entries(f).filter(([t]) => keep.has(t as DocumentType))));
@@ -480,6 +483,7 @@ export default function SellWithUs() {
     }
     if (!constitution) e.constitution = "Select your business type";
     if (!PAN_RE.test(pan)) e.pan = "Enter a valid PAN (e.g. ABCDE1234F)";
+    else if (panConstitutionProblem(pan, constitution)) e.pan = panConstitutionProblem(pan, constitution)!;
     if (!GSTIN_RE.test(gstin)) e.gstin = "Enter a valid 15-character GST number";
     else if (!gstinChecksumOk(gstin)) e.gstin = "This GST number isn't valid - check it against your GST certificate";
     else if (PAN_RE.test(pan) && gstin.slice(2, 12) !== pan)
