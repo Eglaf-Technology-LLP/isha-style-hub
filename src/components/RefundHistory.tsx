@@ -4,7 +4,13 @@ import { RefundReceiptDialog } from "@/components/RefundReceiptDialog";
 import { formatDateTime, formatDateTimeInWords } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { REFUND_STATE_STYLE, refundDestinationText, useOrderRefunds, type RefundState } from "@/hooks/useOrderRefunds";
+import {
+  REFUND_PROCESSING_NOTE,
+  REFUND_STATE_STYLE,
+  refundDestinationText,
+  useOrderRefunds,
+  type RefundState,
+} from "@/hooks/useOrderRefunds";
 
 // Read-only refund timeline for one order - in the admin Payments and Returns
 // tabs, the boutique's Orders (Refunds › Details, its own part only via
@@ -63,6 +69,7 @@ export function RefundHistory({
                 ? `${state === "refunded" ? "Refunded" : "Being refunded"} ${where}`
                 : "Not sent yet - AllBoutiqs is sorting it out"}
             </p>
+            {forCustomer && state === "processing" && <p className="text-xs text-muted-foreground">{REFUND_PROCESSING_NOTE}</p>}
             {entry.reason && <p className="text-muted-foreground">{entry.reason}</p>}
             <p className="text-xs text-muted-foreground">
               {entry.destination === "wallet" ? "Credited" : "Started"} on {when(new Date(entry.at))}
