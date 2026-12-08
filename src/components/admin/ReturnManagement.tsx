@@ -46,7 +46,7 @@ import { useFocusTarget } from "@/hooks/useDeepLink";
 import { useShipments } from "@/hooks/useShipments";
 import { ShipNowDialog } from "./ShipNowDialog";
 import { formatDate, formatDateTime } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 import { COMPANY } from "@/lib/company";
 import {
   BANK_REFUND_DAYS,
@@ -422,7 +422,7 @@ export function ReturnManagement({ vendorView = false }: ReturnManagementProps) 
                         </Badge>
                       </TableCell>
                       <TableCell className="font-mono text-sm">
-                        {request.order_id.slice(0, 8)}
+                        {orderRef(request.order_id)}
                       </TableCell>
                       <TableCell>{request.items?.length || 0} items</TableCell>
                       <TableCell className="max-w-[200px] truncate text-sm">

@@ -1,3 +1,4 @@
+import { orderRef } from "./orderRef.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { AppError, errorMessage } from "./auth.ts";
 import { links, notifyAllAdmins, notifyVendorMembers } from "./notify.ts";
@@ -383,7 +384,7 @@ export async function releaseDuePayouts(supabase: SupabaseClient): Promise<Relea
           vo.vendor_id,
           "payout_released",
           "Payout sent to your bank",
-          `${money(amount)} for order #${String(vo.order_id).slice(0, 8)} was released through Razorpay. It usually reaches your bank within 2 working days.`,
+          `${money(amount)} for order ${orderRef(String(vo.order_id))} was released through Razorpay. It usually reaches your bank within 2 working days.`,
           { event: "released", vendor_order_ids: [vo.id] },
         );
       } catch (e) {
@@ -393,7 +394,7 @@ export async function releaseDuePayouts(supabase: SupabaseClient): Promise<Relea
           .update({ rzp_transfer_error: msg, ...(vo.rzp_transfer_kind === "payment" ? {} : { rzp_transfer_status: "failed" }) })
           .eq("id", vo.id);
         summary.failed.push({ vendor_order_id: vo.id, error: msg });
-        await notifyAdmins(supabase, "payout_transfer_failed", "Razorpay payout failed", `Order #${String(vo.order_id).slice(0, 8)}: ${msg}`);
+        await notifyAdmins(supabase, "payout_transfer_failed", "Razorpay payout failed", `Order ${orderRef(String(vo.order_id))}: ${msg}`);
       }
     }
   }
@@ -434,7 +435,7 @@ export async function reconcileSettlements(supabase: SupabaseClient, settlementI
         vo.vendor_id,
         "payout_credited",
         "Payout credited",
-        `${money(vo.rzp_transfer_amount)} for order #${String(vo.order_id).slice(0, 8)} was credited to your bank${sid === settlementId && utr ? `. Bank reference (UTR): ${utr}` : ""}.`,
+        `${money(vo.rzp_transfer_amount)} for order ${orderRef(String(vo.order_id))} was credited to your bank${sid === settlementId && utr ? `. Bank reference (UTR): ${utr}` : ""}.`,
         { event: "route_credited", vendor_order_ids: [vo.id] },
       );
     } catch (e) {
@@ -474,7 +475,7 @@ export async function reverseVendorShare(supabase: SupabaseClient, vendorOrderId
       supabase,
       "payout_reversal_failed",
       "Couldn't recover a boutique payout",
-      `Refund on order #${String(vo.order_id).slice(0, 8)}: reversing ${money(share)} from the boutique failed (${msg}). Recover it manually.`,
+      `Refund on order ${orderRef(String(vo.order_id))}: reversing ${money(share)} from the boutique failed (${msg}). Recover it manually.`,
     );
   }
 }

@@ -1,3 +1,4 @@
+import { orderRef } from "../_shared/orderRef.ts";
 import { SITE_URL } from "../_shared/urls.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -99,7 +100,7 @@ serve(async (req) => {
       // The return window is in hours now (24 by default, set by AllBoutiqs).
       const { data: windowHours } = await supabase.rpc("vendor_order_return_window_hours", { _vendor_order_id: vo.id });
       const hold = Number(windowHours ?? 0);
-      const ref = `#${String(vo.order_id).slice(0, 8)}`;
+      const ref = orderRef(String(vo.order_id));
       const blocked = blockedReason(vendor, account);
       // Weekly payouts: ready 24h after delivery (or after the return window),
       // paid on the payment day after the weekly cut-off.
@@ -144,7 +145,7 @@ serve(async (req) => {
         .in("id", body.vendor_order_ids ?? []);
       const total = (orders ?? []).reduce((s, o) => s + Number(o.net_payable), 0);
       const list = `<ul style="margin:0; padding-left:20px; color:#3a3a3a;">${(orders ?? [])
-        .map((o) => `<li>Order #${String(o.order_id).slice(0, 8)} - ${inr(o.net_payable)}</li>`)
+        .map((o) => `<li>Order ${orderRef(String(o.order_id))} - ${inr(o.net_payable)}</li>`)
         .join("")}</ul>`;
       const blocked = blockedReason(vendor, account);
       built = blocked
@@ -239,7 +240,7 @@ serve(async (req) => {
       const amountOf = (o: any) => Number(o.rzp_transfer_amount ?? o.net_payable);
       const total = rows.reduce((s, o) => s + amountOf(o), 0);
       const list = `<ul style="margin:0; padding-left:20px; color:#3a3a3a;">${rows
-        .map((o) => `<li>Order #${String(o.order_id).slice(0, 8)} - ${inr(amountOf(o))}</li>`)
+        .map((o) => `<li>Order ${orderRef(String(o.order_id))} - ${inr(amountOf(o))}</li>`)
         .join("")}</ul>`;
       if (event === "released") {
         built = {

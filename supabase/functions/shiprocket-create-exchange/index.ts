@@ -1,3 +1,4 @@
+import { orderRef } from "../_shared/orderRef.ts";
 import {
   corsHeaders,
   jsonResponse,
@@ -107,7 +108,7 @@ Deno.serve(async (req) => {
         const itemIds = ((returnRequest.items ?? []) as any[]).map((i) => i.order_item_id).filter(Boolean);
         const { data: lines } = await supabase.from("order_items").select("vendor_id, vendor_order_id").in("id", itemIds);
         const vendorIds = [...new Set((lines ?? []).map((l) => l.vendor_id).filter(Boolean))];
-        const ref = `#${String(returnRequest.order_id).slice(0, 8)}`;
+        const ref = orderRef(String(returnRequest.order_id));
         for (const vendorId of vendorIds) {
           await notifyVendorMembers(supabase, vendorId as string, {
             type: "exchange_send_replacement",

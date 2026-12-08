@@ -14,7 +14,7 @@ import { VendorOrderDetailsDialog } from "./VendorOrderDetailsDialog";
 import { RefundSummaryView } from "@/components/RefundSummaryCell";
 import { useFlashFocus } from "@/hooks/useDeepLink";
 import { formatDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, orderRef } from "@/lib/format";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 
 const cancelledByClass: Record<OrderCancellation["cancelledBy"], string> = {
@@ -108,7 +108,7 @@ export function CancelledOrdersManagement({ isAdmin }: CancelledOrdersManagement
                     <TableCell className="text-sm whitespace-nowrap">
                       {formatDate(new Date(c.createdAt))}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{c.orderId.slice(0, 8)}</TableCell>
+                    <TableCell className="font-mono text-xs">{orderRef(c.orderId)}</TableCell>
                     <TableCell className="text-sm">
                       <div>{c.customerName}</div>
                       <div className="text-xs text-muted-foreground">{c.customerEmail}</div>

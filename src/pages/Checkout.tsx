@@ -49,7 +49,7 @@ import { cn } from "@/lib/utils";
 import { FreeDeliveryBadge } from "@/components/storefront/FreeDeliveryBadge";
 import { cartStockProblemText, useSyncCartPrices } from "@/hooks/useSyncCartPrices";
 import { usePincodeAutofill } from "@/lib/pincode";
-import { formatINR } from "@/lib/format";
+import { formatINR, orderRef } from "@/lib/format";
 import { useCategoryGstRules } from "@/lib/gst";
 import { splitGoods } from "@/lib/orderAmounts";
 import { customisationPrice } from "@/lib/customisation";
@@ -1351,7 +1351,7 @@ export default function Checkout() {
         currency: "INR",
         order_id: razorpay!.razorpayOrderId,
         name: "AllBoutiqs",
-        description: `Order ${newOrderId.slice(0, 8)}`,
+        description: `Order ${orderRef(newOrderId)}`,
         prefill: {
           name: customerInfo.name,
           email: customerInfo.email,

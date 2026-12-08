@@ -1,3 +1,4 @@
+import { orderRef } from "./orderRef.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { errorMessage } from "./auth.ts";
 import { executeRefund } from "./refunds.ts";
@@ -43,7 +44,7 @@ export async function refundLateCapture(
   if (claimErr) throw claimErr;
   if (!claimed) return "already_handled";
 
-  const ref = `#${orderId.slice(0, 8)}`;
+  const ref = orderRef(orderId);
   const amount = Math.round(Number(payment.amount)) / 100;
   try {
     const { error: paymentErr } = await supabase
