@@ -16,7 +16,8 @@ import { recordDateColumns, type RecordStamps } from "@/lib/recordDates";
 //     document date, each document adding up to the TCS deducted;
 //   * payouts: each bank transfer with what its orders add up to;
 //   * checks: every money equality with its difference (money_checks).
-//   * AllBoutiqs only: its invoices to customers (COD charge, shipping) and an
+//   * AllBoutiqs only: its invoices to customers (COD charge, shipping), its
+//     credit notes on them (part cancelled), its B2CS net of those, and an
 //     order-by-order check that what the customer paid = boutique goods +
 //     shipping + COD charge, and that each boutique part's goods = fees +
 //     taxes + payout.
@@ -25,6 +26,7 @@ type Tables = Database["public"]["Tables"];
 export type SalesInvoice = Tables["invoices"]["Row"] & { invoice_lines: Tables["invoice_lines"]["Row"][] };
 export type FeeInvoice = Tables["fee_invoices"]["Row"];
 export type CourierInvoice = Tables["platform_invoices"]["Row"];
+export type CourierCreditNote = Tables["platform_credit_notes"]["Row"];
 export type CreditNote = Tables["credit_notes"]["Row"] & { credit_note_lines: Tables["credit_note_lines"]["Row"][] };
 export type TcsDocLine = Database["public"]["Functions"]["tcs_document_lines"]["Returns"][number];
 export type MoneyCheck = Database["public"]["Functions"]["money_checks"]["Returns"][number];
@@ -393,15 +395,45 @@ export function courierInvoiceRows(invoices: CourierInvoice[]) {
   }));
 }
 
-export function courierB2csRows(invoices: CourierInvoice[]) {
-  return groupBy(invoices, (i) => `${pos(i.place_of_supply_code, i.billing_state)}|${n(i.gst_rate)}`).map(([, g]) => ({
+// AllBoutiqs' credit notes to customers on those invoices: a part cancelled
+// after its invoice - the customer never paid the COD fee, or got the
+// shipping charge back (platform_credit_notes, 20261208200000).
+export function courierCreditNoteRows(notes: CourierCreditNote[]) {
+  return notes.map((c) => ({
+    "Credit note no.": c.credit_note_number,
+    "Credit note date": day(c.issued_at),
+    "Against invoice": c.invoice_number,
+    "Invoice date": day(c.invoice_date),
+    Reason: CN_REASON[c.reason] ?? c.reason,
+    "Place of supply": pos(c.place_of_supply_code, c.billing_state),
+    SAC: c.sac_code,
+    Shipping: n(c.shipping_amount),
+    "COD fee (incl. GST)": n(c.cod_amount),
+    "Taxable value": n(c.taxable_value),
+    "GST rate %": n(c.gst_rate),
+    CGST: n(c.cgst_amount),
+    SGST: n(c.sgst_amount),
+    IGST: n(c.igst_amount),
+    "Credit note value": n(c.total),
+    ...recordDateColumns(c.created_at, c.updated_at),
+  }));
+}
+
+// AllBoutiqs' GSTR-1 B2CS: its invoices less its credit notes, by place of
+// supply and rate.
+export function courierB2csRows(invoices: CourierInvoice[], creditNotes: CourierCreditNote[] = []) {
+  const signed = [
+    ...invoices.map((d) => ({ d, sign: 1 })),
+    ...creditNotes.map((d) => ({ d, sign: -1 })),
+  ];
+  return groupBy(signed, (x) => `${pos(x.d.place_of_supply_code, x.d.billing_state)}|${n(x.d.gst_rate)}`).map(([, g]) => ({
     Type: "OE",
-    "Place of supply": pos(g[0].place_of_supply_code, g[0].billing_state),
-    "Rate %": n(g[0].gst_rate),
-    "Taxable value": sum(g, (i) => n(i.taxable_value)),
-    IGST: sum(g, (i) => n(i.igst_amount)),
-    CGST: sum(g, (i) => n(i.cgst_amount)),
-    SGST: sum(g, (i) => n(i.sgst_amount)),
+    "Place of supply": pos(g[0].d.place_of_supply_code, g[0].d.billing_state),
+    "Rate %": n(g[0].d.gst_rate),
+    "Taxable value": sum(g, (x) => x.sign * n(x.d.taxable_value)),
+    IGST: sum(g, (x) => x.sign * n(x.d.igst_amount)),
+    CGST: sum(g, (x) => x.sign * n(x.d.cgst_amount)),
+    SGST: sum(g, (x) => x.sign * n(x.d.sgst_amount)),
   }));
 }
 
@@ -423,6 +455,7 @@ export function reconciliationRows(
   lines: StatementLine[],
   orderByVendorOrder: Map<string, ReconOrder>,
   courierInvoiceByVendorOrder: Map<string, CourierInvoice>,
+  courierCreditByVendorOrder: Map<string, CourierCreditNote> = new Map(),
 ) {
   const byOrder = groupBy(lines, (l) => orderByVendorOrder.get(l.vendor_order_id)?.id ?? l.order_number);
   return byOrder.map(([, parts]) => {
@@ -448,6 +481,7 @@ export function reconciliationRows(
         n(l.net_payout),
     );
     const courierInvoiced = sum(parts, (l) => n(courierInvoiceByVendorOrder.get(l.vendor_order_id)?.total));
+    const courierCredited = sum(parts, (l) => n(courierCreditByVendorOrder.get(l.vendor_order_id)?.total));
     return {
       "Order no.": parts[0].order_number,
       "Order date": parts[0].order_date,
@@ -460,6 +494,7 @@ export function reconciliationRows(
         ? "has cancellations"
         : r2(n(o?.total) - refunded - goods - allboutiqs),
       "AllBoutiqs invoices issued": courierInvoiced,
+      "AllBoutiqs credit notes": courierCredited,
       "Courier & logistics charged to boutique": sum(parts, (l) => n(l.courier)),
       Refunded: refunded,
       "Boutique check (goods - fees - taxes - payout)": r2(boutiqueCheck),

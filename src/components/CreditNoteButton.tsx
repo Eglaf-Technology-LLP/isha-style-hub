@@ -9,6 +9,7 @@ import { COMPANY } from "@/lib/company";
 import { formatDate } from "@/lib/dates";
 import { invoiceLineDescription } from "@/lib/invoiceLine";
 import { printElement } from "@/lib/printElement";
+import { PlatformCreditNoteView, type PlatformCreditNote } from "@/components/PlatformInvoiceView";
 
 interface CreditNoteLine {
   line_no: number;
@@ -56,11 +57,14 @@ const REASON_LABEL: Record<string, string> = {
 
 // The boutique's GST credit note(s) on one part of an order - issued by the
 // database when an invoiced part is cancelled or a return completes
-// (credit_note_on_part_cancelled / credit_note_on_return_completed). Shows
+// (credit_note_on_part_cancelled / credit_note_on_return_completed), and
+// AllBoutiqs' own credit note on its COD fee / shipping invoice when the part
+// is cancelled (platform_credit_notes; customers and admins only). Shows
 // nothing when the part has none. Same layout and closing line as the tax
 // invoice (InvoiceDownloadButton), for the customer and admins.
 export function CreditNoteButton({ vendorOrderId }: { vendorOrderId: string }) {
   const [notes, setNotes] = useState<CreditNote[] | null>(null);
+  const [platformNotes, setPlatformNotes] = useState<PlatformCreditNote[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -77,12 +81,22 @@ export function CreditNoteButton({ vendorOrderId }: { vendorOrderId: string }) {
         if (error) console.error("credit notes load error:", error);
         setNotes((data as unknown as CreditNote[]) ?? []);
       });
+    supabase
+      .from("platform_credit_notes")
+      .select("*")
+      .eq("vendor_order_id", vendorOrderId)
+      .order("issued_at")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error("AllBoutiqs credit notes load error:", error);
+        setPlatformNotes((data as unknown as PlatformCreditNote[]) ?? []);
+      });
     return () => {
       cancelled = true;
     };
   }, [vendorOrderId]);
 
-  if (!notes || notes.length === 0) return null;
+  if (!notes || notes.length + platformNotes.length === 0) return null;
 
   return (
     <>
@@ -96,6 +110,9 @@ export function CreditNoteButton({ vendorOrderId }: { vendorOrderId: string }) {
           </DialogHeader>
           {notes.map((note) => (
             <CreditNoteView key={note.id} note={note} />
+          ))}
+          {platformNotes.map((note) => (
+            <PlatformCreditNoteView key={note.id} note={note} orderRef={orderRef(note.order_id)} />
           ))}
         </DialogContent>
       </Dialog>

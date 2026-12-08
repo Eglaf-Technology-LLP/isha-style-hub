@@ -45,6 +45,7 @@ import {
   cdnurRows,
   creditNoteRows,
   courierB2csRows,
+  courierCreditNoteRows,
   courierInvoiceRows,
   documentsIssuedRows,
   ecoRows,
@@ -56,6 +57,7 @@ import {
   salesRegisterRows,
   tcsDocumentRows,
   tcsMonthlyRows,
+  type CourierCreditNote,
   type CourierInvoice,
   type CreditNote,
   type FeeInvoice,
@@ -85,11 +87,12 @@ interface TaxDocs {
   creditNotes: CreditNote[];
   fees: FeeInvoice[];
   courier: CourierInvoice[];
+  courierCredits: CourierCreditNote[];
   tcsDocs: TcsDocLine[];
   transfers: PayoutTransfer[];
   checks: MoneyCheck[];
 }
-const NO_DOCS: TaxDocs = { sales: [], creditNotes: [], fees: [], courier: [], tcsDocs: [], transfers: [], checks: [] };
+const NO_DOCS: TaxDocs = { sales: [], creditNotes: [], fees: [], courier: [], courierCredits: [], tcsDocs: [], transfers: [], checks: [] };
 
 const PART_COLUMNS =
   "id, payout_id, goods_value, commission_amount, tech_fee_amount, logistics_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, cod_handling_charge, shipping_to_boutique, shipping_cost, tcs_amount, tds_amount, net_payable, rzp_reversed_amount";
@@ -263,14 +266,25 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
         vendor_name: names.get(p.vendor_id) ?? "",
         parts: parts.filter((x) => x.payout_id === p.id),
       }));
-      // AllBoutiqs' own side: its courier invoices to customers.
+      // AllBoutiqs' own side: its invoices to customers (COD fee, shipping)
+      // and its credit notes on them.
       let courier: CourierInvoice[] = [];
+      let courierCredits: CourierCreditNote[] = [];
       if (admin) {
         courier = await allRows<CourierInvoice>((a, b) =>
           supabase.from("platform_invoices").select("*").gte("issued_at", fromTs).lt("issued_at", toTs).order("invoice_number").range(a, b),
         );
+        courierCredits = await allRows<CourierCreditNote>((a, b) =>
+          supabase
+            .from("platform_credit_notes")
+            .select("*")
+            .gte("issued_at", fromTs)
+            .lt("issued_at", toTs)
+            .order("credit_note_number")
+            .range(a, b),
+        );
       }
-      return { sales, creditNotes, fees, courier, tcsDocs: tcsRes.data ?? [], transfers, checks: checksRes.data ?? [] };
+      return { sales, creditNotes, fees, courier, courierCredits, tcsDocs: tcsRes.data ?? [], transfers, checks: checksRes.data ?? [] };
     })()
       .then((d) => alive && setDocs(d))
       .catch((e: Error) => alive && toast.error(e.message))
@@ -329,6 +343,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   );
   const reports = useMemo(() => {
     const courierByVo = new Map(docs.courier.map((c) => [c.vendor_order_id, c]));
+    const courierCreditByVo = new Map(docs.courierCredits.map((c) => [c.vendor_order_id, c]));
     const docStamps = new Map<string, RecordStamps>([
       ...docs.sales.map((i) => [i.invoice_number, i] as const),
       ...docs.creditNotes.map((c) => [c.credit_note_number, c] as const),
@@ -351,8 +366,9 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       payouts: payoutRows(docs.transfers, allBoutiques),
       checks: checkRows(docs.checks),
       courier: courierInvoiceRows(docs.courier),
-      courierB2cs: courierB2csRows(docs.courier),
-      recon: reconciliationRows(filtered, orderByVendorOrder, courierByVo),
+      courierCredits: courierCreditNoteRows(docs.courierCredits),
+      courierB2cs: courierB2csRows(docs.courier, docs.courierCredits),
+      recon: reconciliationRows(filtered, orderByVendorOrder, courierByVo, courierCreditByVo),
     };
   }, [filtered, allBoutiques, docs, orderByVendorOrder, partStamps]);
   const t = totals(filtered);
@@ -383,6 +399,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
     payouts: { name: "Payouts", rows: reports.payouts },
     checks: { name: "Checks", rows: reports.checks },
     courier: { name: "AllBoutiqs invoices to customers", rows: reports.courier },
+    courierCredits: { name: "AllBoutiqs credit notes", rows: reports.courierCredits },
     courierB2cs: { name: "AllBoutiqs B2CS", rows: reports.courierB2cs },
     recon: { name: "Order check", rows: reports.recon },
   } as const;
@@ -442,7 +459,18 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       false,
     ],
     ["courier", "AllBoutiqs invoices to customers", "AllBoutiqs' own invoices to customers for the COD fee - 3% + GST (its GSTR-1, B2C).", true],
-    ["courierB2cs", "AllBoutiqs invoices to customers · B2CS", "Those invoices by place of supply - AllBoutiqs' GSTR-1 B2CS.", true],
+    [
+      "courierCredits",
+      "AllBoutiqs credit notes to customers",
+      "On those invoices, when the order part is cancelled - the customer never paid the COD fee, or got the shipping charge back.",
+      true,
+    ],
+    [
+      "courierB2cs",
+      "AllBoutiqs invoices to customers · B2CS",
+      "Those invoices less their credit notes, by place of supply - AllBoutiqs' GSTR-1 B2CS.",
+      true,
+    ],
     [
       "recon",
       "Order check",
