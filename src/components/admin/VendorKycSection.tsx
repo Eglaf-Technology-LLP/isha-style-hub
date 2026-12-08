@@ -10,6 +10,7 @@ import {
   constitutionLabel,
   documentLabel,
   instagramHandle,
+  panConstitutionProblem,
   type BusinessConstitution,
 } from "@/lib/vendorKyc";
 import { formatDate, formatDateTime } from "@/lib/dates";
@@ -164,6 +165,8 @@ export function VendorKycSection({ vendorId, brandName }: { vendorId: string; br
   const byType = new Map(documents.map((d) => [d.doc_type, d]));
   const missingRequired = checklist.filter((c) => !("optional" in c && c.optional) && !byType.has(c.type));
   const proofLabel = BANK_PROOF_TYPES.find((t) => t.value === kyc.bank_proof_type)?.label ?? kyc.bank_proof_type;
+  // Registered before the form checked it: PAN and business type disagree.
+  const panProblem = panConstitutionProblem(kyc.pan, kyc.business_constitution);
 
   return (
     <div className="space-y-5">
@@ -223,6 +226,15 @@ export function VendorKycSection({ vendorId, brandName }: { vendorId: string; br
         <Field label="Primary Mobile" value={kyc.primary_mobile} />
         <Field label="Alternative Mobile" value={kyc.alternate_mobile} />
       </div>
+      {panProblem && (
+        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/50 bg-amber-50 p-2 text-sm text-amber-900">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            {panProblem} Income-tax TDS on this boutique's orders follows the business type, so it may be wrong until
+            this is corrected.
+          </span>
+        </p>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-md border border-border p-3 space-y-1">

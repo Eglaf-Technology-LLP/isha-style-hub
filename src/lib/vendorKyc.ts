@@ -131,6 +131,44 @@ export function documentLabel(constitution: BusinessConstitution | null, type: s
 // ---------- validation (same rules as the server) ----------
 
 export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+// The 4th character of a PAN says who holds it (Income Tax Department), so it
+// must agree with the business type - which decides income-tax TDS (194-O):
+// an individual or HUF is free of it up to Rs 5 lakh of sales a year, a firm
+// or company is not. Statement check, 8 Dec 2026: a boutique registered as
+// "Private Limited" with an individual's PAN (4th letter P) had TDS taken
+// from its first order. Same rule in the database (20261208220000).
+export const PAN_LETTER_BY_CONSTITUTION: Record<BusinessConstitution, string> = {
+  proprietorship: "P",
+  partnership: "F",
+  llp: "F",
+  private_limited: "C",
+  huf: "H",
+};
+const PAN_HOLDER: Record<string, string> = {
+  P: "an individual's",
+  F: "a firm's or LLP's",
+  C: "a company's",
+  H: "an HUF's",
+  A: "an association of persons'",
+  B: "a body of individuals'",
+  T: "a trust's",
+  L: "a local authority's",
+  J: "an artificial juridical person's",
+  G: "a government body's",
+};
+
+// Why this PAN can't belong to a business of this type, or null when it can
+// (or either is still missing / not a valid PAN).
+export function panConstitutionProblem(pan: string | null | undefined, constitution: BusinessConstitution | null | undefined): string | null {
+  const p = (pan ?? "").trim().toUpperCase();
+  if (!constitution || !PAN_RE.test(p)) return null;
+  const letter = p[3];
+  if (letter === PAN_LETTER_BY_CONSTITUTION[constitution]) return null;
+  const holder = PAN_HOLDER[letter] ?? `type ${letter}`;
+  return `This PAN is ${holder} (4th letter ${letter}), but the business type is ${constitutionLabel(constitution)}. Check the business type or the PAN - they must match.`;
+}
+
 export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export const ACCOUNT_RE = /^[0-9]{9,18}$/;
