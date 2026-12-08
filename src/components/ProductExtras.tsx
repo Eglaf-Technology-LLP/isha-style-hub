@@ -339,9 +339,15 @@ export function SizeGuideLink({
             ))}
           </View>
         </ScrollView>
-        {chart.rows.some(r => r.hint) ? (
+        {chart.howToMeasureImageUrl || chart.rows.some(r => r.hint) ? (
           <View style={styles.howTo}>
             <Text style={styles.howToTitle}>How to measure</Text>
+            {chart.howToMeasureImageUrl ? (
+              <MeasurePicture
+                uri={chart.howToMeasureImageUrl}
+                label={`How to measure · ${chart.name}`}
+              />
+            ) : null}
             {chart.rows
               .filter(r => r.hint)
               .map(r => (
@@ -353,6 +359,34 @@ export function SizeGuideLink({
         ) : null}
       </Sheet>
     </>
+  );
+}
+
+// The category's "How to measure" drawing, full width at its own shape
+// (website SizeGuideModal, client 8 Dec 2026).
+function MeasurePicture({ uri, label }: { uri: string; label: string }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    Image.getSize(
+      uri,
+      (w, h) => live && h > 0 && setRatio(w / h),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [uri]);
+  if (failed) return null;
+  return (
+    <Image
+      source={{ uri }}
+      accessibilityLabel={label}
+      resizeMode="contain"
+      onError={() => setFailed(true)}
+      style={[styles.measurePicture, { aspectRatio: ratio ?? 3 / 4 }]}
+    />
   );
 }
 
@@ -729,6 +763,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   howToName: { fontFamily: fonts.sansMedium, color: colors.foreground },
+  measurePicture: {
+    width: '100%',
+    marginTop: 4,
+    marginBottom: 10,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+  },
   stars: { flexDirection: 'row', gap: 2 },
   reviewHead: {
     flexDirection: 'row',

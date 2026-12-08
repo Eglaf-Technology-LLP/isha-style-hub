@@ -92,6 +92,7 @@ Also ported from stage on 8 Dec 2026 (the website's commits of 7-8 Dec that a sh
 - GST and product value to the paisa, as on the tax invoice (6eeb383). `src/lib/orderAmounts.ts`
 - Cash on Delivery tax invoice from the moment the order is placed, marked "CASH ON DELIVERY ORDER" (f885b24). `src/lib/orders.ts` (`invoiceState`), `src/screens/InvoiceScreen.tsx`
 - Razorpay window: "Order #2A9947D7", capitals like everywhere else (5e2079e). `src/lib/checkout.ts`
+- Size guide: the category's "How to measure" picture under the table (ce134ec; Admin > Categories uploads it, `categories.how_to_measure_image_url`, migration `20261208231000`). The category is read with `*`, so the size guide still works on a database without the column; the picture just doesn't show there. `src/lib/productExtras.ts`, `src/components/ProductExtras.tsx`
 
 No app migration comes with these. But the shared backend must have the stage release of 8 Dec before a Play Store / App Store build with them goes out: `generate-invoice` (f885b24) and `20261208150000_invoice_on_order_placed`, otherwise a COD customer's Tax invoice button opens "The invoice will be ready when this item is shipped". The bell's new wording also arrives only with `20261208130000_customer_bell_no_boutique_wording`.
 

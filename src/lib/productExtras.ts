@@ -234,6 +234,9 @@ export interface SizeChart {
   sizes: string[];
   // Only the measurements with at least one number.
   rows: { name: string; hint: string; values: Record<string, string> }[];
+  // The category's "How to measure" picture under the table (Admin >
+  // Categories; website 20261208231000_how_to_measure_image). Null = none.
+  howToMeasureImageUrl: string | null;
 }
 
 function parseTemplate(row: any): ChartTemplate {
@@ -293,19 +296,22 @@ export function useSizeChart(
     queryFn: async (): Promise<SizeChart | null> => {
       // The category's chart: its template, or (standard only) the standard
       // Bust / Waist / Hip chart, named after the template or the category.
+      // The category is read whole ("*") for its how_to_measure_image_url,
+      // so the chart still loads on a database without that column yet.
       const [{ data: t }, { data: category }] = await Promise.all([
         supabase
           .from('size_guides')
           .select('*')
           .eq('category_id', categoryId!)
           .maybeSingle(),
-        SIZE_CHART_STANDARD_ONLY
-          ? supabase
-              .from('categories')
-              .select('name')
-              .eq('id', categoryId!)
-              .maybeSingle()
-          : Promise.resolve({ data: null as { name?: string } | null }),
+        supabase
+          .from('categories')
+          .select('*')
+          .eq('id', categoryId!)
+          .maybeSingle<{
+            name?: string;
+            how_to_measure_image_url?: string | null;
+          }>(),
       ]);
       const template = t ? parseTemplate(t) : null;
       const chart = SIZE_CHART_STANDARD_ONLY
@@ -348,6 +354,7 @@ export function useSizeChart(
             hint: m.hint,
             values: values[m.key] ?? {},
           })),
+        howToMeasureImageUrl: category?.how_to_measure_image_url || null,
       };
     },
   });
