@@ -2024,6 +2024,110 @@ export type Database = {
           },
         ]
       }
+      platform_credit_notes: {
+        Row: {
+          billing_address: Json | null
+          billing_name: string | null
+          billing_state: string | null
+          cgst_amount: number
+          cod_amount: number
+          created_at: string
+          credit_note_number: string
+          gst_rate: number
+          id: string
+          igst_amount: number
+          invoice_date: string
+          invoice_number: string
+          invoice_total: number
+          issued_at: string
+          order_id: string
+          place_of_supply_code: string | null
+          platform_invoice_id: string
+          reason: string
+          sac_code: string
+          sgst_amount: number
+          shipping_amount: number
+          supplier_gstin: string
+          supplier_name: string
+          supplier_state_code: string
+          supply_type: string
+          taxable_value: number
+          total: number
+          updated_at: string
+          vendor_order_id: string
+        }
+        Insert: {
+          billing_address?: Json | null
+          billing_name?: string | null
+          billing_state?: string | null
+          cgst_amount?: number
+          cod_amount?: number
+          created_at?: string
+          credit_note_number: string
+          gst_rate: number
+          id?: string
+          igst_amount?: number
+          invoice_date: string
+          invoice_number: string
+          invoice_total: number
+          issued_at?: string
+          order_id: string
+          place_of_supply_code?: string | null
+          platform_invoice_id: string
+          reason: string
+          sac_code: string
+          sgst_amount?: number
+          shipping_amount?: number
+          supplier_gstin: string
+          supplier_name: string
+          supplier_state_code: string
+          supply_type: string
+          taxable_value: number
+          total: number
+          updated_at?: string
+          vendor_order_id: string
+        }
+        Update: {
+          billing_address?: Json | null
+          billing_name?: string | null
+          billing_state?: string | null
+          cgst_amount?: number
+          cod_amount?: number
+          created_at?: string
+          credit_note_number?: string
+          gst_rate?: number
+          id?: string
+          igst_amount?: number
+          invoice_date?: string
+          invoice_number?: string
+          invoice_total?: number
+          issued_at?: string
+          order_id?: string
+          place_of_supply_code?: string | null
+          platform_invoice_id?: string
+          reason?: string
+          sac_code?: string
+          sgst_amount?: number
+          shipping_amount?: number
+          supplier_gstin?: string
+          supplier_name?: string
+          supplier_state_code?: string
+          supply_type?: string
+          taxable_value?: number
+          total?: number
+          updated_at?: string
+          vendor_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_credit_notes_platform_invoice_id_fkey"
+            columns: ["platform_invoice_id"]
+            isOneToOne: true
+            referencedRelation: "platform_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_invoices: {
         Row: {
           billing_address: Json | null
