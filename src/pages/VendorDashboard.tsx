@@ -420,7 +420,7 @@ export default function VendorDashboard() {
     }
   };
 
-  // The commission line on the "Net payable" card: 0% only for a Founding
+  // The commission line on the "Expected earnings" card: 0% only for a Founding
   // Boutique, in the founding period or its own one; else its override or
   // the platform rate - the rule effective_commission_pct() applies. Other
   // boutiques see "Commission 10% · technology & service fee 2%" (client
@@ -940,7 +940,7 @@ export default function VendorDashboard() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-                    <IndianRupee className="h-4 w-4" /> Net payable
+                    <IndianRupee className="h-4 w-4" /> Expected earnings (orders in progress)
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -948,6 +948,9 @@ export default function VendorDashboard() {
                     {dataLoading ? "..." : formatMoney(revenue)}
                   </p>
                   <p className="text-xs text-muted-foreground">{commissionLine()}</p>
+                  <Link to="/vendor?tab=payouts" className="mt-1 inline-block text-xs text-primary hover:underline">
+                    See Payouts
+                  </Link>
                 </CardContent>
               </Card>
             </div>

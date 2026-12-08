@@ -111,7 +111,7 @@ interface ProductEditorFormProps {
   onSaved: (productId: string) => void;
   onCancel: () => void;
   // The "Returnable" switch; when hidden the product keeps what it has
-  // (new products: returnable).
+  // (new products: not returnable).
   showReturnable?: boolean;
   // The "Made to order" switch; when hidden new products are Ready to Ship
   // and edits keep what the product has.
@@ -137,8 +137,11 @@ const empty = {
   height_cm: "",
   country_of_origin: "India",
   net_quantity: "1 N",
-  is_returnable: true,
-  cod_available: true,
+  // Both start off on a new product - the boutique switches them on where
+  // it wants (client C27, 8 Dec 2026). The store's own switches in Admin >
+  // Vendors start on.
+  is_returnable: false,
+  cod_available: false,
   // Empty = the boutique's own "ready to ship in" days.
   prep_days: "",
   made_to_order: false,
@@ -237,12 +240,14 @@ function ToggleRow({
   description,
   checked,
   onChange,
+  disabled = false,
 }: {
   id: string;
   label: string;
   description: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-start justify-between gap-3">
@@ -252,7 +257,7 @@ function ToggleRow({
         </Label>
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} className="mt-0.5 shrink-0" />
+      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} className="mt-0.5 shrink-0" />
     </div>
   );
 }
@@ -528,8 +533,9 @@ export function ProductEditorForm({
         specifications: details,
         country_of_origin: form.country_of_origin.trim() || "India",
         net_quantity: netQuantity.value,
-        is_returnable: form.is_returnable,
-        cod_available: form.cod_available,
+        // Made to Order: never returnable, never Cash on Delivery (A5 #2).
+        is_returnable: form.made_to_order ? false : form.is_returnable,
+        cod_available: form.made_to_order ? false : form.cod_available,
         prep_days:
           form.prep_days.trim() === "" ? null : Math.min(90, Math.max(0, Math.round(Number(form.prep_days) || 0))),
         made_to_order: form.made_to_order,
@@ -749,8 +755,13 @@ export function ProductEditorForm({
                 <ToggleRow
                   id="pe-returnable"
                   label="Returnable"
-                  description="Off for hygiene / opened-item products (innerwear, cosmetics) - the customer can't return it (there are no exchanges)."
-                  checked={form.is_returnable}
+                  description={
+                    form.made_to_order
+                      ? "Always off for Made to order pieces."
+                      : "Off for hygiene / opened-item products (innerwear, cosmetics) - the customer can't return it."
+                  }
+                  checked={form.made_to_order ? false : form.is_returnable}
+                  disabled={form.made_to_order}
                   onChange={(v) => set("is_returnable", v)}
                 />
               </div>
@@ -759,8 +770,13 @@ export function ProductEditorForm({
               <ToggleRow
                 id="pe-cod"
                 label="Cash on Delivery"
-                description={`Off for high-value or custom-made pieces - customers then pay online. ${overrideNote}`}
-                checked={form.cod_available}
+                description={
+                  form.made_to_order
+                    ? "Always off for Made to order pieces - customers pay online."
+                    : `Off for high-value or custom-made pieces - customers then pay online. ${overrideNote}`
+                }
+                checked={form.made_to_order ? false : form.cod_available}
+                disabled={form.made_to_order}
                 onChange={(v) => set("cod_available", v)}
               />
             </div>
@@ -771,7 +787,11 @@ export function ProductEditorForm({
                   label="Made to order"
                   description='Shows "Made to order: ships in N days" on the product page.'
                   checked={form.made_to_order}
-                  onChange={(v) => set("made_to_order", v)}
+                  // Turning it on switches Returnable and Cash on Delivery
+                  // off (they stay off, locked, while it is on).
+                  onChange={(v) =>
+                    setForm((f) => ({ ...f, made_to_order: v, ...(v ? { is_returnable: false, cod_available: false } : {}) }))
+                  }
                 />
               )}
               <div className="flex items-center justify-between gap-3">
