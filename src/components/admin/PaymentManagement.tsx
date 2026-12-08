@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePagination } from "@/hooks/usePagination";
 import { PaginationBar } from "@/components/PaginationBar";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/useDeepLink";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +32,8 @@ import {
   XCircle,
   RotateCcw,
   AlertCircle,
+  History,
+  Scale,
 } from "lucide-react";
 import { usePayments, Payment } from "@/hooks/usePayments";
 import { AdminMoneySummary } from "@/components/admin/AdminMoneySummary";
@@ -61,6 +65,10 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
   const [refundReason, setRefundReason] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [vendorFilter, setVendorFilter] = useState<string | null>(null);
+  // Two tabs (user, 8 Dec 2026): the payments list, and every money figure.
+  // The list is the default: /admin?tab=payments links (late payments) open it.
+  const [urlSub, setSub] = useUrlTab("history", "sub");
+  const sub = urlSub === "summary" ? "summary" : "history";
 
   const { refunds: selectedPaymentRefunds } = useRefunds(selectedPayment?.order_id);
   const hasRefundInFlight = selectedPaymentRefunds.some(
@@ -129,20 +137,34 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
     setIsProcessing(false);
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
+    <Tabs value={sub} onValueChange={setSub} className="space-y-4">
+      <TabsList className="flex flex-wrap h-auto justify-start gap-1">
+        <TabsTrigger value="history" className="gap-1.5">
+          <History className="h-4 w-4" /> Payment history
+          {!loading && (
+            <Badge variant="secondary" className="h-5 min-w-5 px-1 text-xs justify-center">
+              {payments.length}
+            </Badge>
+          )}
+        </TabsTrigger>
+        <TabsTrigger value="summary" className="gap-1.5">
+          <Scale className="h-4 w-4" /> Money summary
+        </TabsTrigger>
+      </TabsList>
+
       {/* Every money figure, each with its sum, and the money check */}
-      <AdminMoneySummary isAdmin={isAdmin} />
+      <TabsContent value="summary" className="mt-0">
+        <AdminMoneySummary isAdmin={isAdmin} />
+      </TabsContent>
 
       {/* Payments Table */}
+      <TabsContent value="history" className="mt-0">
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      ) : (
       <Card>
         <div className="flex flex-row items-center justify-between p-6 border-b border-border flex-wrap gap-3">
           <div>
@@ -417,6 +439,8 @@ export function PaymentManagement({ isAdmin }: PaymentManagementProps) {
           <PaginationBar page={page} totalPages={totalPages} onPageChange={setPage} totalItems={totalItems} pageSize={pageSize} />
         </CardContent>
       </Card>
-    </div>
+      )}
+      </TabsContent>
+    </Tabs>
   );
 }
