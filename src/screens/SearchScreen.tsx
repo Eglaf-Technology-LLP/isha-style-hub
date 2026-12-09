@@ -95,7 +95,7 @@ export default function SearchScreen() {
             autoFocus
             value={text}
             onChangeText={setText}
-            placeholder="Search sarees, lehengas, boutiques"
+            placeholder="Search sarees, lehengas, boutiques or SKU"
             placeholderTextColor={colors.mutedForeground}
             style={styles.input}
             returnKeyType="search"

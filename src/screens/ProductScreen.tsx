@@ -72,6 +72,7 @@ import {
   variantPrice,
 } from '@/lib/catalog';
 import { colourCodes } from '@/lib/colors';
+import { daysUntil } from '@/lib/dates';
 import { discountPercent, formatINR } from '@/lib/format';
 import { success, tap } from '@/lib/haptics';
 import { useRecentlyViewed } from '@/lib/recentlyViewed';
@@ -84,6 +85,7 @@ import {
 } from '@/lib/customisation';
 import { toast } from '@/lib/toast';
 import { useBuyNow } from '@/lib/checkout';
+import { useShipsBy } from '@/lib/shipsBy';
 import {
   groupKeyOf,
   groupLines,
@@ -224,9 +226,30 @@ export default function ProductScreen() {
     : null;
   const soldOutTerms = sizeMadeToOrder ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
-  // Customers never see how many days making takes (client, 9 Dec 2026,
-  // website d8d85f72): the making, made-to-order and customisation days only
-  // move the dates in the Delivery date box.
+  // "Estimated N days" = the days to the day it ships (making + courier to
+  // our centre + quality check, + a chosen customisation's days). Client,
+  // 8 Dec 2026 (website 9e78485): on the product page the words "Made to
+  // order" go and the days stay, with the word "Estimated". Nothing until
+  // the date is known. The Delivery date box shows only "Delivery by".
+  const customisedChoice = product
+    ? buildCustomisation(
+        readSetup(product as unknown as Record<string, unknown>),
+        customiser,
+        price,
+      )
+    : null;
+  const isCustomised =
+    !!customisedChoice &&
+    'choice' in customisedChoice &&
+    !!customisedChoice.choice;
+  const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
+    enabled: listingMadeToOrder || sizeMadeToOrder,
+    soldOutMadeToOrder: sizeMadeToOrder,
+    customised: isCustomised,
+  });
+  const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
+  const estimatedDays =
+    shipsInDays != null ? `Estimated ${shipsInDays} days` : null;
 
   if (isLoading) {
     return (
@@ -386,7 +409,7 @@ export default function ProductScreen() {
       },
       quantity: 1,
       selectedOptions: options,
-      sku: product.sku ?? null,
+      sku: variant?.sku || product.sku || null,
       // A customised piece is its own bag line, priced with its
       // customisation (as on the website).
       ...(customisation
@@ -442,7 +465,12 @@ export default function ProductScreen() {
           )} per piece - no extra charge for making it.`
         )}
       </Bullet>
-      <Bullet>The delivery date below includes the time to make it.</Bullet>
+      <Bullet>
+        {estimatedDays
+          ? `${estimatedDays} to ship, making and our quality check included.`
+          : `Estimated ${soldOutTerms.days} extra days to make it.`}{' '}
+        The delivery date below includes this.
+      </Bullet>
       <Bullet>
         Pay online - Cash on Delivery isn't available for made-to-order pieces.
       </Bullet>
@@ -640,8 +668,8 @@ export default function ProductScreen() {
               corrections Part 2, A4.1). */}
           <Sans style={styles.tax}>Inclusive of all taxes · EMI available</Sans>
           {soldOut ? <Text style={styles.soldOut}>Out of stock</Text> : null}
-          {listingMadeToOrder || sizeMadeToOrder ? (
-            <Text style={styles.madeToOrder}>Made to order</Text>
+          {(listingMadeToOrder || sizeMadeToOrder) && estimatedDays ? (
+            <Text style={styles.madeToOrder}>{estimatedDays}</Text>
           ) : null}
           {!soldOut &&
           !listingMadeToOrder &&
@@ -780,7 +808,7 @@ export default function ProductScreen() {
             // pay delivery; client, 10 Nov 2026).
             text={
               product.made_to_order
-                ? 'Free Delivery · Made to order, then quality-checked'
+                ? 'Free Delivery · Made after you order, then quality-checked'
                 : 'Free Delivery · On all orders'
             }
           />
@@ -870,9 +898,15 @@ export default function ProductScreen() {
             <Text style={styles.specLabel}>Availability</Text>
             <Text style={styles.specValue}>
               {listingMadeToOrder
-                ? 'Made to order'
+                ? estimatedDays
+                  ? `${estimatedDays} to ship - made after you order`
+                  : 'Made after you order'
                 : sizeMadeToOrder
-                ? `Sold out${size ? ` in size ${size}` : ''} - made to order`
+                ? `Sold out${size ? ` in size ${size}` : ''} - made for you${
+                    estimatedDays
+                      ? `, ${estimatedDays.toLowerCase()} to ship`
+                      : ''
+                  }`
                 : stock > 0
                 ? `In stock (${stock} available${
                     [size, color].some(Boolean)
@@ -886,8 +920,10 @@ export default function ProductScreen() {
 
         <View style={styles.block}>
           <Accordion title="Product information">
+            {/* The chosen colour / size's own SKU (client, 8 Dec 2026,
+                website 80bc038). */}
             <InfoRow label="Product code">
-              {product.sku || product.id.slice(0, 8)}
+              {variant?.sku || product.sku || product.id.slice(0, 8)}
             </InfoRow>
             <InfoRow label="MRP">
               {formatINR(product.compare_at_price ?? price)} inclusive of all

@@ -499,10 +499,10 @@ export const SHIPPING: LegalDoc = {
         {
           ul: [
             [
-              'Each product page shows, for your PIN code, when the piece should reach you.',
+              'Each product page shows, for your PIN code, when the piece should reach you; a piece made for you also shows the estimated days until it ships.',
             ],
             [
-              'A customised or made-to-order piece takes longer to make; the delivery date shown before you pay includes this.',
+              'A customised or made-to-order piece takes longer to make; the estimated days and the delivery date shown before you pay include this.',
             ],
             [
               'Checkout shows an estimated delivery date for your PIN code. It is an estimate; we keep you updated in ',
@@ -1122,7 +1122,7 @@ export const FAQ: LegalDoc = {
         },
         {
           p: [
-            'Each product page shows a “Delivery by” date for your PIN code, the same date the cart and checkout show. It includes the boutique’s making or packing time, up to 3 working days for our quality check, and courier time. It is an estimate.',
+            'Each product page shows a “Delivery by” date for your PIN code, the same date the cart and checkout show. A piece made for you also shows the estimated days until it ships. The date includes the boutique’s making or packing time, up to 3 working days for our quality check, and courier time. It is an estimate.',
           ],
         },
         {

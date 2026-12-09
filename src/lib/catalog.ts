@@ -16,6 +16,9 @@ export interface ProductVariant {
   price: number;
   stock: number;
   options: Record<string, string>;
+  // The colour / size's own SKU (a colour can have its own; the product
+  // page shows the chosen one). Not every query loads it.
+  sku?: string | null;
   // The variant's first photo - always images[0].
   image_url: string | null;
   // All the variant's photos, in the order the boutique arranged them (every
@@ -107,6 +110,7 @@ function toProduct(r: Row): Product {
       price: Number(v.price) || 0,
       stock: Number(v.stock) || 0,
       options: (v.options as Record<string, string>) || {},
+      sku: (v.sku as string | null) ?? null,
       image_url: (v.image_url as string | null) ?? null,
       images: variantImages({
         image_url: (v.image_url as string | null) ?? null,

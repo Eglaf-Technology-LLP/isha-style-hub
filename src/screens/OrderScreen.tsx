@@ -489,7 +489,7 @@ function ItemRow({
 
 // An order line made after the order (the website's MadeToOrderBadge, for
 // the customer): a Made to Order listing, or a sold-out size made to order
-// with its charge (no extra days: client, 9 Dec 2026).
+// with its charge and estimated extra days.
 function MadeToOrderBadge({ item }: { item: OrderItem }) {
   const note = madeToOrderOrderNote(item.made_to_order, item.sold_out_terms);
   if (!note) return null;
