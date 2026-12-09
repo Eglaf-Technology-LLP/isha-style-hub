@@ -1,7 +1,7 @@
+import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   ImageSourcePropType,
   Linking,
   StyleSheet,
@@ -9,7 +9,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Video from 'react-native-video';
 import { CONFIG } from '@/config';
 import {
   BUNDLED_HERO_IMAGES,
@@ -22,9 +31,12 @@ import { colors, fonts } from '@/theme';
 import { Eyebrow, Touch } from './ui';
 
 // Home page banner (the website's HeroCarousel): slides from Admin > Home
-// Banner that move on by themselves (not while touched); the built-in slides
-// only if those can't be loaded, and no banner at all when every slide is
-// switched off.
+// Banner that move on by themselves (not while touched), with a story-style
+// progress bar; the built-in slides only if those can't be loaded, and no
+// banner at all when every slide is switched off. The slide on screen moves
+// like the website's: its photo slowly zooms out (Ken Burns), its text rises
+// in, and a video slide plays (muted, looping). With "Reduce motion" on in
+// the phone's settings, photos and text stay still.
 export function HeroBanner() {
   const { width, height: screen } = useWindowDimensions();
   const { data, isLoading, isError } = useHeroSlides();
@@ -37,6 +49,9 @@ export function HeroBanner() {
   return <Carousel slides={slides} width={width} height={height} />;
 }
 
+// The website's SLIDE_MS: how long each slide stays.
+const SLIDE_MS = 6500;
+
 function Carousel({
   slides,
   width,
@@ -47,25 +62,38 @@ function Carousel({
   height: number;
 }) {
   const [index, setIndex] = useState(0);
+  // While a finger is on it, or Home isn't the open page: it doesn't move
+  // on, and a video doesn't play behind another page.
+  const [held, setHeld] = useState(false);
+  const focused = useIsFocused();
   const listRef = useRef<FlatList<HeroSlide>>(null);
-  const held = useRef(false);
   const count = slides.length;
+  const running = count > 1 && !held && focused;
+  // The active segment of the progress bar, 0 to 1 over SLIDE_MS.
+  const progress = useSharedValue(0);
 
   useEffect(() => {
-    if (count < 2) return;
-    const t = setInterval(() => {
-      if (held.current) return;
-      setIndex(i => {
-        const next = (i + 1) % count;
-        listRef.current?.scrollToOffset({
-          offset: next * width,
-          animated: true,
-        });
-        return next;
+    cancelAnimation(progress);
+    progress.value = 0;
+    if (!running) return;
+    progress.value = withTiming(1, {
+      duration: SLIDE_MS,
+      easing: Easing.linear,
+    });
+    const t = setTimeout(() => {
+      const next = (index + 1) % count;
+      listRef.current?.scrollToOffset({
+        offset: next * width,
+        animated: true,
       });
-    }, 4500);
-    return () => clearInterval(t);
-  }, [width, count]);
+      setIndex(next);
+    }, SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [index, running, count, width, progress]);
+
+  const fill = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
+  }));
 
   return (
     <View>
@@ -76,24 +104,31 @@ function Carousel({
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onScrollBeginDrag={() => {
-          held.current = true;
-        }}
+        extraData={`${index}-${focused}`}
+        onScrollBeginDrag={() => setHeld(true)}
         onMomentumScrollEnd={e => {
-          held.current = false;
+          setHeld(false);
           setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
         }}
-        renderItem={({ item }) => (
-          <Slide slide={item} width={width} height={height} />
+        renderItem={({ item, index: i }) => (
+          <Slide
+            slide={item}
+            width={width}
+            height={height}
+            active={i === index}
+            playing={i === index && focused}
+          />
         )}
       />
       {count > 1 ? (
-        <View style={styles.dots}>
+        <View style={styles.bars} pointerEvents="none">
           {slides.map((s, i) => (
-            <View
-              key={s.id}
-              style={[styles.dot, i === index && styles.dotActive]}
-            />
+            <View key={s.id} style={styles.bar}>
+              {i < index ? <View style={styles.barFull} /> : null}
+              {i === index ? (
+                <Animated.View style={[styles.barFill, fill]} />
+              ) : null}
+            </View>
           ))}
         </View>
       ) : null}
@@ -113,16 +148,62 @@ function photo(slide: HeroSlide): ImageSourcePropType | null {
   return { uri: src.startsWith('/') ? `${CONFIG.siteUrl}${src}` : src };
 }
 
+const videoUri = (src: string) =>
+  src.startsWith('/') ? `${CONFIG.siteUrl}${src}` : src;
+
+// The website's animations: ken-burns (scale 1.08 -> 1 over 9 s, ease-out)
+// and fade-up (opacity 0 -> 1, 18 px up, 0.7 s).
+const KEN_BURNS_MS = 9000;
+const FADE_UP_MS = 700;
+const FADE_UP_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+
+function useSlideMotion(active: boolean) {
+  const reduceMotion = useReducedMotion();
+  const zoom = useSharedValue(1);
+  const rise = useSharedValue(1);
+  useEffect(() => {
+    if (!active || reduceMotion) {
+      zoom.value = 1;
+      rise.value = 1;
+      return;
+    }
+    zoom.value = 1.08;
+    zoom.value = withTiming(1, {
+      duration: KEN_BURNS_MS,
+      easing: Easing.out(Easing.quad),
+    });
+    rise.value = 0;
+    rise.value = withTiming(1, {
+      duration: FADE_UP_MS,
+      easing: FADE_UP_EASING,
+    });
+  }, [active, reduceMotion, zoom, rise]);
+  const photoStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: zoom.value }],
+  }));
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: rise.value,
+    transform: [{ translateY: (1 - rise.value) * 18 }],
+  }));
+  return { photoStyle, textStyle };
+}
+
 function Slide({
   slide,
   width,
   height,
+  active,
+  playing,
 }: {
   slide: HeroSlide;
   width: number;
   height: number;
+  active: boolean;
+  playing: boolean;
 }) {
   const go = useGo();
+  const { photoStyle, textStyle } = useSlideMotion(active);
+  const [videoFailed, setVideoFailed] = useState(false);
   // Shop pages open in the app; anything else on the website or in the browser.
   const open = (href: string) => {
     if (isExternal(href)) return Linking.openURL(href);
@@ -130,7 +211,8 @@ function Slide({
   };
 
   const image = photo(slide);
-  const hasMedia = !!image;
+  const video = slide.video && !videoFailed ? videoUri(slide.video) : null;
+  const hasMedia = !!image || !!video;
   const centered = slide.align === 'center' || !hasMedia;
   const overlay = slide.overlay !== false;
   const buttonLabel = slide.cta?.label?.trim();
@@ -148,13 +230,30 @@ function Slide({
 
   const body = (
     <>
-      {image ? (
+      {hasMedia ? (
         <>
-          <Image
-            source={image}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
+          {image ? (
+            <Animated.Image
+              source={image}
+              style={[StyleSheet.absoluteFill, photoStyle]}
+              resizeMode="cover"
+            />
+          ) : null}
+          {/* Only the slide on screen plays (and only while Home is open);
+              the photo underneath shows until its first frame. */}
+          {video && playing ? (
+            <Video
+              source={{ uri: video }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              muted
+              repeat
+              disableFocus
+              playInBackground={false}
+              shutterColor="transparent"
+              onError={() => setVideoFailed(true)}
+            />
+          ) : null}
           {overlay ? (
             centered ? (
               <View style={[StyleSheet.absoluteFill, styles.shade]} />
@@ -195,9 +294,9 @@ function Slide({
       )}
 
       {hasText ? (
-        <View
+        <Animated.View
           pointerEvents="box-none"
-          style={[styles.text, centered && styles.textCentered]}
+          style={[styles.text, centered && styles.textCentered, textStyle]}
         >
           {slide.eyebrow ? (
             <Eyebrow style={[styles.eyebrow, { textAlign }]}>
@@ -247,7 +346,7 @@ function Slide({
               ) : null}
             </View>
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
     </>
   );
@@ -337,13 +436,27 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(252,251,248,0.6)',
   },
   secondaryText: { color: colors.ivory },
-  dots: {
+  // Story-style progress: one segment per slide, the current one filling.
+  bars: {
     position: 'absolute',
-    bottom: 14,
+    bottom: 16,
     left: 20,
+    right: 20,
     flexDirection: 'row',
     gap: 6,
   },
-  dot: { width: 18, height: 2, backgroundColor: 'rgba(252,251,248,0.45)' },
-  dotActive: { width: 32, backgroundColor: colors.ivory },
+  bar: {
+    flex: 1,
+    height: 3,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(252,251,248,0.3)',
+  },
+  barFull: { ...StyleSheet.absoluteFill, backgroundColor: colors.ivory },
+  barFill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.ivory,
+  },
 });

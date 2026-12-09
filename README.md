@@ -20,6 +20,8 @@ npm run aab                  # android/app/build/outputs/bundle/release/app-rele
 
 Needs JDK 21 (`JAVA_HOME` = Android Studio's `jbr` folder works) and the Android SDK.
 
+Native libraries added on 9 Dec 2026: `react-native-gesture-handler` 3, `react-native-reanimated` 4 with `react-native-worklets` (photo pinch zoom, Home motion; Reanimated 4 needs the New Architecture, which is on) and `react-native-video` 6 (Home banner videos, "Watch & shop"). An app built before them can't run this JavaScript: build again (Android: `cd android && gradlew clean`, then `npm run android` / `npm run aab`; iOS: `cd ios && bundle exec pod install`, then build in Xcode) and send a new version to the stores. `react-native-worklets/plugin` stays the last Babel plugin; after changing Babel, start Metro with `npm start -- --reset-cache`.
+
 Release signing: the template signs release builds with the debug key. Before the Play Store, create an upload key once, keep it out of git, set it in `android/app/build.gradle` (`signingConfigs.release`) and never lose it.
 
 ### Windows: "Filename longer than 260 characters"
@@ -49,7 +51,7 @@ Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-
 | Category listing with Sort and Filter, boutique shop | `src/screens/CategoryScreen.tsx`, `StoreScreen.tsx`, `src/components/Listing.tsx` |
 | Product page, Search, Bag | `src/screens/ProductScreen.tsx`, `SearchScreen.tsx`, `BagScreen.tsx` |
 | Catalogue from the database, a page at a time (website 21806a4): `storefront_listing` (24 per page, filters / sort / counts, "load more" on scroll; the filter screen's Apply (N) asks for counts only), `storefront_summary` (category and boutique counts and covers), `storefront_home` (New, Handpicked, Sale rows), `storefront_related` (More from the boutique, Similar), `storefront_cards` (wishlist); Home banner slides (`hero_slides`) | `src/lib/catalog.ts`, `src/lib/listing.ts`, `src/components/Listing.tsx` |
-| Home banner, boutique boards, top strip | `src/components/HeroBanner.tsx`, `HomeExtras.tsx` |
+| Home banner (video slides, Ken Burns, progress bar), boutique boards, top strip; For every occasion, Watch & shop reels, Recently viewed (last 10 pieces opened on this phone) | `src/components/HeroBanner.tsx`, `HomeExtras.tsx`, `HomeSections.tsx`, `src/lib/recentlyViewed.ts` |
 | Policy and info pages (Terms, Privacy, Shipping, Return & Refund, About us, Contact us, FAQ with its Part A / Part B questions) and company details, generated from the website (`allboutiqs.com-Main`) by `npm run legal:sync` | `src/content/legal.ts`, `src/content/company.ts`, `src/screens/LegalScreen.tsx` |
 | Complaint form (`submit-complaint` function, ticket number); the website footer's details at the bottom of Profile | `src/screens/ComplaintScreen.tsx`, `src/components/CompanyFooter.tsx` |
 | Admin settings the wording follows (return window, shipping charged) | `src/lib/settings.ts` |
@@ -95,6 +97,7 @@ Also ported from stage on 8 Dec 2026 (the website's commits of 7-8 Dec that a sh
 - Size guide: the category's "How to measure" picture under the table (ce134ec; Admin > Categories uploads it, `categories.how_to_measure_image_url`, migration `20261208231000`). The category is read with `*`, so the size guide still works on a database without the column; the picture just doesn't show there. `src/lib/productExtras.ts`, `src/components/ProductExtras.tsx`
 - No day counts for made to order or customisation (d8d85f72, 9 Dec): no "ships in N days", "N extra days" or "Adds N extra days" on the product page, bag, checkout or order lines. The days still move the Ships by / Delivery by dates, and the product page's delivery check now sends `customised` once a customisation is chosen. Shipping and FAQ texts in `src/content/legal.ts` match. `src/screens/ProductScreen.tsx`, `src/components/Customiser.tsx`, `src/lib/soldOutMadeToOrder.ts`, `src/lib/productExtras.ts`, `src/components/ProductExtras.tsx`
 - Only "Delivery by", no "Ships by" (1ca47a9, 9 Dec): the product page's delivery check shows "Delivery by <date>" for the PIN code, or with none just asks for one; checkout's Made to Order line has no "ships by <date>". `src/components/ProductExtras.tsx`, `src/lib/productExtras.ts`, `src/components/CheckoutNotes.tsx` (`src/lib/shipsBy.ts` removed)
+- Home like the website's (9 Dec, website `src/pages/Index.tsx` at 1ca47a9): after New arrivals come For every occasion, Handpicked, "Watch & shop" video reels, On sale, budgets and Recently viewed; the banner plays video slides and moves like the website's (Ken Burns, text rising in, a story-style progress bar, 6.5 s a slide). Not the website's "Sell on AllBoutiqs" band (left out on purpose). `src/components/HomeSections.tsx`, `src/components/HeroBanner.tsx`, `src/screens/HomeScreen.tsx`, `src/lib/recentlyViewed.ts`
 
 No app migration comes with these. But the shared backend must have the stage release of 8 Dec before a Play Store / App Store build with them goes out: `generate-invoice` (f885b24) and `20261208150000_invoice_on_order_placed`, otherwise a COD customer's Tax invoice button opens "The invoice will be ready when this item is shipped". The bell's new wording also arrives only with `20261208130000_customer_bell_no_boutique_wording`.
 
@@ -108,8 +111,7 @@ The app uses: `auth-email-otp` (email codes, adding an email), `submit-complaint
 
 ## Not built yet
 
-- Product videos (product page, cards, Home banner background): the app has no video player yet (a native dependency); the photos show instead.
-- "Recently viewed" and "Complete the look" rails, newsletter sign-up.
+- Product videos on the product page and cards (the player is in since 9 Dec 2026 and plays on Home; the product page still shows photos only).
+- "Complete the look" rail, newsletter sign-up; "Recently viewed" is on this phone only (the website also keeps a signed-in customer's list in `recently_viewed`).
 - Profile photo upload; adding photos to a review (both possible now that the image picker is in).
 - Printing / saving the tax invoice as PDF (the app shows it; the website prints it).
-- "Watch & shop" video reels on Home (needs the video player above).

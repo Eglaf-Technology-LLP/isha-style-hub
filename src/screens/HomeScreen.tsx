@@ -1,4 +1,5 @@
-import { Image } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useGo } from '@/navigation';
 import { RotateCcw, ShieldCheck, Truck } from 'lucide-react-native';
 import {
@@ -16,6 +17,11 @@ import {
   FlashSales,
   OfferStrip,
 } from '@/components/HomeExtras';
+import {
+  OccasionSplit,
+  RecentlyViewedRail,
+  VideoReels,
+} from '@/components/HomeSections';
 import { ProductRail } from '@/components/ProductLists';
 import {
   Eyebrow,
@@ -67,11 +73,37 @@ export default function Home() {
     summary.refetch();
   };
 
+  // Whether "Watch & shop" is on screen, so its videos play only then. The
+  // page's height and the section's place come from layout; the state only
+  // changes when the section comes into or goes out of view.
+  const viewport = useRef(0);
+  const reelsBox = useRef({ y: 0, h: 0 });
+  const scrollY = useRef(0);
+  const [reelsInView, setReelsInView] = useState(false);
+  const checkReels = () => {
+    const { y, h } = reelsBox.current;
+    const inView =
+      h > 0 &&
+      scrollY.current + viewport.current > y + h * 0.3 &&
+      scrollY.current < y + h * 0.7;
+    setReelsInView(v => (v === inView ? v : inView));
+  };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollY.current = e.nativeEvent.contentOffset.y;
+    checkReels();
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader />
       <ScrollView
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        onLayout={e => {
+          viewport.current = e.nativeEvent.layout.height;
+          checkReels();
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -160,6 +192,42 @@ export default function Home() {
           onAction={() => go('/category/all?sort=newest')}
         />
 
+        {/* The website's home sections, in its order: For every occasion,
+            Handpicked, Watch & shop, On sale, budgets, Recently viewed.
+            (Not its "Sell on AllBoutiqs" band: left out on purpose.) */}
+        <OccasionSplit />
+
+        <ProductRail
+          eyebrowText="Curated for you"
+          title="Handpicked"
+          accent="pieces"
+          products={handpicked}
+          loading={home.isLoading}
+          action="Shop all"
+          onAction={() => go('/category/all')}
+        />
+
+        <View
+          onLayout={e => {
+            const { y, height } = e.nativeEvent.layout;
+            reelsBox.current = { y, h: height };
+            checkReels();
+          }}
+        >
+          <VideoReels inView={reelsInView} />
+        </View>
+
+        {sale.length >= 4 ? (
+          <ProductRail
+            eyebrowText="Limited time"
+            title="On"
+            accent="sale"
+            products={sale}
+            action="Shop the sale"
+            onAction={() => go('/category/all?sale=1')}
+          />
+        ) : null}
+
         {/* Budget tiles */}
         <View style={{ paddingVertical: 10 }}>
           <SectionHeader
@@ -187,26 +255,7 @@ export default function Home() {
           </View>
         </View>
 
-        <ProductRail
-          eyebrowText="Curated for you"
-          title="Handpicked"
-          accent="pieces"
-          products={handpicked}
-          loading={home.isLoading}
-          action="Shop all"
-          onAction={() => go('/category/all')}
-        />
-
-        {sale.length >= 4 ? (
-          <ProductRail
-            eyebrowText="Limited time"
-            title="On"
-            accent="sale"
-            products={sale}
-            action="Shop the sale"
-            onAction={() => go('/category/all?sale=1')}
-          />
-        ) : null}
+        <RecentlyViewedRail />
 
         {home.isError ? (
           <Sans style={styles.error}>

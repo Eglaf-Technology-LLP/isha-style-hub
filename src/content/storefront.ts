@@ -20,8 +20,7 @@ export interface HeroSlide {
   image?: string | number;
   // Used instead of `image` on phones, for a portrait crop.
   mobileImage?: string;
-  // The website's background video. The app has no video player, so it
-  // shows the photo instead.
+  // A background video (muted, looping), shown over the photo once it plays.
   video?: string;
   // Where the text sits over the picture.
   align?: 'left' | 'center';
@@ -72,5 +71,36 @@ export const HERO_SLIDES: HeroSlide[] = [
       href: '/category/all?availability=made-to-order',
     },
     align: 'center',
+  },
+];
+
+// Home "For every occasion" tiles (the website's OCCASIONS): each opens its
+// category; a tile shows only when its category has a piece for sale.
+export interface OccasionTile {
+  label: string;
+  categorySlug: string;
+  blurb: string;
+}
+
+export const OCCASIONS: OccasionTile[] = [
+  {
+    label: 'Bridal',
+    categorySlug: 'bridal-lehenga',
+    blurb: 'Lehengas for the big day',
+  },
+  {
+    label: 'Festive',
+    categorySlug: 'saree',
+    blurb: 'Silks, tissues and drapes',
+  },
+  {
+    label: 'Everyday',
+    categorySlug: 'kurta-set',
+    blurb: 'Kurta sets that go anywhere',
+  },
+  {
+    label: 'Contemporary',
+    categorySlug: 'co-ord-set',
+    blurb: 'Dresses and co-ords',
   },
 ];

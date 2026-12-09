@@ -49,6 +49,8 @@ export interface Product {
   sold_out_extra_amount?: number | null;
   sold_out_extra_pct?: number | null;
   sold_out_extra_days?: number | null;
+  // An approved product video ("Watch & shop" on Home); storefront rows only.
+  video_url?: string | null;
 }
 
 export interface Category {
@@ -387,6 +389,11 @@ export interface StoreHome {
   // Home category circles: a random photo per category (website 5fb9092,
   // 'arch_covers'); empty on a database without migration 20261130130000.
   archCovers: Record<string, string>;
+  // "Watch & shop": up to 10 pieces with an approved video, a random pick
+  // (website VideoReels).
+  reels: Product[];
+  // "For every occasion" tiles: a random photo per category ('covers').
+  covers: Record<string, string>;
 }
 
 // The home rows in one call: New arrivals (12 newest), a random Handpicked
@@ -403,9 +410,13 @@ export function useStoreHome() {
     queryFn: async (): Promise<StoreHome> => {
       const { data, error } = await supabase.rpc('storefront_home');
       if (error) throw error;
-      const h = data as Record<'newest' | 'handpicked' | 'sale', unknown> & {
+      const h = data as Record<
+        'newest' | 'handpicked' | 'sale' | 'reels',
+        unknown
+      > & {
         sale_total: number;
         arch_covers?: Record<string, string> | null;
+        covers?: Record<string, string> | null;
       };
       return {
         newest: toProducts(h.newest),
@@ -413,6 +424,8 @@ export function useStoreHome() {
         sale: toProducts(h.sale),
         saleTotal: Number(h.sale_total) || 0,
         archCovers: h.arch_covers ?? {},
+        reels: toProducts(h.reels).filter(p => !!p.video_url),
+        covers: h.covers ?? {},
       };
     },
   });

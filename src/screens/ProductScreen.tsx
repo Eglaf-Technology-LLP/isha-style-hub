@@ -74,6 +74,7 @@ import {
 import { colourCodes } from '@/lib/colors';
 import { discountPercent, formatINR } from '@/lib/format';
 import { success, tap } from '@/lib/haptics';
+import { useRecentlyViewed } from '@/lib/recentlyViewed';
 import { CartItem, newLineId, useCart, useWishlist } from '@/lib/stores';
 import {
   buildCustomisation,
@@ -105,6 +106,11 @@ export default function ProductScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { data: product, isLoading } = useProduct(id);
+  // Home's "Recently viewed" row: this piece goes to the front.
+  const addRecent = useRecentlyViewed(st => st.add);
+  useEffect(() => {
+    if (product?.id) addRecent(product.id);
+  }, [product?.id, addRecent]);
   // "More from <boutique>" and "You may also like", picked by the database
   // (storefront_related) - not from the whole catalogue.
   const { data: related } = useRelatedProducts(id);
