@@ -87,17 +87,11 @@ export function soldOutChargeLabel(t: Pick<SoldOutTerms, "extra" | "pct">): stri
   return `+${formatINR(t.extra)}${t.pct ? ` (${t.pct}%)` : ""}`;
 }
 
-// Total days before it ships from the boutique: dispatch days + extra days.
-export const madeToOrderDays = (dispatchDays: number, t: Pick<SoldOutTerms, "days">) => dispatchDays + t.days;
-
-// The line the customer sees on the product page, cart and checkout.
-// "Made to order · +₹210 (10%) · ships in 12 days"
-export function madeToOrderLine(t: SoldOutTerms, dispatchDays?: number | null): string {
-  return [
-    "Made to order",
-    soldOutChargeLabel(t),
-    dispatchDays != null ? `ships in ${madeToOrderDays(dispatchDays, t)} days` : `${t.days} extra days to make`,
-  ].join(" · ");
+// The line the customer sees on the product page, cart and checkout:
+// "Made to order · +₹210 (10%)". No days (client, 9 Dec 2026): the extra
+// days only move the delivery date.
+export function madeToOrderLine(t: SoldOutTerms): string {
+  return ["Made to order", soldOutChargeLabel(t)].join(" · ");
 }
 
 // For the boutique, admin and warehouse: what the order line says.

@@ -159,11 +159,7 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
                 New
               </span>
             )}
-            {product.made_to_order && (
-              <span className="bg-ink/80 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-ivory">
-                Made to order
-              </span>
-            )}
+            {/* No "Made to order" badge on the card (client, 9 Dec 2026). */}
           </div>
 
           {hasVideo && !leadVideo && (

@@ -94,7 +94,7 @@ const sections: LegalSection[] = [
               <strong>Custom Fit</strong> – made to your own measurements.
             </li>
           </ul>
-          <p>The product page shows the extra price and extra days for any option before you pay.</p>
+          <p>The product page shows the extra price for any option before you pay. The delivery date it shows includes the extra time to make it.</p>
         </QA>
         <QA q="How do I give my measurements for Custom Fit?">
           <p>

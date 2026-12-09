@@ -566,6 +566,11 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
       } else {
         prepDays =
           days.value ?? (listingType === "mto" ? categoryDefaults?.makingDays : categoryDefaults?.dispatchDays) ?? null;
+        // Made to Order needs its making days: empty fell back to the 2-day
+        // default and showed the customer a far too early delivery date.
+        if (listingType === "mto" && prepDays === null) {
+          problem(main, `${FIELD_LABEL[daysField]} is empty - a Made to Order piece needs the working days to make it`);
+        }
       }
     }
 

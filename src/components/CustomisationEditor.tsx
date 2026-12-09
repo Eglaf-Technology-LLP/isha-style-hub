@@ -61,7 +61,6 @@ export function CustomisationEditor({
   note,
   className,
   price,
-  baseDays,
 }: {
   value: CustomisationForm;
   onChange: (next: CustomisationForm) => void;
@@ -69,9 +68,8 @@ export function CustomisationEditor({
   note?: string;
   // The outer box (e.g. to match the product page's sections).
   className?: string;
-  // The customer price (GST included) and making days, for the preview.
+  // The customer price (GST included), for the preview.
   price?: number | null;
-  baseDays?: number | null;
 }) {
   const set = <K extends keyof CustomisationForm>(k: K, v: CustomisationForm[K]) => onChange({ ...value, [k]: v });
   const pct = value.pct === "" ? null : Number(value.pct);
@@ -134,10 +132,9 @@ export function CustomisationEditor({
               Customer sees:{" "}
               <span className="font-medium text-foreground">
                 {charge != null ? chargeLabel(charge, pct) : `+₹X (${pct}%)`}
-                {days > 0 ? ` · Adds ${days} extra day${days === 1 ? "" : "s"}` : ""}
-                {days > 0 && baseDays ? ` · Total ${baseDays + days} days` : ""}
               </span>
               {charge != null && price ? ` (on ${formatINR(price)}; each size at its own price)` : ""}
+              {days > 0 && ". The extra days are not shown to customers: they are added to the delivery date we show them."}
             </p>
           )}
         </div>

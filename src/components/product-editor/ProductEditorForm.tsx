@@ -276,7 +276,6 @@ function SoldOutSettings({
 }) {
   const action = form.sold_out_action || "show";
   const days = Number(form.sold_out_extra_days) || null;
-  const dispatchDays = form.prep_days.trim() !== "" ? Number(form.prep_days) || 0 : null;
   const preview =
     action === "made_to_order" && days
       ? soldOutTermsFor(
@@ -380,9 +379,9 @@ function SoldOutSettings({
           </div>
           {preview && (
             <p className="col-span-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
-              Customers see: <strong>{madeToOrderLine(preview, dispatchDays)}</strong>
-              {dispatchDays == null && " (on top of your store's ready-to-ship days)"}
+              Customers see: <strong>{madeToOrderLine(preview)}</strong>
               {form.sold_out_extra_kind === "pct" && customerPrice == null && " - pick a category and price to see the ₹"}
+              . The extra days are not shown to customers: they are added to the delivery date we show them.
             </p>
           )}
         </div>
@@ -459,6 +458,11 @@ export function ProductEditorForm({
     const lowStockAt = form.made_to_order ? undefined : Number(form.low_stock_threshold);
     if (lowStockAt !== undefined && (!Number.isInteger(lowStockAt) || lowStockAt < 1)) {
       return toast.error("Low-stock alert: enter a whole number of pieces, 1 or more");
+    }
+    // A Made to Order piece needs its own making days: left empty it fell back
+    // to the 2-day default, so the customer's delivery date came far too early.
+    if (form.made_to_order && form.prep_days.trim() === "") {
+      return toast.error("Made to Order: enter Ready to ship in (days) - the working days to make it");
     }
     const soldOut = soldOutPayload(form);
     if ("error" in soldOut) return toast.error(soldOut.error);
@@ -735,7 +739,6 @@ export function ProductEditorForm({
                   ? gstBreakdown(gstRules.ruleFor(form.category_id), Number(form.product_value))?.price ?? null
                   : null
               }
-              baseDays={form.prep_days.trim() !== "" ? Number(form.prep_days) || null : null}
             />
           )}
         </div>
@@ -796,20 +799,24 @@ export function ProductEditorForm({
               )}
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="pe-prep" className="text-sm">
-                  Ready to ship in (days)
+                  Ready to ship in (days){form.made_to_order ? " *" : ""}
                 </Label>
                 <Input
                   id="pe-prep"
                   type="number"
                   min={0}
                   max={90}
-                  placeholder={isAdmin ? "Boutique default" : "Store default"}
+                  placeholder={form.made_to_order ? "Days to make" : isAdmin ? "Boutique default" : "Store default"}
                   value={form.prep_days}
                   onChange={(e) => set("prep_days", e.target.value)}
                   className="h-9 w-36"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">Working days to make or pack it before the courier collects. Empty = the store's default.</p>
+              <p className="text-xs text-muted-foreground">
+                {form.made_to_order
+                  ? "Working days to make it before the courier collects. Required for Made to Order."
+                  : "Working days to pack it before the courier collects. Empty = the store's default."}
+              </p>
             </div>
             {!form.made_to_order && (
               <SoldOutSettings

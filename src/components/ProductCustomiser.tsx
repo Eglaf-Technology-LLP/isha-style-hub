@@ -24,8 +24,9 @@ import { uuid } from "@/lib/uuid";
 // Product page: the customer asks for this piece to be customised - made to
 // their measurements and/or with a note - and sees exactly what it adds to
 // the price: the boutique's % of the piece's price, in whole rupees
-// ("+₹6,700 (10%) · Adds 3 extra days · Total 38 days", client corrections
-// 15 Nov 2026, 2.5 and 3.3.3).
+// ("+₹6,700 (10%)", client corrections 15 Nov 2026, 2.5 and 3.3.3). Its
+// extra making days are not shown (client, 9 Dec 2026): they only move the
+// delivery date.
 
 export interface CustomiserState {
   enabled: boolean;
@@ -107,15 +108,12 @@ function OwnPhoto({ path, onRemove }: { path: string; onRemove: () => void }) {
 
 export function ProductCustomiser({
   setup,
-  baseDays,
   basePrice,
   value,
   onChange,
   userId,
 }: {
   setup: ProductCustomisationSetup;
-  // The making / dispatch days the product page shows, for "Total T days".
-  baseDays?: number | null;
   basePrice: number;
   value: CustomiserState;
   onChange: (next: CustomiserState) => void;
@@ -128,15 +126,9 @@ export function ProductCustomiser({
   const preview = buildCustomisation(setup, value, basePrice);
   // One charge for the piece, whatever is customised.
   const charge = customisationCharge(basePrice, setup.customisation_pct);
-  const extraDays = setup.customisation_days ?? 0;
-  // "+₹6,700 (10%) · Adds 3 extra days · Total 38 days"
-  const summary = [
-    chargeLabel(charge, setup.customisation_pct),
-    extraDays > 0 ? `Adds ${extraDays} extra day${extraDays === 1 ? "" : "s"}` : null,
-    extraDays > 0 && baseDays != null && baseDays > 0 ? `Total ${baseDays + extraDays} days` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // "+₹6,700 (10%)". No days (client, 9 Dec 2026): the extra making days
+  // only move the delivery date the page shows.
+  const summary = chargeLabel(charge, setup.customisation_pct);
 
   // JPG, PNG, WEBP or HEIC; HEIC becomes JPG and over 5 MB is compressed
   // (the bucket takes JPG, PNG and WEBP up to 5 MB).
