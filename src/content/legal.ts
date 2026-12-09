@@ -499,9 +499,11 @@ export const SHIPPING: LegalDoc = {
         {
           ul: [
             [
-              'Each product page shows how many days the boutique needs to get the piece ready.',
+              'Each product page shows when the piece ships and, for your PIN code, when it should reach you.',
             ],
-            ['A customised piece takes the extra days shown on its page.'],
+            [
+              'A customised or made-to-order piece takes longer to make; the dates shown before you pay include this.',
+            ],
             [
               'Checkout shows an estimated delivery date for your PIN code. It is an estimate; we keep you updated in ',
               {
@@ -1068,7 +1070,7 @@ export const FAQ: LegalDoc = {
         },
         {
           p: [
-            'The product page shows the extra price and extra days for any option before you pay.',
+            'The product page shows the extra price for any option before you pay. The delivery date it shows includes the extra time to make it.',
           ],
         },
         {

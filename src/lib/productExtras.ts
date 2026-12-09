@@ -384,12 +384,14 @@ export interface DeliveryEstimate {
 // courier to the warehouse, the quality check (3 working days) and courier
 // to this PIN code. Without a PIN code only "Ships by" comes back.
 // soldOutMadeToOrder: the chosen size is sold out and made to order, so its
-// extra days count.
+// extra days count. customised: a customisation is chosen, so its extra
+// making days count.
 export async function estimateDelivery(
   vendorId: string,
   productId: string,
   pincode: string | null,
   soldOutMadeToOrder = false,
+  customised = false,
 ): Promise<DeliveryEstimate> {
   const { data, error } = await supabase.functions.invoke(
     'shiprocket-estimate-delivery',
@@ -401,6 +403,7 @@ export async function estimateDelivery(
           {
             product_id: productId,
             quantity: 1,
+            ...(customised ? { customised: true } : {}),
             ...(soldOutMadeToOrder ? { sold_out_made_to_order: true } : {}),
           },
         ],

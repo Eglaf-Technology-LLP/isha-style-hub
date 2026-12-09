@@ -99,30 +99,11 @@ export function soldOutChargeLabel(
   return `+${formatINR(t.extra)}${t.pct ? ` (${t.pct}%)` : ''}`;
 }
 
-// Total days before it ships from the boutique: dispatch days + extra days.
-export const madeToOrderDays = (
-  dispatchDays: number,
-  t: Pick<SoldOutTerms, 'days'>,
-) => dispatchDays + t.days;
-
-// "Made to order · +₹210 (10%) · ships in 12 days"
-export function madeToOrderLine(
-  t: SoldOutTerms,
-  dispatchDays?: number | null,
-): string {
-  return [
-    'Made to order',
-    soldOutChargeLabel(t),
-    dispatchDays != null
-      ? `ships in ${madeToOrderDays(dispatchDays, t)} days`
-      : `${t.days} extra days to make`,
-  ].join(' · ');
-}
-
 // The cart / checkout note for a sold-out size made to order (the website's
 // MadeToOrderLineNote). fromStock / madeToOrder: the piece is partly in
 // stock - those pieces ship at the normal price and only the rest are made
-// (cartSplit.ts, website f3a5785).
+// (cartSplit.ts, website f3a5785). No extra days: customers never see them
+// (client, 9 Dec 2026), they only move the delivery date.
 export const madeToOrderLineNote = (
   t: SoldOutTerms,
   fromStock = 0,
@@ -132,9 +113,7 @@ export const madeToOrderLineNote = (
     fromStock > 0 && madeToOrder > 0
       ? `Only ${fromStock} in stock, so the boutique makes the other ${madeToOrder} for you`
       : 'This size is sold out, so the boutique makes it for you'
-  } · ${soldOutChargeLabel(t)} per made piece · ${
-    t.days
-  } extra days · no Cash on Delivery`;
+  } · ${soldOutChargeLabel(t)} per made piece · no Cash on Delivery`;
 
 // What an order line says (the website's MadeToOrderBadge, customer side).
 export function madeToOrderOrderNote(
@@ -144,9 +123,7 @@ export function madeToOrderOrderNote(
   if (!madeToOrder) return null;
   const t = readSoldOutTerms(soldOutTerms);
   return t
-    ? `No stock left in this size · ${soldOutChargeLabel(t)} per piece · ${
-        t.days
-      } extra days`
+    ? `No stock left in this size · ${soldOutChargeLabel(t)} per piece`
     : 'Made for you after you order';
 }
 

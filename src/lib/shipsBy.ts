@@ -5,10 +5,9 @@ import { supabase } from './supabase';
 // estimate (shiprocket-estimate-delivery, no PIN code needed): the
 // boutique's making days (working days) + the courier to our centre + our
 // quality-check days. The same date the "Delivery date" box shows as "Ships
-// by", so the page's "ships in N days" matches it (the website's
-// src/hooks/useShipsBy.ts, a4e8e67; client corrections Part 2: "ships in 35
-// days" next to "Ships by" 47 days away). Checkout's line rules use it too,
-// with the customisation's extra days (customised).
+// by". Checkout's line rules show it as "Ships by <date>", with the
+// customisation's extra days (customised). The product page no longer shows
+// "ships in N days" (client, 9 Dec 2026, website d8d85f72).
 export function useShipsBy(
   vendorId: string | null | undefined,
   productId: string | null | undefined,

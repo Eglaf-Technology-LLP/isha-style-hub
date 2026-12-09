@@ -6,7 +6,7 @@ import { colors, fonts } from '@/theme';
 // A bag / checkout line for a sold-out size the boutique makes to order
 // (the website's MadeToOrderLineNote): a "Made to order" tag, then "This
 // size is sold out, so the boutique makes it for you · +₹210 (10%) per
-// made piece · 5 extra days · no Cash on Delivery". fromStock /
+// made piece · no Cash on Delivery". fromStock /
 // madeToOrder: part of the piece is in stock ("Only 2 in stock, so the
 // boutique makes the other 3 for you", website f3a5785).
 export function MadeToOrderLineNote({

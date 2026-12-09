@@ -17,19 +17,17 @@ import { Touch } from './ui';
 
 // Product page: the customer asks for this piece to be customised - made to
 // their measurements and/or with a note - and sees exactly what it adds:
-// the boutique's % of the piece's price, in whole rupees ("+₹6,700 (10%) ·
-// Adds 3 extra days · Total 38 days"). The website's ProductCustomiser,
+// the boutique's % of the piece's price, in whole rupees ("+₹6,700 (10%)").
+// Its extra making days are not shown (client, 9 Dec 2026): they only move
+// the delivery date. The website's ProductCustomiser,
 // without the priced options and reference photo it hides too.
 export function Customiser({
   setup,
-  baseDays,
   basePrice,
   value,
   onChange,
 }: {
   setup: ProductCustomisationSetup;
-  // The making / dispatch days the product page shows, for "Total T days".
-  baseDays?: number | null;
   basePrice: number;
   value: CustomiserState;
   onChange: (next: CustomiserState) => void;
@@ -41,18 +39,7 @@ export function Customiser({
   const preview = buildCustomisation(setup, value, basePrice);
   // One charge for the piece, whatever is customised.
   const charge = customisationCharge(basePrice, setup.customisation_pct);
-  const extraDays = setup.customisation_days ?? 0;
-  const summary = [
-    chargeLabel(charge, setup.customisation_pct),
-    extraDays > 0
-      ? `Adds ${extraDays} extra day${extraDays === 1 ? '' : 's'}`
-      : null,
-    extraDays > 0 && baseDays != null && baseDays > 0
-      ? `Total ${baseDays + extraDays} days`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const summary = chargeLabel(charge, setup.customisation_pct);
 
   return (
     <View style={styles.card}>
@@ -207,11 +194,6 @@ export function CustomisationDetails({
         </Text>
       ) : null}
       {c.note ? <Text style={styles.small}>Note: {c.note}</Text> : null}
-      {c.days > 0 ? (
-        <Text style={styles.small}>
-          Takes {c.days} extra day{c.days === 1 ? '' : 's'} to make
-        </Text>
-      ) : null}
     </View>
   );
 }

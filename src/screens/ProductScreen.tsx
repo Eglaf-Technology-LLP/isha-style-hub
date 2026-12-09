@@ -72,7 +72,6 @@ import {
   variantPrice,
 } from '@/lib/catalog';
 import { colourCodes } from '@/lib/colors';
-import { daysUntil } from '@/lib/dates';
 import { discountPercent, formatINR } from '@/lib/format';
 import { success, tap } from '@/lib/haptics';
 import { CartItem, newLineId, useCart, useWishlist } from '@/lib/stores';
@@ -84,7 +83,6 @@ import {
 } from '@/lib/customisation';
 import { toast } from '@/lib/toast';
 import { useBuyNow } from '@/lib/checkout';
-import { useShipsBy } from '@/lib/shipsBy';
 import {
   groupKeyOf,
   groupLines,
@@ -217,16 +215,9 @@ export default function ProductScreen() {
     : null;
   const soldOutTerms = sizeMadeToOrder ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
-  // "Ships in N days" = the days to the "Ships by" date the Delivery date box
-  // shows (making + courier to our centre + quality check), so the page has
-  // one number (website a4e8e67). Nothing until the date is known.
-  const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
-    enabled: listingMadeToOrder || sizeMadeToOrder,
-    soldOutMadeToOrder: sizeMadeToOrder,
-  });
-  const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
-  const shipsInText =
-    shipsInDays != null ? `ships in ${shipsInDays} days` : null;
+  // Customers never see how many days making takes (client, 9 Dec 2026,
+  // website d8d85f72): the making, made-to-order and customisation days only
+  // move the dates in the Delivery date box.
 
   if (isLoading) {
     return (
@@ -442,12 +433,7 @@ export default function ProductScreen() {
           )} per piece - no extra charge for making it.`
         )}
       </Bullet>
-      <Bullet>
-        {shipsInText
-          ? `Ships in ${shipsInDays} days, making and our quality check included.`
-          : `${soldOutTerms.days} extra days to make it.`}{' '}
-        The delivery date below includes this.
-      </Bullet>
+      <Bullet>The delivery date below includes the time to make it.</Bullet>
       <Bullet>
         Pay online - Cash on Delivery isn't available for made-to-order pieces.
       </Bullet>
@@ -649,9 +635,7 @@ export default function ProductScreen() {
           <Sans style={styles.tax}>Inclusive of all taxes · EMI available</Sans>
           {soldOut ? <Text style={styles.soldOut}>Out of stock</Text> : null}
           {listingMadeToOrder || sizeMadeToOrder ? (
-            <Text style={styles.madeToOrder}>
-              Made to order{shipsInText ? ` · ${shipsInText}` : ''}
-            </Text>
+            <Text style={styles.madeToOrder}>Made to order</Text>
           ) : null}
           {!soldOut &&
           !listingMadeToOrder &&
@@ -773,12 +757,8 @@ export default function ProductScreen() {
 
         {customisationSetup.customisable ? (
           <View style={styles.block}>
-            {/* No "Total N days" here: that counted only the making days, so
-                it clashed with "ships in N days" (making + courier + quality
-                check) - "Adds 3 extra days" stays (website a4e8e67). */}
             <Customiser
               setup={customisationSetup}
-              baseDays={null}
               basePrice={price}
               value={customiser}
               onChange={setCustomiser}
@@ -852,12 +832,11 @@ export default function ProductScreen() {
               vendorId={product.vendor_id}
               productId={product.id}
               soldOutMadeToOrder={sizeMadeToOrder}
+              customised={'choice' in customised && !!customised.choice}
             />
             <Sans style={styles.datesNote}>
               {listingMadeToOrder || sizeMadeToOrder
-                ? `Made for you after you order - these dates include making it and our quality check${
-                    shipsInText ? ` (${shipsInText})` : ''
-                  }.`
+                ? 'Made for you after you order - these dates include making it and our quality check.'
                 : 'These dates include our quality check before it ships to you.'}
             </Sans>
           </View>
@@ -885,11 +864,9 @@ export default function ProductScreen() {
             <Text style={styles.specLabel}>Availability</Text>
             <Text style={styles.specValue}>
               {listingMadeToOrder
-                ? `Made to order${shipsInText ? ` - ${shipsInText}` : ''}`
+                ? 'Made to order'
                 : sizeMadeToOrder
-                ? `Sold out${size ? ` in size ${size}` : ''} - made to order${
-                    shipsInText ? `, ${shipsInText}` : ''
-                  }`
+                ? `Sold out${size ? ` in size ${size}` : ''} - made to order`
                 : stock > 0
                 ? `In stock (${stock} available${
                     [size, color].some(Boolean)

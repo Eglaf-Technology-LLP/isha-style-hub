@@ -56,15 +56,18 @@ let typedPin: string | null = null;
 // default saved address, else the last one checked on this phone; with
 // neither, only "Ships by" shows. The customer can still type another.
 // soldOutMadeToOrder: the chosen size is sold out and made to order, so its
-// extra days count (checked again when it changes).
+// extra days count (checked again when it changes). customised: a
+// customisation is chosen, so its extra making days count too.
 export function DeliveryCheck({
   vendorId,
   productId,
   soldOutMadeToOrder = false,
+  customised = false,
 }: {
   vendorId: string;
   productId: string;
   soldOutMadeToOrder?: boolean;
+  customised?: boolean;
 }) {
   const { data: addresses = [] } = useAddresses();
   const saved = addresses.find(a => a.is_default) ?? addresses[0] ?? null;
@@ -80,7 +83,7 @@ export function DeliveryCheck({
 
   const check = async (value: string | null) => {
     if (value !== null && !isPin(value)) return;
-    lastChecked.current = `${vendorId}|${productId}|${soldOutMadeToOrder}|${
+    lastChecked.current = `${vendorId}|${productId}|${soldOutMadeToOrder}|${customised}|${
       value ?? ''
     }`;
     const request = ++latestRequest.current;
@@ -92,6 +95,7 @@ export function DeliveryCheck({
       productId,
       value,
       soldOutMadeToOrder,
+      customised,
     ).catch(
       (): DeliveryEstimate => ({
         pin: value,
@@ -118,7 +122,9 @@ export function DeliveryCheck({
       if (next) setPin(next);
       if (
         lastChecked.current !==
-        `${vendorId}|${productId}|${soldOutMadeToOrder}|${next ?? ''}`
+        `${vendorId}|${productId}|${soldOutMadeToOrder}|${customised}|${
+          next ?? ''
+        }`
       )
         check(next);
     })();
@@ -126,7 +132,7 @@ export function DeliveryCheck({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressPin, vendorId, productId, soldOutMadeToOrder]);
+  }, [addressPin, vendorId, productId, soldOutMadeToOrder, customised]);
 
   const submit = (value: string) => {
     if (!isPin(value)) return;
