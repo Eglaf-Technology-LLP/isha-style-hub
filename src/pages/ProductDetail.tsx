@@ -345,8 +345,8 @@ export default function ProductDetail() {
   const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
   // Customers never see how many days making takes (client, 9 Dec 2026):
-  // the making, made-to-order and customisation days only move the dates in
-  // the Delivery date box.
+  // the making, made-to-order and customisation days only move the date in
+  // the Delivery date box, which shows "Delivery by" only (no "Ships by").
   // Stock limits the quantity of a piece that ships from stock; when the
   // boutique makes it to order, up to 10 more are made (a Made to Order
   // listing: 10).
@@ -945,8 +945,8 @@ export default function ProductDetail() {
                     />
                     <p className="mt-2.5 text-xs text-muted-foreground">
                       {madeToOrder || sizeMadeToOrder
-                        ? "Made for you after you order - these dates include making it and our quality check."
-                        : "These dates include our quality check before it ships to you."}
+                        ? "Made for you after you order - this date includes making it and our quality check."
+                        : "This date includes our quality check before it ships to you."}
                     </p>
                   </div>
                 )}
