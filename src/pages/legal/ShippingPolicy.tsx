@@ -42,8 +42,8 @@ export default function ShippingPolicy() {
       title: "Delivery time",
       body: (
         <ul>
-          <li>Each product page shows how many days the boutique needs to get the piece ready.</li>
-          <li>A customised piece takes the extra days shown on its page.</li>
+          <li>Each product page shows when the piece ships and, for your PIN code, when it should reach you.</li>
+          <li>A customised or made-to-order piece takes longer to make; the dates shown before you pay include this.</li>
           <li>
             Checkout shows an estimated delivery date for your PIN code. It is an estimate; we keep you updated in{" "}
             <Link to="/orders" className={link}>

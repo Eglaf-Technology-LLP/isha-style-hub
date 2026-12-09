@@ -33,8 +33,8 @@ function ItemsList({ vo }: { vo: WhVendorOrder }) {
           <span className="text-muted-foreground"> × {i.quantity}</span>
           {itemOptionsLabel(i) && <span className="text-muted-foreground"> ({itemOptionsLabel(i)})</span>}
           {i.sku && <div className="font-mono text-muted-foreground">SKU {i.sku}</div>}
-          <MadeToOrderBadge madeToOrder={i.made_to_order} soldOutTerms={i.sold_out_terms} className="mt-1" />
-          {i.customisation && <CustomisationDetails customisation={i.customisation} showPrices={false} className="mt-1" />}
+          <MadeToOrderBadge madeToOrder={i.made_to_order} soldOutTerms={i.sold_out_terms} showDays className="mt-1" />
+          {i.customisation && <CustomisationDetails customisation={i.customisation} showPrices={false} showDays className="mt-1" />}
         </div>
       ))}
       {/* Saved e-way bill numbers (the parcel from the boutique travels on one). */}

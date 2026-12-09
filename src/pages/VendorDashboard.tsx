@@ -1409,7 +1409,7 @@ export default function VendorDashboard() {
                                         className="mt-1 min-w-[220px]"
                                       />
                                       {item.customisation && (
-                                        <CustomisationDetails customisation={item.customisation} className="mt-1 min-w-[220px]" />
+                                        <CustomisationDetails customisation={item.customisation} showDays className="mt-1 min-w-[220px]" />
                                       )}
                                     </div>
                                   ))}

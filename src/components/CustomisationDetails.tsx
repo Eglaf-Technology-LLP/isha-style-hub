@@ -38,10 +38,14 @@ function ReferencePhoto({ path }: { path: string }) {
 export function CustomisationDetails({
   customisation,
   showPrices = true,
+  showDays = false,
   className,
 }: {
   customisation: CustomisationChoice | null | undefined;
   showPrices?: boolean;
+  // The extra making days: for the boutique and staff only, never the
+  // customer (client, 9 Dec 2026).
+  showDays?: boolean;
   className?: string;
 }) {
   const c = customisation;
@@ -92,7 +96,7 @@ export function CustomisationDetails({
       )}
       {c.note && <p className="whitespace-pre-wrap"><span className="text-muted-foreground">Note: </span>{c.note}</p>}
       {c.photo_path && <ReferencePhoto path={c.photo_path} />}
-      {c.days > 0 && <p className="text-muted-foreground">Takes {c.days} extra day{c.days === 1 ? "" : "s"} to make</p>}
+      {showDays && c.days > 0 && <p className="text-muted-foreground">Takes {c.days} extra day{c.days === 1 ? "" : "s"} to make</p>}
     </div>
   );
 }

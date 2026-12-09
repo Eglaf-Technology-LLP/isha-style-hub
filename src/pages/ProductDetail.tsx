@@ -48,7 +48,6 @@ import { StockNotificationButton } from "@/components/StockNotificationButton";
 import { VirtualTryOn } from "@/components/VirtualTryOn";
 import { AI_SIZE_FINDER_ENABLED, COMPLETE_THE_LOOK_ENABLED, VIRTUAL_TRY_ON_ENABLED } from "@/lib/aiFeatures";
 import { DeliveryEstimate } from "@/components/DeliveryEstimate";
-import { daysUntil, useShipsBy } from "@/hooks/useShipsBy";
 import {
   MADE_TO_ORDER_MAX_QUANTITY,
   readSoldOutSetup,
@@ -324,6 +323,8 @@ export default function ProductDetail() {
   const customisationSetup = useMemo(() => readSetup(CUSTOMISATION_ENABLED ? (product as any) : null), [product]);
   const customised = buildCustomisation(customisationSetup, customiser, currentPrice);
   const customisationExtra = "choice" in customised ? customisationPrice(customised.choice) : 0;
+  // A customisation is chosen: its extra making days count in the delivery date.
+  const isCustomised = "choice" in customised && !!customised.choice;
   const currentStock = selectedVariant?.stock ?? product?.stock_quantity ?? 0;
   // "When a size sells out" (Ready to Ship): sold-out sizes made to order,
   // or left off the page - src/lib/soldOutMadeToOrder.ts.
@@ -343,16 +344,9 @@ export default function ProductDetail() {
   const madeToOrderTerms = makesToOrder ? soldOutTermsFor(soldOutSetup, currentPrice) : null;
   const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
-  // "Ships in N days" = the days to the "Ships by" date the Delivery date box
-  // shows (making + courier to our centre + quality check), so the page has
-  // one number (client corrections Part 2: "ships in 35 days" next to a ship
-  // date 47 days away). Nothing until the date is known.
-  const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
-    enabled: listingMadeToOrder || madeToOrderQty > 0,
-    soldOutMadeToOrder: madeToOrderQty > 0,
-  });
-  const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
-  const shipsInText = shipsInDays != null ? `ships in ${shipsInDays} days` : null;
+  // Customers never see how many days making takes (client, 9 Dec 2026):
+  // the making, made-to-order and customisation days only move the dates in
+  // the Delivery date box.
   // Stock limits the quantity of a piece that ships from stock; when the
   // boutique makes it to order, up to 10 more are made (a Made to Order
   // listing: 10).
@@ -748,7 +742,7 @@ export default function ProductDetail() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {(madeToOrder || sizeMadeToOrder) && (
                     <span className="inline-flex items-center gap-1.5 border border-gold/40 bg-ivory px-3 py-1.5 text-[11px] uppercase tracking-[0.16em]">
-                      <Scissors className="h-3.5 w-3.5 text-gold" /> Made to order{shipsInText ? ` · ${shipsInText}` : ""}
+                      <Scissors className="h-3.5 w-3.5 text-gold" /> Made to order
                     </span>
                   )}
                   {soldOut && (
@@ -827,11 +821,8 @@ export default function ProductDetail() {
                         )}
                       </li>
                       <li>
-                        {shipsInText
-                          ? `Ships in ${shipsInDays} days, making and our quality check included.`
-                          : `${soldOutTerms.days} extra days to make it.`}{" "}
                         {fromStockQty > 0 && "The pieces from stock ship with them. "}
-                        The delivery date below includes this.
+                        The delivery date below includes the time to make it.
                       </li>
                       <li>Pay online - Cash on Delivery isn't available for made-to-order pieces.</li>
                       <li>
@@ -858,12 +849,8 @@ export default function ProductDetail() {
               </div>
 
               <div className={cn(CUSTOMISATION_ENABLED && "mt-7")}>
-                {/* No "Total N days" here: that counted only the making
-                    days, so it clashed with "ships in N days" (making +
-                    courier + quality check) - "Adds 3 extra days" stays. */}
                 <ProductCustomiser
                   setup={customisationSetup}
-                  baseDays={null}
                   basePrice={currentPrice}
                   value={customiser}
                   onChange={setCustomiser}
@@ -950,10 +937,15 @@ export default function ProductDetail() {
                 {product.vendor_id && (
                   <div className="border-b border-border p-5">
                     <p className="mb-3 text-[12px] font-medium uppercase tracking-[0.2em]">Delivery date</p>
-                    <DeliveryEstimate vendorId={product.vendor_id} productId={product.id} soldOutMadeToOrder={madeToOrderQty > 0} />
+                    <DeliveryEstimate
+                      vendorId={product.vendor_id}
+                      productId={product.id}
+                      soldOutMadeToOrder={madeToOrderQty > 0}
+                      customised={isCustomised}
+                    />
                     <p className="mt-2.5 text-xs text-muted-foreground">
                       {madeToOrder || sizeMadeToOrder
-                        ? `Made for you after you order - these dates include making it and our quality check${shipsInText ? ` (${shipsInText})` : ""}.`
+                        ? "Made for you after you order - these dates include making it and our quality check."
                         : "These dates include our quality check before it ships to you."}
                     </p>
                   </div>
@@ -1017,9 +1009,9 @@ export default function ProductDetail() {
                         <dd className="mt-0.5 text-sm">
                           {/* The chosen size / colour's own stock, not the whole product's. */}
                           {madeToOrder
-                            ? `Made to order${shipsInText ? ` - ${shipsInText}` : ""}`
+                            ? "Made to order"
                             : sizeMadeToOrder
-                              ? `Sold out${selectedSize ? ` in size ${selectedSize}` : ""} - made to order${shipsInText ? `, ${shipsInText}` : ""}`
+                              ? `Sold out${selectedSize ? ` in size ${selectedSize}` : ""} - made to order`
                               : currentStock > 0
                             ? `In stock (${currentStock} available${
                                 [selectedSize, selectedColor].some(Boolean)
@@ -1048,7 +1040,7 @@ export default function ProductDetail() {
                       {madeToOrder && (
                         <div>
                           <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Made to order</dt>
-                          <dd className="mt-0.5 text-sm">{shipsInDays != null ? `Ships in ${shipsInDays} days` : "Made after you order"}</dd>
+                          <dd className="mt-0.5 text-sm">Made after you order</dd>
                         </div>
                       )}
                     </dl>

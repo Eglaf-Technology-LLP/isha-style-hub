@@ -15,6 +15,8 @@ interface DeliveryEstimateProps {
   productId: string;
   // The chosen size is sold out and made to order: its extra days count.
   soldOutMadeToOrder?: boolean;
+  // A customisation is chosen: its extra making days count.
+  customised?: boolean;
 }
 
 // For customers: in words - "Mon, 4 Jan 2027", never "04-01-2027".
@@ -74,7 +76,7 @@ interface EstimateResult {
 // The PIN code fills itself in: the signed-in customer's default saved
 // address, otherwise the last one checked on this device. The customer can
 // still type another.
-export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = false }: DeliveryEstimateProps) {
+export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = false, customised = false }: DeliveryEstimateProps) {
   const { defaultAddress } = useSavedAddresses();
   const [pincode, setPincode] = useState("");
   const [checking, setChecking] = useState(false);
@@ -91,7 +93,7 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
 
   const check = async (pin: string | null) => {
     if (pin !== null && !isPin(pin)) return;
-    lastChecked.current = `${vendorId}|${productId}|${soldOutMadeToOrder}|${pin ?? ""}`;
+    lastChecked.current = `${vendorId}|${productId}|${soldOutMadeToOrder}|${customised}|${pin ?? ""}`;
     const request = ++latestRequest.current;
     setChecking(true);
     setResult(null);
@@ -104,7 +106,14 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
     }>("shiprocket-estimate-delivery", {
       vendor_id: vendorId,
       ...(pin ? { delivery_pincode: pin } : {}),
-      items: [{ product_id: productId, quantity: 1, ...(soldOutMadeToOrder ? { sold_out_made_to_order: true } : {}) }],
+      items: [
+        {
+          product_id: productId,
+          quantity: 1,
+          ...(customised ? { customised: true } : {}),
+          ...(soldOutMadeToOrder ? { sold_out_made_to_order: true } : {}),
+        },
+      ],
     });
     // A newer check (another PIN) has started since - its answer wins.
     if (request !== latestRequest.current) return;
@@ -136,9 +145,9 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
   useEffect(() => {
     const pin = typedPin.current ?? addressPin ?? readLastPin();
     if (pin) setPincode(pin);
-    if (lastChecked.current !== `${vendorId}|${productId}|${soldOutMadeToOrder}|${pin ?? ""}`) check(pin);
+    if (lastChecked.current !== `${vendorId}|${productId}|${soldOutMadeToOrder}|${customised}|${pin ?? ""}`) check(pin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressPin, vendorId, productId, soldOutMadeToOrder]);
+  }, [addressPin, vendorId, productId, soldOutMadeToOrder, customised]);
 
   return (
     <div className="space-y-2.5">
