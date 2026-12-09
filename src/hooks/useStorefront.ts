@@ -31,6 +31,8 @@ export interface StoreBoutique {
   description: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  // The phone banner (about 1080 x 720): the boutique card shows it.
+  mobile_banner_url?: string | null;
   is_verified: boolean;
   is_founding: boolean;
   is_trusted: boolean;
@@ -106,13 +108,14 @@ export function useStoreBoutiques() {
     queryKey: ["storefront", "boutiques"],
     staleTime: STALE,
     queryFn: async (): Promise<StoreBoutique[]> => {
-      const { data, error } = await supabase
-        .from("vendors")
-        .select("id, name, slug, boutique_code, description, logo_url, banner_url, is_verified, is_founding, is_trusted")
-        .eq("status", "approved")
-        .order("name");
+      const columns = "id, name, slug, boutique_code, description, logo_url, banner_url, is_verified, is_founding, is_trusted";
+      const fetchBoutiques = (cols: string) => supabase.from("vendors").select(cols).eq("status", "approved").order("name");
+      let { data, error } = await fetchBoutiques(`${columns}, mobile_banner_url`);
+      // A database without migration 20261130120000 has no phone banner
+      // column (42703): load the boutiques without it rather than not at all.
+      if (error?.code === "42703") ({ data, error } = await fetchBoutiques(columns));
       if (error) throw error;
-      return (data || []) as StoreBoutique[];
+      return (data || []) as unknown as StoreBoutique[];
     },
   });
 }
