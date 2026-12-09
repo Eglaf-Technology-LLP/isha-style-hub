@@ -106,6 +106,9 @@ function Carousel({
         showsHorizontalScrollIndicator={false}
         extraData={`${index}-${focused}`}
         onScrollBeginDrag={() => setHeld(true)}
+        // A drag that ends without any momentum (back on the same slide)
+        // sends no momentum end: let go here too.
+        onScrollEndDrag={() => setHeld(false)}
         onMomentumScrollEnd={e => {
           setHeld(false);
           setIndex(Math.round(e.nativeEvent.contentOffset.x / width));

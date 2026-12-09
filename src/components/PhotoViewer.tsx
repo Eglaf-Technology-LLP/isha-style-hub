@@ -1,27 +1,163 @@
 import { X } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  Animated,
   FlatList,
-  GestureResponderEvent,
   Modal,
-  NativeTouchEvent,
-  PanResponder,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  useCompetingGestures,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withSpring,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { colors, fonts } from '@/theme';
 import { Touch } from './ui';
 
+// Product photo zoom, the way phones do it (client, 8 Dec 2026): spread two
+// fingers on a photo to zoom in, pinch to zoom out, tap to open it full
+// screen. Built on react-native-gesture-handler + Reanimated, so the photo
+// follows the fingers on the UI thread, without the JavaScript thread in
+// between.
+
+const MAX_SCALE = 4;
+const DOUBLE_TAP_SCALE = 2.5;
+const SPRING = { damping: 22, stiffness: 220, mass: 0.6 };
+
+const clamp = (v: number, lo: number, hi: number) => {
+  'worklet';
+  return Math.min(hi, Math.max(lo, v));
+};
+
+// How far a photo drawn "contain" in a w x h frame, at scale s, can move
+// each way before an edge of the photo comes into the frame. r = the
+// photo's width / height (0 until it has loaded: then the frame's).
+const limits = (s: number, w: number, h: number, r: number) => {
+  'worklet';
+  let iw = w;
+  let ih = h;
+  if (r > 0) {
+    if (w / h > r) iw = h * r;
+    else ih = w / r;
+  }
+  return {
+    mx: Math.max(0, (iw * s - w) / 2),
+    my: Math.max(0, (ih * s - h) / 2),
+  };
+};
+
+// ---------- on the product page ----------
+
+// One photo of the product page's gallery. Spread two fingers to zoom in
+// around them (up to 4x), pinch to zoom out; it settles back when the
+// fingers lift, as in Instagram. A tap opens the full-screen viewer.
+// onPinchChange lets the page stop its own scrolling while two fingers are
+// on the photo.
+export function PagePhoto({
+  uri,
+  width,
+  height,
+  label,
+  onOpen,
+  onPinchChange,
+}: {
+  uri: string;
+  width: number;
+  height: number;
+  label: string;
+  onOpen: () => void;
+  onPinchChange: (pinching: boolean) => void;
+}) {
+  const scale = useSharedValue(1);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  // Where the fingers started, from the frame's centre.
+  const originX = useSharedValue(0);
+  const originY = useSharedValue(0);
+  const active = useSharedValue(false);
+
+  const pinch = usePinchGesture({
+    onActivate: e => {
+      originX.value = e.focalX - width / 2;
+      originY.value = e.focalY - height / 2;
+      active.value = true;
+      scheduleOnRN(onPinchChange, true);
+    },
+    onUpdate: e => {
+      const s = clamp(e.scale, 1, MAX_SCALE);
+      // The bit of the photo that was under the fingers stays under them,
+      // also when they move together.
+      scale.value = s;
+      x.value = e.focalX - width / 2 - originX.value * s;
+      y.value = e.focalY - height / 2 - originY.value * s;
+    },
+    onFinalize: () => {
+      scale.value = withSpring(1, SPRING);
+      x.value = withSpring(0, SPRING);
+      y.value = withSpring(0, SPRING);
+      if (active.value) {
+        active.value = false;
+        scheduleOnRN(onPinchChange, false);
+      }
+    },
+  });
+  const tap = useTapGesture({
+    runOnJS: true,
+    onActivate: () => onOpen(),
+  });
+  const gesture = useCompetingGestures(pinch, tap);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: x.value },
+      { translateY: y.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        style={{ width, height }}
+        accessible
+        accessibilityRole="imagebutton"
+        accessibilityLabel={`${label}. Tap to open full screen, pinch to zoom`}
+        onAccessibilityTap={onOpen}
+      >
+        {/* The whole photo, never cropped - its corners and edges included
+            (as on the website). */}
+        <Animated.Image
+          source={{ uri }}
+          style={[{ width, height }, style]}
+          resizeMode="contain"
+        />
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+// ---------- full screen ----------
+
 // Full-screen product photos, as the website's full-screen view (783fe3d):
 // pinch to zoom (1x-4x) around the fingers, double-tap to zoom in where
-// tapped (or back out), drag with one finger to move a zoomed photo - only
-// up to its own edge, never into empty space - and swipe to the next photo
-// when not zoomed in. The whole photo on the cream background, no black
-// bars. Built on React Native's own touch system - no extra native module.
+// tapped (or back out), drag with one finger to move a zoomed photo (it
+// glides on and stops at its own edge, never in empty space), and swipe to
+// the next photo when not zoomed in. The whole photo on the cream
+// background, no black bars.
 export function PhotoViewer({
   images,
   start,
@@ -46,7 +182,9 @@ export function PhotoViewer({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View style={styles.root}>
+      {/* A Modal is its own window on Android: gestures need their own
+          root view inside it. */}
+      <GestureHandlerRootView style={styles.root}>
         <FlatList
           data={images}
           keyExtractor={(u, i) => `${i}-${u}`}
@@ -91,28 +229,9 @@ export function PhotoViewer({
             <X size={22} color={colors.foreground} />
           </Touch>
         </View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
-}
-
-const MAX_SCALE = 4;
-const DOUBLE_TAP_SCALE = 2.5;
-const DOUBLE_TAP_MS = 300;
-// A touch that moves less than this is a tap, not a drag.
-const TAP_SLOP = 10;
-
-type Point = { x: number; y: number };
-// Scale, and how far the photo's centre is moved from the frame's centre.
-type View2D = { s: number; x: number; y: number };
-const UNZOOMED: View2D = { s: 1, x: 0, y: 0 };
-
-// Zoom to scale `s`, keeping the bit of the photo that was under `at` (in
-// view `from`) under `to` - the fingers stay on the same spot.
-function zoomAround(from: View2D, at: Point, to: Point, s: number): View2D {
-  const px = (at.x - from.x) / from.s;
-  const py = (at.y - from.y) / from.s;
-  return { s, x: to.x - px * s, y: to.y - py * s };
 }
 
 function ZoomableImage({
@@ -126,212 +245,138 @@ function ZoomableImage({
   height: number;
   onZoomChange: (zoomed: boolean) => void;
 }) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const tx = useRef(new Animated.Value(0)).current;
-  const ty = useRef(new Animated.Value(0)).current;
-  const view = useRef<View2D>(UNZOOMED);
-  // The photo's own width / height, once loaded (it's drawn "contain").
-  const ratio = useRef<number | null>(null);
-  const gesture = useRef<
-    | { kind: 'pan'; start: Point; view: View2D; fingers: 1 }
-    | { kind: 'pinch'; dist: number; mid: Point; view: View2D; fingers: 2 }
-    | null
-  >(null);
+  const scale = useSharedValue(1);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  // The view when the current gesture started.
+  const startScale = useSharedValue(1);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  // Where a pinch started, from the frame's centre.
+  const originX = useSharedValue(0);
+  const originY = useSharedValue(0);
+  // The photo's own width / height, once loaded.
+  const ratio = useSharedValue(0);
+  const zoomedUI = useSharedValue(false);
+  // Dragging is only for a zoomed photo; unzoomed, a swipe goes to the
+  // list underneath (the next photo).
+  const [zoomed, setZoomed] = useState(false);
+  const reportZoom = (z: boolean) => {
+    setZoomed(z);
+    onZoomChange(z);
+  };
 
-  // Screen point -> offset from the frame's centre (the frame fills the
-  // screen from its top-left corner).
-  const local = (x: number, y: number): Point => ({
-    x: x - width / 2,
-    y: y - height / 2,
+  const markZoomed = (z: boolean) => {
+    'worklet';
+    if (zoomedUI.value === z) return;
+    zoomedUI.value = z;
+    scheduleOnRN(reportZoom, z);
+  };
+
+  // Springs to the nearest allowed view: back to the whole photo below
+  // ~1x, otherwise at most 4x and no empty space past the photo's edges.
+  const settle = (s: number, tx: number, ty: number) => {
+    'worklet';
+    if (s <= 1.02) {
+      scale.value = withSpring(1, SPRING);
+      x.value = withSpring(0, SPRING);
+      y.value = withSpring(0, SPRING);
+      markZoomed(false);
+      return;
+    }
+    const sc = Math.min(MAX_SCALE, s);
+    const { mx, my } = limits(sc, width, height, ratio.value);
+    scale.value = withSpring(sc, SPRING);
+    x.value = withSpring(clamp(tx, -mx, mx), SPRING);
+    y.value = withSpring(clamp(ty, -my, my), SPRING);
+    markZoomed(true);
+  };
+
+  const pinch = usePinchGesture({
+    onActivate: e => {
+      startScale.value = scale.value;
+      startX.value = x.value;
+      startY.value = y.value;
+      originX.value = e.focalX - width / 2;
+      originY.value = e.focalY - height / 2;
+    },
+    onUpdate: e => {
+      // A little give past 1x and 4x while the fingers are down; it
+      // settles back when they lift.
+      const s = clamp(startScale.value * e.scale, 0.85, MAX_SCALE * 1.15);
+      const px = (originX.value - startX.value) / startScale.value;
+      const py = (originY.value - startY.value) / startScale.value;
+      scale.value = s;
+      x.value = e.focalX - width / 2 - px * s;
+      y.value = e.focalY - height / 2 - py * s;
+      if (s > 1.02) markZoomed(true);
+    },
+    onDeactivate: () => settle(scale.value, x.value, y.value),
   });
 
-  // Keeps the zoomed photo covering the frame: it can be dragged up to its
-  // own edge, never past it, and stays centred along a side that still fits.
-  const fit = (v: View2D): View2D => {
-    const s = Math.min(MAX_SCALE, Math.max(1, v.s));
-    if (s === 1) return UNZOOMED;
-    let w = width;
-    let h = height;
-    if (ratio.current) {
-      if (width / height > ratio.current) w = height * ratio.current;
-      else h = width / ratio.current;
-    }
-    const maxX = Math.max(0, (w * s - width) / 2);
-    const maxY = Math.max(0, (h * s - height) / 2);
-    return {
-      s,
-      x: Math.min(maxX, Math.max(-maxX, v.x)),
-      y: Math.min(maxY, Math.max(-maxY, v.y)),
-    };
-  };
+  const pan = usePanGesture({
+    enabled: zoomed,
+    maxPointers: 1,
+    onActivate: () => {
+      startX.value = x.value;
+      startY.value = y.value;
+    },
+    onUpdate: e => {
+      const { mx, my } = limits(scale.value, width, height, ratio.value);
+      x.value = clamp(startX.value + e.translationX, -mx, mx);
+      y.value = clamp(startY.value + e.translationY, -my, my);
+    },
+    onDeactivate: e => {
+      // Glides on with the finger's speed and stops at the photo's edge.
+      const { mx, my } = limits(scale.value, width, height, ratio.value);
+      x.value = withDecay({ velocity: e.velocityX, clamp: [-mx, mx] });
+      y.value = withDecay({ velocity: e.velocityY, clamp: [-my, my] });
+    },
+  });
 
-  const apply = (next: View2D, animate = false) => {
-    const v = fit(next);
-    const wasZoomed = view.current.s > 1;
-    view.current = v;
-    if (animate) {
-      Animated.parallel([
-        Animated.spring(scale, { toValue: v.s, useNativeDriver: true }),
-        Animated.spring(tx, { toValue: v.x, useNativeDriver: true }),
-        Animated.spring(ty, { toValue: v.y, useNativeDriver: true }),
-      ]).start();
-    } else {
-      scale.setValue(v.s);
-      tx.setValue(v.x);
-      ty.setValue(v.y);
-    }
-    if (wasZoomed !== v.s > 1) onZoomChange(v.s > 1);
-  };
-
-  // (Re)starts the gesture from the fingers down now, so lifting one finger
-  // of a pinch carries on as a drag without a jump.
-  const begin = (touches: readonly NativeTouchEvent[]) => {
-    const v = view.current;
-    if (touches.length >= 2) {
-      const [a, b] = touches;
-      gesture.current = {
-        kind: 'pinch',
-        dist: Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) || 1,
-        mid: local((a.pageX + b.pageX) / 2, (a.pageY + b.pageY) / 2),
-        view: v,
-        fingers: 2,
-      };
-    } else if (touches.length === 1) {
-      gesture.current = {
-        kind: 'pan',
-        start: { x: touches[0].pageX, y: touches[0].pageY },
-        view: v,
-        fingers: 1,
-      };
-    } else gesture.current = null;
-  };
-
-  const pinching = (e: GestureResponderEvent) =>
-    e.nativeEvent.touches.length >= 2;
-
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        // Take the touch for pinches, and for drags while zoomed in
-        // (otherwise the list underneath swipes to the next photo).
-        onStartShouldSetPanResponder: e => pinching(e) || view.current.s > 1,
-        onMoveShouldSetPanResponder: e => pinching(e) || view.current.s > 1,
-        onPanResponderGrant: e => begin(e.nativeEvent.touches),
-        onPanResponderMove: e => {
-          const touches = e.nativeEvent.touches;
-          const fingers = Math.min(2, touches.length);
-          if (!gesture.current || gesture.current.fingers !== fingers)
-            begin(touches);
-          const g = gesture.current;
-          if (!g) return;
-          if (g.kind === 'pinch') {
-            const [a, b] = touches;
-            const s = Math.min(
-              MAX_SCALE,
-              Math.max(
-                1,
-                (g.view.s * Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY)) /
-                  g.dist,
-              ),
-            );
-            apply(
-              zoomAround(
-                g.view,
-                g.mid,
-                local((a.pageX + b.pageX) / 2, (a.pageY + b.pageY) / 2),
-                s,
-              ),
-            );
-          } else if (g.view.s > 1) {
-            const t = touches[0];
-            apply({
-              ...g.view,
-              x: g.view.x + t.pageX - g.start.x,
-              y: g.view.y + t.pageY - g.start.y,
-            });
-          }
-        },
-        onPanResponderRelease: () => {
-          gesture.current = null;
-          // A pinch that ended (almost) at 1x snaps back to the whole photo.
-          if (view.current.s < 1.05) apply(UNZOOMED, true);
-        },
-        onPanResponderTerminate: () => {
-          gesture.current = null;
-        },
-        onPanResponderTerminationRequest: () => view.current.s <= 1,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [width, height],
-  );
-
-  // Double tap: zoom in to 2.5x where tapped, or back out. Only real taps
-  // count (a short touch that barely moved), not the end of a swipe or a
-  // pinch.
-  const touch = useRef({ x: 0, y: 0, t: 0, fingers: 0 });
-  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
-  const onTouchStart = (e: GestureResponderEvent) => {
-    const t = e.nativeEvent;
-    if (t.touches.length > 1) {
-      touch.current.fingers = t.touches.length;
-      return;
-    }
-    touch.current = { x: t.pageX, y: t.pageY, t: Date.now(), fingers: 1 };
-  };
-  const onTap = (e: GestureResponderEvent) => {
-    const t = e.nativeEvent;
-    if (t.touches.length > 0) return; // other fingers still down
-    const moved = Math.hypot(
-      t.pageX - touch.current.x,
-      t.pageY - touch.current.y,
-    );
-    if (
-      touch.current.fingers > 1 ||
-      moved > TAP_SLOP ||
-      Date.now() - touch.current.t > 250
-    ) {
-      lastTap.current = null;
-      return;
-    }
-    const now = Date.now();
-    const prev = lastTap.current;
-    if (
-      prev &&
-      now - prev.t < DOUBLE_TAP_MS &&
-      Math.hypot(t.pageX - prev.x, t.pageY - prev.y) < 30
-    ) {
-      lastTap.current = null;
-      const at = local(t.pageX, t.pageY);
-      apply(
-        view.current.s > 1
-          ? UNZOOMED
-          : zoomAround(view.current, at, at, DOUBLE_TAP_SCALE),
-        true,
+  // Double tap: zoom in to 2.5x where tapped, or back out.
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    onActivate: e => {
+      if (scale.value > 1.02) {
+        settle(1, 0, 0);
+        return;
+      }
+      const ax = e.x - width / 2;
+      const ay = e.y - height / 2;
+      settle(
+        DOUBLE_TAP_SCALE,
+        ax * (1 - DOUBLE_TAP_SCALE),
+        ay * (1 - DOUBLE_TAP_SCALE),
       );
-    } else lastTap.current = { t: now, x: t.pageX, y: t.pageY };
-  };
+    },
+  });
+
+  const gesture = useSimultaneousGestures(pinch, pan, doubleTap);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: x.value },
+      { translateY: y.value },
+      { scale: scale.value },
+    ],
+  }));
 
   return (
-    <View
-      style={{ width, height }}
-      {...responder.panHandlers}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTap}
-    >
-      <Animated.Image
-        source={{ uri }}
-        resizeMode="contain"
-        onLoad={e => {
-          const { width: w, height: h } = e.nativeEvent.source ?? {};
-          if (w && h) ratio.current = w / h;
-        }}
-        style={[
-          { width, height },
-          { transform: [{ translateX: tx }, { translateY: ty }, { scale }] },
-        ]}
-        accessibilityLabel="Product photo, pinch or double-tap to zoom"
-      />
-    </View>
+    <GestureDetector gesture={gesture}>
+      <Animated.View style={{ width, height }}>
+        <Animated.Image
+          source={{ uri }}
+          resizeMode="contain"
+          onLoad={e => {
+            const { width: w, height: h } = e.nativeEvent.source ?? {};
+            if (w && h) ratio.value = w / h;
+          }}
+          style={[{ width, height }, style]}
+          accessibilityLabel="Product photo, pinch or double-tap to zoom"
+        />
+      </Animated.View>
+    </GestureDetector>
   );
 }
 

@@ -32,7 +32,7 @@ import { ColourBoxes } from '@/components/ColourBoxes';
 import { Customiser } from '@/components/Customiser';
 import { GrievanceOfficerNote } from '@/components/GrievanceOfficerNote';
 import { Chip, Sheet } from '@/components/Listing';
-import { PhotoViewer } from '@/components/PhotoViewer';
+import { PagePhoto, PhotoViewer } from '@/components/PhotoViewer';
 import { ProductRail } from '@/components/ProductLists';
 import {
   Accordion,
@@ -134,6 +134,9 @@ export default function ProductScreen() {
   const [chooserFor, setChooserFor] = useState<'bag' | 'buy'>('bag');
   // Full-screen photos, opened at the tapped one.
   const [viewer, setViewer] = useState<number | null>(null);
+  // Two fingers on a gallery photo (zooming): the page and the gallery
+  // don't scroll meanwhile.
+  const [pinching, setPinching] = useState(false);
 
   const sizes = product ? productSizes(product) : [];
   const colours = product ? productColors(product) : [];
@@ -522,8 +525,10 @@ export default function ProductScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 90 + insets.bottom }}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={!pinching}
       >
-        {/* Gallery */}
+        {/* Gallery: spread two fingers on a photo to zoom in, pinch to zoom
+            out; a tap opens it full screen (client, 8 Dec 2026). */}
         <View style={{ height: photoHeight, backgroundColor: colors.ivory }}>
           {images.length ? (
             <FlatList
@@ -533,6 +538,7 @@ export default function ProductScreen() {
               keyExtractor={(u, i) => `${i}-${u}`}
               horizontal
               pagingEnabled
+              scrollEnabled={!pinching}
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={e =>
                 setPhotoAt({
@@ -541,20 +547,14 @@ export default function ProductScreen() {
                 })
               }
               renderItem={({ item, index }) => (
-                <Touch
-                  onPress={() => setViewer(index)}
-                  accessibilityLabel={`${product.name}, photo ${
-                    index + 1
-                  }. Tap to zoom`}
-                >
-                  {/* The whole photo, never cropped - its corners and edges
-                      included (as on the website). */}
-                  <Image
-                    source={{ uri: item }}
-                    style={{ width, height: photoHeight }}
-                    resizeMode="contain"
-                  />
-                </Touch>
+                <PagePhoto
+                  uri={item}
+                  width={width}
+                  height={photoHeight}
+                  label={`${product.name}, photo ${index + 1}`}
+                  onOpen={() => setViewer(index)}
+                  onPinchChange={setPinching}
+                />
               )}
             />
           ) : (
