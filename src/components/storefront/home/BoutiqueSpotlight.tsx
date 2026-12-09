@@ -6,14 +6,26 @@ import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
 import { Rail } from "../Rail";
 
+// The card's picture (client, 8 Dec 2026: blurred on laptops). The card is
+// portrait, so the phone banner (about 1080 x 720) fills it, taken from its
+// full-size copy. The wide desktop banner (about 2400 x 600) is only a
+// fallback, from its 1600px copy: its 720px copy is just 180px tall and was
+// blown up about 3 times. A product photo comes last.
+function cardPicture(boutique: StoreBoutique, cover: string | null): { src: string | null; width: number } {
+  if (boutique.mobile_banner_url) return { src: boutique.mobile_banner_url, width: 1080 };
+  if (boutique.banner_url) return { src: boutique.banner_url, width: 1600 };
+  return { src: cover, width: 700 };
+}
+
 export function BoutiqueCard({ boutique, pieces, cover }: { boutique: StoreBoutique; pieces: number; cover: string | null }) {
+  const picture = cardPicture(boutique, cover);
   return (
     <Link to={`/store/${boutique.slug}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden bg-maroon-deep">
         <SmartImage
-          src={boutique.banner_url || cover}
+          src={picture.src}
           alt={boutique.name}
-          width={700}
+          width={picture.width}
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
           fallback={<BrandPlaceholder tone="dark" label={boutique.name} />}
         />
