@@ -370,19 +370,19 @@ export const isPin = (pin: string | null | undefined): pin is string =>
   !!pin && /^\d{6}$/.test(pin);
 
 export interface DeliveryEstimate {
-  // The PIN code it was worked out for; null = none given yet, so only
-  // "Ships by" is known.
+  // The PIN code it was worked out for; null = none given yet, so there is
+  // no date to show.
   pin: string | null;
   available: boolean;
-  // When the parcel leaves the AllBoutiqs warehouse.
-  shipsBy: string | null;
   deliveryBy: string | null;
 }
 
-// "Ships by" / "Delivery by" for one piece, as the website's
-// DeliveryEstimate: the server adds up the boutique's preparation time,
-// courier to the warehouse, the quality check (3 working days) and courier
-// to this PIN code. Without a PIN code only "Ships by" comes back.
+// "Delivery by" for one piece, as the website's DeliveryEstimate: the
+// server adds up the boutique's preparation time, courier to the warehouse,
+// the quality check (3 working days) and courier to this PIN code - the
+// same estimate the bag and checkout show. Customers never see "Ships by"
+// (client, 9 Dec 2026, website 1ca47a9), so without a PIN code there is
+// nothing to ask the server.
 // soldOutMadeToOrder: the chosen size is sold out and made to order, so its
 // extra days count. customised: a customisation is chosen, so its extra
 // making days count.
@@ -393,12 +393,13 @@ export async function estimateDelivery(
   soldOutMadeToOrder = false,
   customised = false,
 ): Promise<DeliveryEstimate> {
+  if (!pincode) return { pin: null, available: true, deliveryBy: null };
   const { data, error } = await supabase.functions.invoke(
     'shiprocket-estimate-delivery',
     {
       body: {
         vendor_id: vendorId,
-        ...(pincode ? { delivery_pincode: pincode } : {}),
+        delivery_pincode: pincode,
         items: [
           {
             product_id: productId,
@@ -410,22 +411,13 @@ export async function estimateDelivery(
       },
     },
   );
-  const shipsBy = data?.ships_by_date ? dateLabel(data.ships_by_date) : null;
-  if (!pincode)
-    return {
-      pin: null,
-      available: !error && !!data?.available,
-      shipsBy,
-      deliveryBy: null,
-    };
   const couriers: { etd?: string | null }[] = data?.couriers ?? [];
   if (error || !data?.available || couriers.length === 0)
-    return { pin: pincode, available: false, shipsBy: null, deliveryBy: null };
+    return { pin: pincode, available: false, deliveryBy: null };
   if (data.estimated_delivery_date)
     return {
       pin: pincode,
       available: true,
-      shipsBy,
       deliveryBy: dateLabel(data.estimated_delivery_date),
     };
   // The earliest courier's date, as on the website.
@@ -435,7 +427,6 @@ export async function estimateDelivery(
   return {
     pin: pincode,
     available: true,
-    shipsBy,
     deliveryBy: dates.length ? dateLabel(new Date(Math.min(...dates))) : null,
   };
 }

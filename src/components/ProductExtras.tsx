@@ -4,7 +4,6 @@ import {
   CircleX,
   Image as ImageIcon,
   MapPin,
-  PackageCheck,
   Ruler,
   Star,
   Trash2,
@@ -51,10 +50,11 @@ import { Button, Eyebrow, Sans, Touch } from './ui';
 // saved address that loads later.
 let typedPin: string | null = null;
 
-// "Ships by" (leaves the AllBoutiqs warehouse) and "Delivery by", as the
-// website's DeliveryEstimate. The PIN code fills itself in: the customer's
-// default saved address, else the last one checked on this phone; with
-// neither, only "Ships by" shows. The customer can still type another.
+// "Delivery by" only, as the website's DeliveryEstimate (customers never
+// see "Ships by", client 9 Dec 2026). The PIN code fills itself in: the
+// customer's default saved address, else the last one checked on this
+// phone; with neither, a prompt for one. The customer can still type
+// another.
 // soldOutMadeToOrder: the chosen size is sold out and made to order, so its
 // extra days count (checked again when it changes). customised: a
 // customisation is chosen, so its extra making days count too.
@@ -100,7 +100,6 @@ export function DeliveryCheck({
       (): DeliveryEstimate => ({
         pin: value,
         available: false,
-        shipsBy: null,
         deliveryBy: null,
       }),
     );
@@ -110,10 +109,10 @@ export function DeliveryCheck({
     setResult(next);
   };
 
-  // Work out the dates straight away: for a PIN typed by hand, else the
+  // Work out the date straight away: for a PIN typed by hand, else the
   // default saved address, else the last one checked on this phone - or,
-  // with none of those, just "Ships by". Runs again when the saved
-  // addresses arrive.
+  // with none of those, ask for one. Runs again when the saved addresses
+  // arrive.
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -180,33 +179,15 @@ export function DeliveryCheck({
       ) : null}
       {result ? (
         result.pin === null ? (
-          // No PIN code yet: when it ships, and a prompt for the delivery date.
-          result.available && result.shipsBy ? (
-            <View style={styles.dates}>
-              <View style={styles.dateLine}>
-                <PackageCheck size={16} color={colors.mutedForeground} />
-                <Sans style={styles.flex1}>
-                  Ships by <Text style={styles.strong}>{result.shipsBy}</Text>
-                </Sans>
-              </View>
-              <View style={styles.dateLine}>
-                <Truck size={16} color={colors.mutedForeground} />
-                <Sans style={[styles.flex1, styles.muted]}>
-                  Enter your PIN code for the delivery date
-                </Sans>
-              </View>
-            </View>
-          ) : null
+          // No PIN code yet: a prompt for the delivery date.
+          <View style={[styles.dates, styles.dateLine]}>
+            <Truck size={16} color={colors.mutedForeground} />
+            <Sans style={[styles.flex1, styles.muted]}>
+              Enter your PIN code for the delivery date
+            </Sans>
+          </View>
         ) : result.available && result.deliveryBy ? (
           <View style={styles.dates}>
-            {result.shipsBy ? (
-              <View style={styles.dateLine}>
-                <PackageCheck size={16} color={colors.mutedForeground} />
-                <Sans style={styles.flex1}>
-                  Ships by <Text style={styles.strong}>{result.shipsBy}</Text>
-                </Sans>
-              </View>
-            ) : null}
             <View style={styles.dateLine}>
               <Truck size={16} color={colors.success} />
               <Sans style={[styles.flex1, styles.good]}>

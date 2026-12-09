@@ -836,8 +836,8 @@ export default function ProductScreen() {
             />
             <Sans style={styles.datesNote}>
               {listingMadeToOrder || sizeMadeToOrder
-                ? 'Made for you after you order - these dates include making it and our quality check.'
-                : 'These dates include our quality check before it ships to you.'}
+                ? 'Made for you after you order - this date includes making it and our quality check.'
+                : 'This date includes our quality check before it ships to you.'}
             </Sans>
           </View>
         ) : null}

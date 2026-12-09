@@ -1,20 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LEGAL_PATHS } from '@/content/legal';
-import { formatDateInWordsWithDay } from '@/lib/dates';
 import { CUSTOMER_CANCEL_WINDOW_HOURS } from '@/lib/orders';
 import { UNBOXING_RULE } from '@/lib/problemReport';
 import { returnWindowAdjective } from '@/lib/settings';
-import { useShipsBy } from '@/lib/shipsBy';
 import { CartItem } from '@/lib/stores';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 
 // Under each piece in checkout's order summary, before paying: its rules
 // (the website's CheckoutLineRules, client corrections Part 2, A23.2) -
-// "Made to Order · ships by …", "Not returnable" or "24-hour returns", and
-// "COD not available". A sold-out size made to order already has its own
-// note (made to order, no Cash on Delivery) just above, so only its ship-by
-// date and returns are added here.
+// "Made to Order", "Not returnable" or "24-hour returns", and "COD not
+// available". A sold-out size made to order already has its own note (made
+// to order, no Cash on Delivery) just above, so only its returns are added
+// here. No "ships by" date (client, 9 Dec 2026, website 1ca47a9): customers
+// see only the delivery date.
 export interface LineRules {
   madeToOrder: boolean;
   soldOutMadeToOrder: boolean;
@@ -24,28 +23,13 @@ export interface LineRules {
 }
 
 export function CheckoutLineRules({
-  item,
   rules,
 }: {
   item: CartItem;
   rules: LineRules;
 }) {
-  // When a made-to-order line ships: the same server estimate as the
-  // product page's, without a PIN code, with the customisation / sold-out
-  // days in it. Nothing until it's back.
-  const { data: shipsByDate } = useShipsBy(item.vendorId, item.productId, {
-    enabled: rules.madeToOrder || rules.soldOutMadeToOrder,
-    soldOutMadeToOrder: rules.soldOutMadeToOrder,
-    customised: !!item.customisation,
-  });
-  const shipsBy = shipsByDate
-    ? `ships by ${formatDateInWordsWithDay(shipsByDate)}`
-    : null;
   const parts = [
-    rules.soldOutMadeToOrder
-      ? shipsBy && `${shipsBy[0].toUpperCase()}${shipsBy.slice(1)}`
-      : rules.madeToOrder &&
-        ['Made to Order', shipsBy].filter(Boolean).join(' · '),
+    !rules.soldOutMadeToOrder && rules.madeToOrder && 'Made to Order',
     rules.returnable
       ? `${returnWindowAdjective(rules.returnHours)} returns`
       : 'Not returnable',
