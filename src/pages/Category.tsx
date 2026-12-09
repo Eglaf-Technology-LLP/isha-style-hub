@@ -23,7 +23,14 @@ export default function Category() {
 
   const title = search
     ? `“${search}”`
-    : category?.name ?? (params.get("sale") === "1" ? "The Sale" : params.get("sort") === "newest" ? "New In" : "Shop All");
+    : category?.name ??
+      (params.get("sale") === "1"
+        ? "The Sale"
+        : params.get("sort") === "newest"
+          ? "New In"
+          : params.get("availability") === "ready"
+            ? "Ready to Ship"
+            : "Shop All");
   const eyebrow = search ? "Search results" : category ? "Collection" : "AllBoutiqs";
   const description = search
     ? "Pieces matching your search, from every boutique."
