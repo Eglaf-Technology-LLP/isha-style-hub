@@ -141,9 +141,9 @@ const sections: LegalSection[] = [
       <>
         <QA q="When will my order arrive?">
           <p>
-            Each product page shows “Ships by” and “Delivery by” dates for your PIN code. They include the boutique’s
-            making or packing time, up to 3 working days for our quality check, and courier time. These dates are
-            estimates.
+            Each product page shows a “Delivery by” date for your PIN code, the same date the cart and checkout show. It
+            includes the boutique’s making or packing time, up to 3 working days for our quality check, and courier time.
+            It is an estimate.
           </p>
         </QA>
         <QA q="What should I check when the parcel arrives?">

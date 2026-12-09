@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Truck, CircleX, MapPin, PackageCheck } from "lucide-react";
+import { Loader2, Truck, CircleX, MapPin } from "lucide-react";
 import { useSavedAddresses } from "@/hooks/useSavedAddresses";
 import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
 import { formatDateInWordsWithDay } from "@/lib/dates";
@@ -57,21 +57,23 @@ function rememberPin(pin: string) {
 }
 
 interface EstimateResult {
-  // The PIN code it was worked out for; null = none given yet, so only
-  // "Ships by" is known.
+  // The PIN code it was worked out for; null = none given yet, so there is
+  // no date to show.
   pin: string | null;
   available: boolean;
-  shipsBy: string | null;
   deliveryBy: string | null;
 }
 
-// Real "Ships by" / "Delivery by" dates for this specific vendor+product,
-// using the same live Shiprocket serviceability check "Ship Now" uses - not a
+// The real "Delivery by" date for this specific vendor+product, using the
+// same live Shiprocket serviceability check "Ship Now" uses - not a
 // platform-wide guess. While orders go through the AllBoutiqs warehouse the
 // server adds up the whole journey (the boutique's preparation time + courier
 // to the warehouse + the warehouse's quality-check days + courier to this
-// pincode); "Ships by" is when the parcel leaves the warehouse, so it shows
-// even before a PIN code is known.
+// pincode). It is the same estimate the cart and checkout show.
+//
+// Client rule (9 Dec 2026): customers see only "Delivery by", never "Ships
+// by" (the day it leaves the warehouse), so without a PIN code there is no
+// date, only a prompt for one.
 //
 // The PIN code fills itself in: the signed-in customer's default saved
 // address, otherwise the last one checked on this device. The customer can
@@ -95,17 +97,22 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
     if (pin !== null && !isPin(pin)) return;
     lastChecked.current = `${vendorId}|${productId}|${soldOutMadeToOrder}|${customised}|${pin ?? ""}`;
     const request = ++latestRequest.current;
+    if (!pin) {
+      // Nothing to work out without a PIN code: just ask for one.
+      setChecking(false);
+      setResult({ pin: null, available: true, deliveryBy: null });
+      return;
+    }
     setChecking(true);
     setResult(null);
-    if (pin) rememberPin(pin);
+    rememberPin(pin);
     const { data, errorMessage } = await invokeEdgeFunction<{
       available: boolean;
       couriers: CourierOption[];
-      ships_by_date?: string | null;
       estimated_delivery_date?: string | null;
     }>("shiprocket-estimate-delivery", {
       vendor_id: vendorId,
-      ...(pin ? { delivery_pincode: pin } : {}),
+      delivery_pincode: pin,
       items: [
         {
           product_id: productId,
@@ -118,28 +125,22 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
     // A newer check (another PIN) has started since - its answer wins.
     if (request !== latestRequest.current) return;
     setChecking(false);
-    const shipsBy = data?.ships_by_date ? dateLabel(data.ships_by_date) : null;
-    if (!pin) {
-      setResult({ pin: null, available: !errorMessage && !!data?.available, shipsBy, deliveryBy: null });
-      return;
-    }
     if (errorMessage || !data?.available || data.couriers.length === 0) {
-      setResult({ pin, available: false, shipsBy: null, deliveryBy: null });
+      setResult({ pin, available: false, deliveryBy: null });
       return;
     }
     setResult({
       pin,
       available: true,
-      shipsBy,
       deliveryBy: data.estimated_delivery_date
         ? dateLabel(data.estimated_delivery_date)
         : earliestEtaLabel(data.couriers),
     });
   };
 
-  // Work out the dates straight away: for a PIN the customer typed on this
+  // Work out the date straight away: for a PIN the customer typed on this
   // page, else their default saved address, else the last one checked on
-  // this device - or, with none of those, just "Ships by". Runs again when
+  // this device - or, with none of those, ask for one. Runs again when
   // the saved addresses arrive (they load after sign-in) and when the
   // shopper moves to another product.
   useEffect(() => {
@@ -185,31 +186,14 @@ export function DeliveryEstimate({ vendorId, productId, soldOutMadeToOrder = fal
       )}
       {result &&
         (result.pin === null ? (
-          // No PIN code yet: when it ships, and a prompt for the delivery date.
-          result.available &&
-          result.shipsBy && (
-            <div className="space-y-1.5 text-sm">
-              <p className="flex items-center gap-2">
-                <PackageCheck className="h-4 w-4 text-muted-foreground" /> Ships by{" "}
-                <strong className="font-medium">{result.shipsBy}</strong>
-              </p>
-              <p className="flex items-center gap-2 text-muted-foreground">
-                <Truck className="h-4 w-4" /> Enter your PIN code for the delivery date
-              </p>
-            </div>
-          )
+          // No PIN code yet: a prompt for the delivery date.
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Truck className="h-4 w-4" /> Enter your PIN code for the delivery date
+          </p>
         ) : result.available && result.deliveryBy ? (
-          <div className="space-y-1.5 text-sm">
-            {result.shipsBy && (
-              <p className="flex items-center gap-2">
-                <PackageCheck className="h-4 w-4 text-muted-foreground" /> Ships by{" "}
-                <strong className="font-medium">{result.shipsBy}</strong>
-              </p>
-            )}
-            <p className="flex items-center gap-2 text-emerald-700">
-              <Truck className="h-4 w-4" /> Delivery by <strong className="font-medium">{result.deliveryBy}</strong>
-            </p>
-          </div>
+          <p className="flex items-center gap-2 text-sm text-emerald-700">
+            <Truck className="h-4 w-4" /> Delivery by <strong className="font-medium">{result.deliveryBy}</strong>
+          </p>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <CircleX className="h-4 w-4" /> Not deliverable to this pincode
