@@ -328,6 +328,9 @@ export default function ProductDetail() {
   // A customisation is chosen: its extra making days count in the delivery date.
   const isCustomised = "choice" in customised && !!customised.choice;
   const currentStock = selectedVariant?.stock ?? product?.stock_quantity ?? 0;
+  // The chosen colour / size's own SKU (client, 8 Dec 2026: a colour with
+  // its own SKU shows it when picked) - the same SKU the order line gets.
+  const productCode = selectedVariant?.sku || product?.sku || product?.id.slice(0, 8) || "";
   // "When a size sells out" (Ready to Ship): sold-out sizes made to order,
   // or left off the page - src/lib/soldOutMadeToOrder.ts.
   const soldOutSetup = readSoldOutSetup(product);
@@ -442,7 +445,7 @@ export default function ProductDetail() {
       },
       quantity,
       selectedOptions,
-      sku: product.sku || null,
+      sku: selectedVariant?.sku || product.sku || null,
       // A customised piece is its own cart line, priced with its customisation.
       ...(customisation
         ? { lineId: uuid(), customisation, basePrice: currentPrice.toString() }
@@ -936,7 +939,7 @@ export default function ProductDetail() {
                     description={product.description || undefined}
                   />
                 )}
-                <span className="text-xs text-muted-foreground">Code: {product.sku || product.id.slice(0, 8)}</span>
+                <span className="text-xs text-muted-foreground">Code: {productCode}</span>
               </div>
 
               {/* Virtual Try-On (hidden for now - src/lib/aiFeatures.ts) */}
@@ -1065,7 +1068,7 @@ export default function ProductDetail() {
                   </AccordionTrigger>
                   <AccordionContent className="pb-6">
                     <dl className="space-y-3 text-sm">
-                      <InfoRow label="Product code">{product.sku || product.id.slice(0, 8)}</InfoRow>
+                      <InfoRow label="Product code">{productCode}</InfoRow>
                       <InfoRow label="MRP">{formatINR(product.compare_at_price ?? product.price)} inclusive of all taxes</InfoRow>
                       <InfoRow label="Sold by">
                         {vendorInfo ? (
