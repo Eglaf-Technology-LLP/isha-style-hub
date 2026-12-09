@@ -276,6 +276,7 @@ function SoldOutSettings({
 }) {
   const action = form.sold_out_action || "show";
   const days = Number(form.sold_out_extra_days) || null;
+  const dispatchDays = form.prep_days.trim() !== "" ? Number(form.prep_days) || 0 : null;
   const preview =
     action === "made_to_order" && days
       ? soldOutTermsFor(
@@ -379,9 +380,9 @@ function SoldOutSettings({
           </div>
           {preview && (
             <p className="col-span-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
-              Customers see: <strong>{madeToOrderLine(preview)}</strong>
+              Customers see: <strong>{madeToOrderLine(preview, dispatchDays)}</strong>
+              {dispatchDays == null && " (on top of your store's ready-to-ship days)"}
               {form.sold_out_extra_kind === "pct" && customerPrice == null && " - pick a category and price to see the ₹"}
-              . The extra days are not shown to customers: they are added to the delivery date we show them.
             </p>
           )}
         </div>
@@ -788,7 +789,7 @@ export function ProductEditorForm({
                 <ToggleRow
                   id="pe-mto"
                   label="Made to order"
-                  description='Shows "Made to order: ships in N days" on the product page.'
+                  description='Shows "Estimated N days" (to ship) on the product page.'
                   checked={form.made_to_order}
                   // Turning it on switches Returnable and Cash on Delivery
                   // off (they stay off, locked, while it is on).

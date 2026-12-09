@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Banknote,
   ChevronRight,
+  Clock,
   Globe2,
   Minus,
   Plus,
@@ -48,6 +49,7 @@ import { StockNotificationButton } from "@/components/StockNotificationButton";
 import { VirtualTryOn } from "@/components/VirtualTryOn";
 import { AI_SIZE_FINDER_ENABLED, COMPLETE_THE_LOOK_ENABLED, VIRTUAL_TRY_ON_ENABLED } from "@/lib/aiFeatures";
 import { DeliveryEstimate } from "@/components/DeliveryEstimate";
+import { daysUntil, useShipsBy } from "@/hooks/useShipsBy";
 import {
   MADE_TO_ORDER_MAX_QUANTITY,
   readSoldOutSetup,
@@ -344,9 +346,18 @@ export default function ProductDetail() {
   const madeToOrderTerms = makesToOrder ? soldOutTermsFor(soldOutSetup, currentPrice) : null;
   const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
-  // Customers never see how many days making takes (client, 9 Dec 2026):
-  // the making, made-to-order and customisation days only move the date in
-  // the Delivery date box, which shows "Delivery by" only (no "Ships by").
+  // "Estimated N days" = the days to the day it ships (making + courier to
+  // our centre + quality check, + a chosen customisation's days). Client,
+  // 8 Dec 2026: on the product page the words "Made to order" go and the
+  // days stay, with the word "Estimated". Nothing until the date is known.
+  // The Delivery date box shows only "Delivery by" (client, 9 Dec 2026).
+  const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
+    enabled: listingMadeToOrder || madeToOrderQty > 0,
+    soldOutMadeToOrder: madeToOrderQty > 0,
+    customised: isCustomised,
+  });
+  const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
+  const estimatedDays = shipsInDays != null ? `Estimated ${shipsInDays} days` : null;
   // Stock limits the quantity of a piece that ships from stock; when the
   // boutique makes it to order, up to 10 more are made (a Made to Order
   // listing: 10).
@@ -740,9 +751,9 @@ export default function ProductDetail() {
 
               {(madeToOrder || sizeMadeToOrder || soldOut || currentStock <= 5) && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {(madeToOrder || sizeMadeToOrder) && (
+                  {(madeToOrder || sizeMadeToOrder) && estimatedDays && (
                     <span className="inline-flex items-center gap-1.5 border border-gold/40 bg-ivory px-3 py-1.5 text-[11px] uppercase tracking-[0.16em]">
-                      <Scissors className="h-3.5 w-3.5 text-gold" /> Made to order
+                      <Clock className="h-3.5 w-3.5 text-gold" /> {estimatedDays}
                     </span>
                   )}
                   {soldOut && (
@@ -821,8 +832,11 @@ export default function ProductDetail() {
                         )}
                       </li>
                       <li>
+                        {estimatedDays
+                          ? `${estimatedDays} to ship, making and our quality check included.`
+                          : `Estimated ${soldOutTerms.days} extra days to make it.`}{" "}
                         {fromStockQty > 0 && "The pieces from stock ship with them. "}
-                        The delivery date below includes the time to make it.
+                        The delivery date below includes this.
                       </li>
                       <li>Pay online - Cash on Delivery isn't available for made-to-order pieces.</li>
                       <li>
@@ -1009,9 +1023,13 @@ export default function ProductDetail() {
                         <dd className="mt-0.5 text-sm">
                           {/* The chosen size / colour's own stock, not the whole product's. */}
                           {madeToOrder
-                            ? "Made to order"
+                            ? estimatedDays
+                              ? `${estimatedDays} to ship - made after you order`
+                              : "Made after you order"
                             : sizeMadeToOrder
-                              ? `Sold out${selectedSize ? ` in size ${selectedSize}` : ""} - made to order`
+                              ? `Sold out${selectedSize ? ` in size ${selectedSize}` : ""} - made for you${
+                                  estimatedDays ? `, ${estimatedDays.toLowerCase()} to ship` : ""
+                                }`
                               : currentStock > 0
                             ? `In stock (${currentStock} available${
                                 [selectedSize, selectedColor].some(Boolean)
@@ -1035,12 +1053,6 @@ export default function ProductDetail() {
                           <dd className="mt-0.5 text-sm">
                             {sizeMadeToOrder ? "Online only for made-to-order sizes" : "Cash on Delivery available"}
                           </dd>
-                        </div>
-                      )}
-                      {madeToOrder && (
-                        <div>
-                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Made to order</dt>
-                          <dd className="mt-0.5 text-sm">Made after you order</dd>
                         </div>
                       )}
                     </dl>

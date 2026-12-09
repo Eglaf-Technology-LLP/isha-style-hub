@@ -217,10 +217,11 @@ export default function Checkout() {
   const paymentMethod: "cod" | "razorpay" = paymentChoice === "cod" ? "cod" : "razorpay";
   const [codOffProducts, setCodOffProducts] = useState<string[]>([]);
   // Each product's rules for the order summary (A23.2): Made to Order,
-  // returnable, Cash on Delivery.
+  // returnable, Cash on Delivery - and when a made-to-order line ships.
   const [productRules, setProductRules] = useState<
     Record<string, { made_to_order: boolean; is_returnable: boolean; cod_available: boolean }>
   >({});
+  const [shipsByForLine, setShipsByForLine] = useState<Record<string, string | null>>({});
   const returnHours = useReturnWindowHours();
   const [emiMethods, setEmiMethods] = useState<{
     card: boolean;
@@ -361,6 +362,38 @@ export default function Checkout() {
       });
   }, [items]);
 
+  // "Ships by" for each made-to-order line (a Made to Order listing or a
+  // sold-out size made to order): the same server estimate as the product
+  // page's, without a PIN code - when it leaves for the customer.
+  const shipsByKey = (i: CartItem) => `${i.productId}|${!!i.soldOutTerms}|${!!i.customisation}`;
+  const madeToOrderLinesKey = items
+    .filter((i) => i.vendorId && (productRules[i.productId]?.made_to_order || i.soldOutTerms))
+    .map((i) => `${i.vendorId}|${shipsByKey(i)}`)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!madeToOrderLinesKey) return;
+    let cancelled = false;
+    for (const line of [...new Set(madeToOrderLinesKey.split(","))]) {
+      const [vendorId, productId, soldOut, customised] = line.split("|");
+      invokeEdgeFunction<{ ships_by_date?: string | null }>("shiprocket-estimate-delivery", {
+        vendor_id: vendorId,
+        items: [
+          {
+            product_id: productId,
+            quantity: 1,
+            customised: customised === "true",
+            ...(soldOut === "true" ? { sold_out_made_to_order: true } : {}),
+          },
+        ],
+      }).then(({ data }) => {
+        if (!cancelled) setShipsByForLine((m) => ({ ...m, [`${productId}|${soldOut}|${customised}`]: data?.ships_by_date ?? null }));
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [madeToOrderLinesKey]);
 
   // EMI is offered only once it's switched on for our Razorpay account.
   useEffect(() => {
@@ -1921,6 +1954,7 @@ export default function Checkout() {
                             rules={{
                               madeToOrder: productRules[item.productId].made_to_order,
                               soldOutMadeToOrder: !!item.soldOutTerms,
+                              shipsBy: shipsByForLine[shipsByKey(item)],
                               // A customised piece isn't returnable (only if it arrives damaged or wrong).
                               returnable:
                                 productRules[item.productId].is_returnable &&
