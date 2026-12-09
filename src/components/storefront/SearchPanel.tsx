@@ -65,7 +65,7 @@ export function SearchPanel() {
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search for sarees, lehengas, boutiques..."
+              placeholder="Search sarees, lehengas, boutiques or SKU..."
               className="min-w-0 flex-1 bg-transparent font-serif text-2xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none md:text-3xl"
             />
             {loading && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "@/hooks/useDebounce";
+import { toStoreProducts } from "@/hooks/useStorefront";
 
 export interface SearchResult {
   id: string;
@@ -54,16 +55,19 @@ export function useGlobalSearch() {
       try {
         const searchTerm = `%${debouncedQuery}%`;
 
-        // Search products
-        const { data: products, error: productsError } = await supabase
-          .from("products")
-          .select("id, name, images, price")
-          .eq("is_active", true)
-          .eq("approval_status", "approved")
-          .or(`name.ilike.${searchTerm},description.ilike.${searchTerm}`)
-          .limit(8);
+        // Products: the same search as the results page (storefront_listing),
+        // so a product's name, description, boutique name, SKU, a colour /
+        // size's own SKU and the boutique code all find it (client, 8 Dec
+        // 2026: search by SKU and boutique code).
+        const { data: listing, error: productsError } = await supabase.rpc("storefront_listing", {
+          p_search: debouncedQuery.trim(),
+          p_limit: 8,
+          p_offset: 0,
+          p_with_facets: false,
+        });
 
         if (productsError) throw productsError;
+        const products = toStoreProducts((listing as unknown as { items: unknown } | null)?.items);
 
         // Search categories
         const { data: categories, error: categoriesError } = await supabase
@@ -78,7 +82,7 @@ export function useGlobalSearch() {
           id: p.id,
           name: p.name,
           type: "product" as const,
-          image: ((p.images as string[]) || [])[0],
+          image: p.images[0],
           price: p.price,
         }));
 
