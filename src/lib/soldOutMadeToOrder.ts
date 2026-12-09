@@ -87,11 +87,18 @@ export function soldOutChargeLabel(t: Pick<SoldOutTerms, "extra" | "pct">): stri
   return `+${formatINR(t.extra)}${t.pct ? ` (${t.pct}%)` : ""}`;
 }
 
-// The line the customer sees on the product page, cart and checkout:
-// "Made to order · +₹210 (10%)". No days (client, 9 Dec 2026): the extra
-// days only move the delivery date.
-export function madeToOrderLine(t: SoldOutTerms): string {
-  return ["Made to order", soldOutChargeLabel(t)].join(" · ");
+// Total days before it ships from the boutique: dispatch days + extra days.
+export const madeToOrderDays = (dispatchDays: number, t: Pick<SoldOutTerms, "days">) => dispatchDays + t.days;
+
+// For the boutique's product form: what the customer sees for a sold-out
+// size made to order. "+₹210 (10%) per piece · Estimated 12 days". Client,
+// 8 Dec 2026: days shown to customers carry the word "Estimated"; on the
+// product page the words "Made to order" are not shown.
+export function madeToOrderLine(t: SoldOutTerms, dispatchDays?: number | null): string {
+  return [
+    `${soldOutChargeLabel(t)} per piece`,
+    dispatchDays != null ? `Estimated ${madeToOrderDays(dispatchDays, t)} days` : `estimated ${t.days} extra days to make`,
+  ].join(" · ");
 }
 
 // For the boutique, admin and warehouse: what the order line says.

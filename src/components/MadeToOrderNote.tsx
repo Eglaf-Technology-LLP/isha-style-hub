@@ -8,8 +8,8 @@ const badge = "mr-1 inline-flex items-center gap-1 bg-gold/15 px-1.5 py-0.5 text
 // A cart / checkout line for a sold-out size the boutique makes to order.
 // fromStock / madeToOrder: the piece is partly in stock - those pieces ship
 // at the normal price and only the rest are made (lib/cartSplit.ts).
-// Customers never see the extra days (client, 9 Dec 2026): they only move
-// the delivery date.
+// Customers see the extra days as "estimated" (client, 8 Dec 2026: days
+// shown to customers carry the word "Estimated").
 export function MadeToOrderLineNote({
   terms,
   fromStock = 0,
@@ -29,7 +29,7 @@ export function MadeToOrderLineNote({
       {fromStock > 0 && madeToOrder
         ? `Only ${fromStock} in stock, so the boutique makes the other ${madeToOrder} for you`
         : "This size is sold out, so the boutique makes it for you"}{" "}
-      · {soldOutChargeLabel(terms)} per made piece · no Cash on Delivery
+      · {soldOutChargeLabel(terms)} per made piece · estimated {terms.days} extra days · no Cash on Delivery
     </p>
   );
 }
@@ -37,8 +37,9 @@ export function MadeToOrderLineNote({
 // An order line made after the order: a Made to Order listing, or a
 // sold-out size taken as made to order (with its charge and extra days).
 // forBoutique adds when to start: the customer can cancel in the first 24
-// hours, so making starts after that. The extra days show only to the
-// boutique and to staff (showDays), never to the customer.
+// hours, so making starts after that. The customer sees the extra days as
+// "estimated" (client, 8 Dec 2026); the boutique and staff (showDays) see
+// the plain number.
 export function MadeToOrderBadge({
   madeToOrder,
   soldOutTerms,
@@ -64,7 +65,7 @@ export function MadeToOrderBadge({
         <Scissors className="h-3 w-3" /> {forBoutique ? "Make this piece" : "Made to order"}
       </span>
       {terms
-        ? `No stock left in this size · ${soldOutChargeLabel(terms)} per piece${forBoutique || showDays ? ` · ${terms.days} extra days` : ""}`
+        ? `No stock left in this size · ${soldOutChargeLabel(terms)} per piece · ${forBoutique || showDays ? "" : "estimated "}${terms.days} extra days`
         : forBoutique
           ? "Made to order"
           : "Made for you after you order"}
