@@ -673,8 +673,10 @@ export function courierOrderNumber(orderId: string): string {
 // An e-way bill as Shiprocket takes it with a booking: with ewaybill_no it
 // refuses the order (422) unless ewaybill_url and ewaybill_invoice come too
 // ("The ewaybill url field is required when ewaybill no is present." - live,
-// 18 Nov 2026). url: a link to the portal's PDF; invoice: the number of the
-// document the e-way bill was made on (tax invoice or delivery challan).
+// 18 Nov 2026). url: a link to the portal's PDF; invoice: a link to the PDF
+// of the document the e-way bill was made on (tax invoice or delivery
+// challan) - not its number, which was refused with "Save Eway Bill Detail
+// Error" (Shiprocket support, 10 Dec 2026).
 export interface ShiprocketEwayBill {
   number: string;
   url: string;
