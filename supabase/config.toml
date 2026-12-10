@@ -113,3 +113,9 @@ verify_jwt = false
 # no sign-in. The link's signature (and expiry) is checked in the function.
 [functions.eway-bill-pdf]
 verify_jwt = false
+
+# Short link to the tax invoice / delivery challan PDF the e-way bill was made
+# on, for the courier (ewaybill_invoice): Shiprocket fetches it with no
+# sign-in. The link's signature (and expiry) is checked in the function.
+[functions.document-pdf]
+verify_jwt = false

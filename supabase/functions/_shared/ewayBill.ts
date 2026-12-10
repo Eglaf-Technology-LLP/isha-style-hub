@@ -4,7 +4,7 @@ import { links, notifyAllAdmins, notifyVendorMembers } from "./notify.ts";
 import { emailTemplate, sendEmail } from "./email.ts";
 import { money } from "./money.ts";
 import { formatDateTime } from "./dates.ts";
-import { ewayBillPdfLink } from "./ewayBillLink.ts";
+import { documentPdfLink, ewayBillPdfLink } from "./ewayBillLink.ts";
 import { errorMessage } from "./auth.ts";
 import { getWarehouse } from "./warehouse.ts";
 
@@ -406,10 +406,10 @@ export const ewayBillForBooking = requestEwayBill;
 
 // The e-way bill a booking sends to Shiprocket: the first of these with a
 // number, its PDF as a short signed link (_shared/ewayBillLink.ts - the bucket
-// is private; 30 days covers the pickup and the journey) and the document it
-// was made on. Shiprocket won't take the number without the PDF, so a bill
-// without one stops the booking with a message, and the admins are told to
-// attach it.
+// is private; 30 days covers the pickup and the journey) and a link to the
+// PDF of the document it was made on (document-pdf). Shiprocket won't take
+// the number without the PDF, so a bill without one stops the booking with a
+// message, and the admins are told to attach it.
 
 export async function ewayBillForShiprocket(
   supabase: SupabaseClient,
@@ -460,9 +460,22 @@ export async function ewayBillForShiprocket(
       409,
     );
   }
-  // ~135 characters instead of the storage signed link's ~430 (see
-  // ewayBillLink.ts: every booking with the long one was refused, 7 Dec 2026).
-  return { number: bill.ewb_number, url: await ewayBillPdfLink(bill.id), invoice: bill.document_number };
+  // The document it was made on, as a PDF link too - not its number, which
+  // Shiprocket refuses with "Save Eway Bill Detail Error" (its support, 10
+  // Dec 2026). Short signed links, see ewayBillLink.ts.
+  const challan = bill.document_type === "delivery_challan";
+  const documentId = challan ? bill.challan_id : bill.invoice_id;
+  if (!documentId) {
+    throw new InvoiceError(
+      `E-way bill ${bill.ewb_number} isn't linked to its ${challan ? "delivery challan" : "tax invoice"} (${bill.document_number}), and the courier needs that document with it. Ask AllBoutiqs to check it in E-way bills.`,
+      409,
+    );
+  }
+  return {
+    number: bill.ewb_number,
+    url: await ewayBillPdfLink(bill.id),
+    invoice: await documentPdfLink(challan ? "challan" : "invoice", documentId),
+  };
 }
 
 // The booking that used it - a later booking of this movement needs a new one.
