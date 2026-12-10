@@ -660,12 +660,6 @@ export default function SellWithUs() {
             >
               Start your application <ArrowRight className="h-4 w-4" />
             </button>
-            <Link
-              to="/vendor"
-              className="inline-flex h-12 items-center border border-ivory/40 px-8 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory transition-colors hover:border-ivory"
-            >
-              Boutique login
-            </Link>
           </div>
         </div>
       </section>
