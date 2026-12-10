@@ -135,6 +135,23 @@ export function parseImportRows(
     };
   }
 
+  // Neither the listing sheet (not recognised before this) nor a Table
+  // export: one message for the file, not "Product Handle is required" on
+  // every row.
+  if (rows.length > 0 && !(PRODUCT_COLUMNS.handle in rows[0])) {
+    return {
+      groups: [],
+      errors: [
+        {
+          handle: "(file)",
+          rowNumber: 1,
+          message:
+            'This file is not recognised. To add products, upload the AllBoutiqs listing sheet (Excel or CSV) with its header row (Sr, Listing type, SKU, Category...) unchanged. To update products by SKU, upload a Table export - its row 1 has a "Product Handle" column.',
+        },
+      ],
+    };
+  }
+
   rows.forEach((row, i) => {
     const rowNumber = i + 2; // header is row 1
     const handle = row[PRODUCT_COLUMNS.handle]?.trim();

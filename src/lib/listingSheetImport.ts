@@ -191,8 +191,10 @@ interface SheetRow {
 
 export const EMPTY: CellValue = { raw: null, text: "" };
 
+// "?" is what ▼ and ₹ become in a CSV Excel saves as plain "CSV (Comma
+// delimited)" (Windows-1252) - no header has a "?" of its own.
 export const headerKey = (text: string) =>
-  text.replace(/[*▼₹]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  text.replace(/[*▼₹?]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 export const headerLabel = (text: string) => text.replace(/[*▼]/g, " ").replace(/\s+/g, " ").trim();
 export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 // For matching names: case, spacing and dash style don't matter.

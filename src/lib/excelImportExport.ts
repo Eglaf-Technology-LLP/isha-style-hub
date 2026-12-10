@@ -18,7 +18,32 @@ export async function parseWorkbook(file: File): Promise<Record<string, string>[
 // product listing sheet: its header isn't on row 1, and it has helper tabs).
 export async function readWorkbook(file: File): Promise<import("xlsx").WorkBook> {
   const XLSX = await loadXlsx();
-  return XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (isTextFile(file, bytes)) return XLSX.read(decodeText(bytes), { type: "string" });
+  return XLSX.read(bytes, { type: "array" });
+}
+
+// A CSV is decoded here, not by SheetJS: without a BOM it reads the bytes as
+// Latin-1, which garbles ₹ ▼ ✓ in the UTF-8 files Google Sheets, WPS, Numbers
+// and phones save (10 Dec 2026: a listing sheet CSV was not recognised).
+// A real spreadsheet only named .csv (zip = .xlsx/.ods, OLE = .xls) is not.
+function isTextFile(file: File, bytes: Uint8Array): boolean {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return false;
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) return false;
+  return /\.(csv|tsv|txt)$/i.test(file.name) || /^text\/(csv|tab-separated-values)/i.test(file.type);
+}
+
+// UTF-8 (with or without BOM), UTF-16 (Excel's "Unicode Text"), else
+// Windows-1252 (Excel's plain "CSV (Comma delimited)"; ₹ ▼ ✓ are already
+// "?" in such a file).
+function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
 // First sheet as rows keyed by the row-1 headers - see parseWorkbook.

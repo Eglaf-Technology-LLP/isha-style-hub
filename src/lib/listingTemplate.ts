@@ -4,6 +4,9 @@
 // the original file - SheetJS can't write them, so boxes are filled by
 // editing the sheet's XML inside the file. Read back by listingSheetV12.ts;
 // products are written into it by listingSheetExport.ts.
+import type { WorkBook } from "xlsx";
+import { findListingSheet } from "@/lib/listingSheetImport";
+
 export const LISTING_TEMPLATE_URL = "/templates/allboutiqs-product-listing-v12.xlsx";
 
 // "Product Listing" is the template's first sheet.
@@ -118,6 +121,30 @@ export async function fetchListingTemplate(): Promise<Uint8Array> {
   const res = await fetch(LISTING_TEMPLATE_URL);
   if (!res.ok) throw new Error("Could not download the listing sheet");
   return new Uint8Array(await res.arrayBuffer());
+}
+
+// A CSV of the sheet holds only its Product Listing tab. The category table
+// an empty box falls back to (Size range, Pack contains, Pieces, the courier
+// floor) is in the hidden Lists tab, so it is taken from the AllBoutiqs sheet
+// itself: without it an empty Size range would upload a Made to Order
+// product with no sizes.
+export async function addListingHelperTabs(workbook: WorkBook): Promise<WorkBook> {
+  if (workbook.SheetNames.length > 1) return workbook;
+  let bytes: Uint8Array;
+  try {
+    bytes = await fetchListingTemplate();
+  } catch {
+    throw new Error("Could not load the AllBoutiqs category list a CSV needs - check the internet and upload again");
+  }
+  const XLSX = await import("xlsx");
+  const template = XLSX.read(bytes, { type: "array" });
+  const listing = findListingSheet(template)?.name;
+  for (const name of template.SheetNames) {
+    if (name === listing || workbook.Sheets[name]) continue;
+    workbook.SheetNames.push(name);
+    workbook.Sheets[name] = template.Sheets[name];
+  }
+  return workbook;
 }
 
 function saveFile(bytes: Uint8Array, filename: string) {
