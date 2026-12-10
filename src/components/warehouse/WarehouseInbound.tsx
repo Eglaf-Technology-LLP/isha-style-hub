@@ -73,29 +73,19 @@ const IncomingNote = ({ text }: { text: string }) => (
   <span className="block text-xs text-muted-foreground max-w-[200px]">{text}</span>
 );
 
-// Receive on Incoming (client, 10 Dec 2026): warehouse staff receive a parcel
-// only once the courier says it was delivered. A normal parcel then moves to
-// Receive & inspect by itself and is confirmed there; a cancelled order's
-// parcel stays on this tab (courier-tracking-webhook doesn't move it), so its
-// Receive shows here once delivered. Admins keep Receive on every booked
-// parcel, for when a courier update is late or missing.
-// A replacement not yet delivered has no Receive for anyone (client, 3 Dec
-// 2026): the rejected item may still be on the shelf, and receiving it by
-// mistake held B5DC5484 at the warehouse with the boutique's new piece still
-// on its way.
-function IncomingAction({ vo, isAdmin, onDone }: { vo: WhVendorOrder; isAdmin: boolean; onDone: () => void }) {
+// Receive on Incoming (client, 10 Dec 2026): nobody, admins included,
+// receives a parcel here until the courier says it was delivered. A normal
+// parcel then moves to Receive & inspect by itself and is confirmed there; a
+// cancelled order's parcel stays on this tab (courier-tracking-webhook doesn't
+// move it), so its Receive shows here once delivered.
+// The same goes for a replacement (client, 3 Dec 2026): the rejected item may
+// still be on the shelf, and receiving it by mistake held B5DC5484 at the
+// warehouse with the boutique's new piece still on its way.
+function IncomingAction({ vo, onDone }: { vo: WhVendorOrder; onDone: () => void }) {
   if (!vo.inbound || vo.inbound.status === "cancelled") return null;
   if (vo.inbound.status === "delivered") return <ReceiveButton vo={vo} onDone={onDone} />;
   if (vo.replacement) {
     return <IncomingNote text="Replacement on its way - it moves to Receive & inspect when the courier delivers it" />;
-  }
-  if (isAdmin) {
-    return (
-      <div className="space-y-1">
-        <ReceiveButton vo={vo} onDone={onDone} />
-        <IncomingNote text="Admin only - use it if the parcel is here but the courier hasn't marked it delivered" />
-      </div>
-    );
   }
   return (
     <IncomingNote
@@ -110,7 +100,7 @@ function IncomingAction({ vo, isAdmin, onDone }: { vo: WhVendorOrder; isAdmin: b
 
 // Boutique parcels really on their way to the warehouse (courier booked) -
 // tabRows.ts.
-export function IncomingTab({ data, timing, isAdmin }: WarehouseViewProps) {
+export function IncomingTab({ data, timing }: WarehouseViewProps) {
   const today = istToday();
   const rows = incomingRows(data);
 
@@ -185,7 +175,7 @@ export function IncomingTab({ data, timing, isAdmin }: WarehouseViewProps) {
                       </TableCell>
                       <RecordDateCells created={vo.created_at} updated={vo.updated_at} />
                       <TableCell>
-                        <IncomingAction vo={vo} isAdmin={isAdmin} onDone={data.refetch} />
+                        <IncomingAction vo={vo} onDone={data.refetch} />
                       </TableCell>
                     </TableRow>
                   );
