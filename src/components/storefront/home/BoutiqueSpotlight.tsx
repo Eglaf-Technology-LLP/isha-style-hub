@@ -6,14 +6,12 @@ import { SmartImage } from "../SmartImage";
 import { BrandPlaceholder } from "../BrandPlaceholder";
 import { Rail } from "../Rail";
 
-// The card's picture (client, 8 Dec 2026: blurred on laptops). The card is
-// portrait, so the phone banner (about 1080 x 720) fills it, taken from its
-// full-size copy. The wide desktop banner (about 2400 x 600) is only a
-// fallback, from its 1600px copy: its 720px copy is just 180px tall and was
-// blown up about 3 times. A product photo comes last.
+// The card's picture (client, 10 Dec 2026): the boutique's phone banner
+// (about 1080 x 720), from its full-size copy so it is sharp on laptops too;
+// without one, the newest product photo as before. The wide desktop banner
+// (about 2400 x 600) is never used here: the portrait card crops it badly.
 function cardPicture(boutique: StoreBoutique, cover: string | null): { src: string | null; width: number } {
   if (boutique.mobile_banner_url) return { src: boutique.mobile_banner_url, width: 1080 };
-  if (boutique.banner_url) return { src: boutique.banner_url, width: 1600 };
   return { src: cover, width: 700 };
 }
 
