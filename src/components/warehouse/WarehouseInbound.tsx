@@ -69,9 +69,48 @@ function ReceiveButton({ vo, onDone, label = "Receive" }: { vo: WhVendorOrder; o
   );
 }
 
+const IncomingNote = ({ text }: { text: string }) => (
+  <span className="block text-xs text-muted-foreground max-w-[200px]">{text}</span>
+);
+
+// Receive on Incoming (client, 10 Dec 2026): warehouse staff receive a parcel
+// only once the courier says it was delivered. A normal parcel then moves to
+// Receive & inspect by itself and is confirmed there; a cancelled order's
+// parcel stays on this tab (courier-tracking-webhook doesn't move it), so its
+// Receive shows here once delivered. Admins keep Receive on every booked
+// parcel, for when a courier update is late or missing.
+// A replacement not yet delivered has no Receive for anyone (client, 3 Dec
+// 2026): the rejected item may still be on the shelf, and receiving it by
+// mistake held B5DC5484 at the warehouse with the boutique's new piece still
+// on its way.
+function IncomingAction({ vo, isAdmin, onDone }: { vo: WhVendorOrder; isAdmin: boolean; onDone: () => void }) {
+  if (!vo.inbound || vo.inbound.status === "cancelled") return null;
+  if (vo.inbound.status === "delivered") return <ReceiveButton vo={vo} onDone={onDone} />;
+  if (vo.replacement) {
+    return <IncomingNote text="Replacement on its way - it moves to Receive & inspect when the courier delivers it" />;
+  }
+  if (isAdmin) {
+    return (
+      <div className="space-y-1">
+        <ReceiveButton vo={vo} onDone={onDone} />
+        <IncomingNote text="Admin only - use it if the parcel is here but the courier hasn't marked it delivered" />
+      </div>
+    );
+  }
+  return (
+    <IncomingNote
+      text={
+        vo.status === "cancelled"
+          ? "Order cancelled - Receive shows here when the courier delivers it, then it goes back to the boutique"
+          : "On its way - it moves to Receive & inspect when the courier delivers it"
+      }
+    />
+  );
+}
+
 // Boutique parcels really on their way to the warehouse (courier booked) -
 // tabRows.ts.
-export function IncomingTab({ data, timing }: WarehouseViewProps) {
+export function IncomingTab({ data, timing, isAdmin }: WarehouseViewProps) {
   const today = istToday();
   const rows = incomingRows(data);
 
@@ -146,18 +185,7 @@ export function IncomingTab({ data, timing }: WarehouseViewProps) {
                       </TableCell>
                       <RecordDateCells created={vo.created_at} updated={vo.updated_at} />
                       <TableCell>
-                        {/* A replacement has no Receive here (client, 3 Dec 2026): the
-                            rejected item may still be on the shelf, and receiving it by
-                            mistake held B5DC5484 at the warehouse with the boutique's
-                            new piece still on its way. When the courier delivers the
-                            replacement it moves to Receive & inspect by itself. */}
-                        {booked && vo.replacement && vo.inbound?.status !== "delivered" ? (
-                          <span className="block text-xs text-muted-foreground max-w-[200px]">
-                            Replacement on its way - it moves to Receive &amp; inspect when the courier delivers it
-                          </span>
-                        ) : (
-                          booked && <ReceiveButton vo={vo} onDone={data.refetch} />
-                        )}
+                        <IncomingAction vo={vo} isAdmin={isAdmin} onDone={data.refetch} />
                       </TableCell>
                     </TableRow>
                   );
