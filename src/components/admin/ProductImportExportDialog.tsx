@@ -20,7 +20,7 @@ import { readWorkbook, workbookRows, buildWorkbook } from "@/lib/excelImportExpo
 import { parseImportRows, productsToRows, ImportRowError, ImportExportProduct } from "@/lib/productImportExport";
 import { isListingWorkbook, listingBoutiqueCode, parseListingWorkbook } from "@/lib/listingSheetImport";
 import { isListingV12, parseListingV12 } from "@/lib/listingSheetV12";
-import { downloadFilledListing, downloadListingTemplate, fetchListingTemplate } from "@/lib/listingTemplate";
+import { addListingHelperTabs, downloadFilledListing, downloadListingTemplate, fetchListingTemplate } from "@/lib/listingTemplate";
 import { listingExportRows, readListingLayout, type ListingExportProduct } from "@/lib/listingSheetExport";
 import { VENDOR_PRODUCT_COLUMNS } from "@/lib/vendorProduct";
 import { loadCategoryGstRules } from "@/lib/gst";
@@ -268,7 +268,7 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
     try {
       const workbook = await readWorkbook(file);
       if (isListingWorkbook(workbook)) {
-        await importListingSheet(workbook);
+        await importListingSheet(await addListingHelperTabs(workbook));
         return;
       }
 
@@ -388,7 +388,7 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx"
+                accept=".xlsx,.csv"
                 className="hidden"
                 onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
               />
@@ -398,7 +398,7 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
                 className="w-full gap-2"
               >
                 {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                Import from Excel
+                Import from Excel or CSV
               </Button>
               {progress && <p className="mt-1.5 text-xs text-muted-foreground">{progress}</p>}
             </div>
