@@ -370,7 +370,9 @@ export function OrderManagement({ isAdmin }: OrderManagementProps) {
                   const parts = orderParts(order);
                   return (
                   <TableRow key={order.id} data-focus-id={order.id}>
-                    <TableCell className="text-sm text-muted-foreground">{(page - 1) * pageSize + idx + 1}</TableCell>
+                    {/* Newest first, so counted from the bottom of the list:
+                        the oldest order is 1 (client, 10 Dec 2026). */}
+                    <TableCell className="text-sm text-muted-foreground">{totalItems - ((page - 1) * pageSize + idx)}</TableCell>
                     <TableCell className="whitespace-nowrap font-mono text-sm">{orderRef(order.id)}</TableCell>
                     <TableCell className="text-sm">
                       {formatDate(new Date(order.created_at))}

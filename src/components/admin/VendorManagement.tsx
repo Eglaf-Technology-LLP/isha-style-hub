@@ -12,7 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Loader2, CheckCircle2, XCircle, Ban, ShieldCheck, Eye, Truck, BadgeCheck, Sparkles } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Ban, ShieldCheck, Eye, Truck, BadgeCheck, Sparkles, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { VerifiedBoutiqueBadge } from "@/components/VerifiedBoutiqueBadge";
 import { FoundingBoutiqueBadge } from "@/components/FoundingBoutiqueBadge";
 import { FoundingBoutiqueDialog } from "./FoundingBoutiqueDialog";
@@ -43,6 +44,15 @@ export function VendorManagement() {
   const { period: foundingPeriod } = useFoundingPeriod();
   const today = todayIst();
   const [gradeByVendor, setGradeByVendor] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+
+  // Search by boutique name or boutique code (client, 10 Dec 2026).
+  const query = search.trim().toLowerCase();
+  const shownVendors = query
+    ? vendors.filter(
+        (v) => v.name.toLowerCase().includes(query) || (v.boutique_code ?? "").toLowerCase().includes(query),
+      )
+    : vendors;
 
   useEffect(() => {
     fetchVendors();
@@ -158,9 +168,21 @@ export function VendorManagement() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <CardTitle>Vendor applications & stores</CardTitle>
-        <VendorImportExportDialog vendors={vendors} onImported={fetchVendors} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-64">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name or code"
+              aria-label="Search vendors by name or boutique code"
+              className="h-9 pl-8"
+            />
+          </div>
+          <VendorImportExportDialog vendors={vendors} onImported={fetchVendors} />
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -169,6 +191,8 @@ export function VendorManagement() {
           </div>
         ) : vendors.length === 0 ? (
           <p className="text-center text-muted-foreground py-8">No vendors yet.</p>
+        ) : shownVendors.length === 0 ? (
+          <p className="text-center text-muted-foreground py-8">No vendor matches "{search.trim()}".</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -188,9 +212,12 @@ export function VendorManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {vendors.map((v, idx) => (
+                {shownVendors.map((v, idx) => (
                   <TableRow key={v.id}>
-                    <TableCell className="text-sm text-muted-foreground">{idx + 1}</TableCell>
+                    {/* Newest first, so counted from the bottom: the oldest
+                        vendor is 1, the newest has the highest number
+                        (client, 10 Dec 2026). */}
+                    <TableCell className="text-sm text-muted-foreground">{shownVendors.length - idx}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{v.name}</span>
