@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Image, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useGo } from '@/navigation';
-import { RotateCcw, ShieldCheck, Truck } from 'lucide-react-native';
 import {
   RefreshControl,
   ScrollView,
@@ -169,20 +168,8 @@ export default function Home() {
 
         <FlashSales />
 
-        {/* Promise strip */}
-        <View style={styles.promises}>
-          {[
-            { icon: Truck, text: 'Free Delivery' },
-            { icon: ShieldCheck, text: 'Quality checked' },
-            { icon: RotateCcw, text: 'Easy returns' },
-          ].map(({ icon: Icon, text }) => (
-            <View key={text} style={styles.promise}>
-              <Icon size={18} color={colors.gold} strokeWidth={1.6} />
-              <Text style={styles.promiseText}>{text}</Text>
-            </View>
-          ))}
-        </View>
-
+        {/* No small promise strip here: the website has none (its promises
+            are the "The AllBoutiqs promise" band further down). */}
         <ProductRail
           eyebrowText="Just landed"
           title="New"
@@ -298,20 +285,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: colors.foreground,
     maxWidth: 70,
-  },
-  promises: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 14,
-    backgroundColor: colors.ivory,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  promise: { alignItems: 'center', gap: 4 },
-  promiseText: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    color: colors.mutedForeground,
   },
   // The website's four budget buckets, two per row.
   budgets: {
