@@ -9,7 +9,15 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Path,
+  Pattern,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { tap } from '@/lib/haptics';
 import { colors, eyebrow, fonts } from '@/theme';
 
@@ -113,10 +121,14 @@ export function Button({
 // The website's "pattern-jaal-dark" (src/index.css): a faint gold jaal
 // (lattice of petals) repeated every 56px, for the deep maroon bands. Put it
 // first inside a band, so the band's content sits on top of it.
+//
+// `fade`: the pattern shows in the middle and melts into the maroon towards
+// the edges, as on the website's banner slide without a photo (its radial
+// gradient: clear at the centre, maroon from 75% out to the far corners).
 const JAAL =
   'M28 4c6 8 6 16 0 24c-6-8-6-16 0-24zM28 28c6 8 6 16 0 24c-6-8-6-16 0-24zM4 28c8-6 16-6 24 0c-8 6-16 6-24 0zM28 28c8-6 16-6 24 0c-8 6-16 6-24 0z';
 
-export function JaalPattern() {
+export function JaalPattern({ fade }: { fade?: boolean }) {
   return (
     <Svg
       style={StyleSheet.absoluteFill}
@@ -142,13 +154,23 @@ export function JaalPattern() {
             strokeWidth={1}
           />
         </Pattern>
+        {fade ? (
+          // CSS "ellipse at center" reaches the far corners: a radius of
+          // half the box times the square root of 2.
+          <RadialGradient id="jaal-fade" cx="50%" cy="50%" r="70.7%">
+            <Stop offset="0" stopColor={colors.maroonDeep} stopOpacity={0} />
+            <Stop offset="0.75" stopColor={colors.maroonDeep} stopOpacity={1} />
+          </RadialGradient>
+        ) : null}
       </Defs>
       <Rect width="100%" height="100%" fill="url(#jaal)" />
+      {fade ? <Rect width="100%" height="100%" fill="url(#jaal-fade)" /> : null}
     </Svg>
   );
 }
 
 // The website's BrandPlaceholder: ivory, fine gold frame, a serif initial.
+// Dark: deep maroon with the gold jaal, as the website's dark tone.
 export function Placeholder({
   label,
   dark,
@@ -166,6 +188,7 @@ export function Placeholder({
         style,
       ]}
     >
+      {dark ? <JaalPattern /> : null}
       <View
         style={[s.placeholderFrame, dark && { borderColor: colors.goldSoft }]}
       />

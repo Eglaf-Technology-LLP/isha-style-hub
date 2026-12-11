@@ -28,7 +28,7 @@ import {
 import { useHeroSlides } from '@/lib/catalog';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
-import { Eyebrow, Touch } from './ui';
+import { Eyebrow, JaalPattern, Touch } from './ui';
 
 // Home page banner (the website's HeroCarousel): slides from Admin > Home
 // Banner that move on by themselves (not while touched), with a story-style
@@ -293,7 +293,12 @@ function Slide({
           ) : null}
         </>
       ) : (
-        <View style={styles.frame} />
+        // No photo: the website's maroon design, its gold jaal fading out
+        // towards the edges.
+        <>
+          <JaalPattern fade />
+          <View style={styles.frame} />
+        </>
       )}
 
       {hasText ? (
