@@ -21,26 +21,9 @@ import { savePendingConsent, type ConsentKind } from "@/lib/consent";
 
 const CODE_LENGTH = 6;
 const PHONE_RESEND_SECONDS = 60;
-const METHOD_KEY = "allboutiqs:signin-method";
 
 type Tab = "signin" | "signup";
 type Method = "code" | "password";
-
-function rememberedMethod(): Method {
-  try {
-    return localStorage.getItem(METHOD_KEY) === "password" ? "password" : "code";
-  } catch {
-    return "code";
-  }
-}
-
-function rememberMethod(method: Method) {
-  try {
-    localStorage.setItem(METHOD_KEY, method);
-  } catch {
-    // private mode - the default (code) is fine
-  }
-}
 
 const shown = (id: Identifier) => (id.kind === "phone" ? formatPhone(id.value) : id.value);
 
@@ -77,7 +60,9 @@ export function InlineSignInForm({
   const store = variant === "store";
   const [tab, setTab] = useState<Tab>("signin");
   const [view, setView] = useState<"form" | "reset" | "code">("form");
-  const [method, setMethod] = useState<Method>(rememberedMethod);
+  // Always starts on One-time code; Password only when the person picks it.
+  // (No longer remembers the last method used: client, 11 Dec 2026.)
+  const [method, setMethod] = useState<Method>("code");
   const [identifier, setIdentifier] = useState("");
   const [password, setPasswordText] = useState("");
   const [target, setTarget] = useState<Identifier | null>(null);
@@ -157,7 +142,6 @@ export function InlineSignInForm({
       const { error } = await signInWithPassword(parsed, password);
       setBusy(false);
       if (error) return setError(error);
-      rememberMethod("password");
       toast.success("You're signed in");
       return;
     }
@@ -205,7 +189,6 @@ export function InlineSignInForm({
     let passwordError: string | null = null;
     if (pendingPassword) passwordError = (await setPassword(pendingPassword)).error;
     setVerifying(false);
-    rememberMethod(pendingPassword && !passwordError ? "password" : "code");
 
     if (passwordError) {
       toast.error("You're signed in, but your password wasn't saved", {
