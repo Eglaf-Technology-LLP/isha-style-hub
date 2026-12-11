@@ -5,7 +5,7 @@ import type { ListingCells } from "@/lib/listingTemplate";
 // A boutique's products -> rows of the AllBoutiqs listing sheet v12 (the
 // sheet listingSheetV12.ts reads), so the export looks like what the
 // boutique filled in: one row per colour (1, then 1A, 1B... under it), stock
-// per size for Ready to Ship, Size range for Made to Order, MRP + Discount %,
+// per size for Ready to Ship, Size range (+ any stock) for Made to Order, MRP + Discount %,
 // the extra charge for bigger sizes, and the product's details in their own
 // boxes. Boxes the sheet works out itself (HSN, GST, selling price, Status)
 // are left to its formulas.
@@ -297,8 +297,15 @@ export function listingExportRows(
         }
         if (!sized.length) stock[FREE_SIZE] = Math.max(0, Number(p.stock_quantity ?? 0));
         for (const [size, n] of Object.entries(stock)) if (sizeCols[size]) row[sizeCols[size]] = n;
-      } else if (isMain || sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))) !== sizeRangeText(main.sized.flatMap((s) => (s.size ? [s.size] : [])))) {
-        set("sizeRange", sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))));
+      } else {
+        if (isMain || sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))) !== sizeRangeText(main.sized.flatMap((s) => (s.size ? [s.size] : [])))) {
+          set("sizeRange", sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))));
+        }
+        // Pieces already made (client, 11 Dec 2026): only sizes that have some.
+        for (const s of sized) {
+          const n = Math.max(0, Number(s.v.stock ?? 0));
+          if (s.size && n > 0 && sizeCols[s.size]) row[sizeCols[s.size]] = (Number(row[sizeCols[s.size]]) || 0) + n;
+        }
       }
 
       // Price: the main row's MRP + Discount %; a colour at another price has its own.
