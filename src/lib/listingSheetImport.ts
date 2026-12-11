@@ -643,18 +643,29 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
     // "When a size sells out" (Ready to Ship; 3.2.4 and the Part 4 list):
     // Make to order (extra ₹ or % + extra days) or Hide that size. Empty =
     // the size shows as sold out.
+    // Listing type "Made to Order" (client, 11 Dec 2026): the product form's
+    // Made to order switch is hidden, so the sheet never makes a Made to
+    // Order listing. Such a row goes in as Ready to Ship with When sold out
+    // = Make to order (its stock first, then made to order).
     let soldOut: Pick<
       ProductFormData,
       "sold_out_action" | "sold_out_extra_amount" | "sold_out_extra_pct" | "sold_out_extra_days"
     > | null = null;
-    if (listingType === "rts" && hasDetail("when sold out")) {
+    if (listingType === "mto" && !hasDetail("when sold out")) {
+      problem(main, "Made to Order needs the When sold out, Extra and Extra days boxes - use the latest listing sheet");
+    }
+    if (listingType && hasDetail("when sold out")) {
       const whenText = oneLine(detailCell(main, "when sold out").text);
       const none = { sold_out_extra_amount: null, sold_out_extra_pct: null, sold_out_extra_days: null };
-      if (!whenText || NOT_NEEDED_RE.test(whenText)) {
+      const blank = !whenText || NOT_NEEDED_RE.test(whenText);
+      const makes = /make|made|order/i.test(whenText);
+      if (listingType === "mto" && !blank && (sizeHidden || !makes)) {
+        problem(main, `Made to Order: When sold out must be Make to order or empty (found "${whenText}") - or pick Ready to Ship`);
+      } else if (blank && listingType === "rts") {
         soldOut = { sold_out_action: null, ...none };
-      } else if (sizeHidden) {
+      } else if (sizeHidden && listingType === "rts") {
         soldOut = { sold_out_action: "hide", ...none };
-      } else if (/make|made|order/i.test(whenText)) {
+      } else if (makes || listingType === "mto") {
         const extraText = oneLine(detailCell(main, "extra when made to order").text);
         let amount: number | null = null;
         let pct: number | null = null;
@@ -672,7 +683,12 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
         const daysText = oneLine(detailCell(main, "extra days when made to order").text);
         const days = Number(daysText.replace(/\s*days?$/i, ""));
         if (!daysText || NOT_NEEDED_RE.test(daysText)) {
-          problem(main, "Extra days when made to order is empty (When sold out is Make to order)");
+          problem(
+            main,
+            listingType === "mto"
+              ? "Extra days when made to order is empty - Made to Order goes in as When sold out = Make to order: fill the days to make a piece after the stock ends"
+              : "Extra days when made to order is empty (When sold out is Make to order)",
+          );
         } else if (OTHER_RE.test(daysText)) {
           problem(main, 'Extra days when made to order is "Other - write in Note" - pick a number of days from the list');
         } else if (!Number.isInteger(days) || days < 1 || days > 90) {
@@ -928,7 +944,9 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
       is_returnable: ("value" in returnable ? returnable.value : null) ?? true,
       cod_available: ("value" in cod ? cod.value : null) ?? true,
       prep_days: prepDays,
-      made_to_order: listingType === "mto",
+      // Never a Made to Order listing: "Made to Order" rows are Make to order
+      // when sold out (soldOut, above).
+      made_to_order: false,
       ...(soldOut ?? {}),
       // "No AI" is saved. The two AI options need an original photo, which
       // a sheet can't carry (products_ai_original_photo_required): left

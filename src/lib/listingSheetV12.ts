@@ -613,16 +613,24 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
     }
 
     // When a size sells out (Ready to Ship): Make to order or Hide that size.
+    // Listing type "Made to Order" (client, 11 Dec 2026): the product form's
+    // Made to order switch is hidden, so the sheet never makes a Made to
+    // Order listing (made_to_order). Such a row goes in as Ready to Ship with
+    // When sold out = Make to order: its stock ships first, and a size with
+    // none left is made to order with the Extra ₹ and Extra days.
     let soldOut: Pick<ProductFormData, "sold_out_action" | "sold_out_extra_amount" | "sold_out_extra_pct" | "sold_out_extra_days"> = {
       sold_out_action: null,
       sold_out_extra_amount: null,
       sold_out_extra_pct: null,
       sold_out_extra_days: null,
     };
-    if (listingType === "rts") {
+    if (listingType) {
       const when = txt(main, "soldOut");
-      if (/hide/i.test(when)) soldOut = { ...soldOut, sold_out_action: "hide" };
-      else if (/make|made|order/i.test(when)) {
+      const makes = /make|made|order/i.test(when);
+      if (listingType === "mto" && when && !makes) {
+        problem(main, `Made to Order: When sold out must be Make to order or empty (found "${when}") - or pick Ready to Ship`);
+      } else if (listingType === "rts" && /hide/i.test(when)) soldOut = { ...soldOut, sold_out_action: "hide" };
+      else if (makes || listingType === "mto") {
         const amount = parseNumber(get(main, "soldOutRs"));
         const amountValue = parsedValue(amount) ?? 0;
         const extraDays = parseNumber(get(main, "soldOutDays"));
@@ -631,7 +639,12 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
           problem(main, `Extra ₹ when made to order must be whole rupees from 0 to 50,000 (found "${txt(main, "soldOutRs")}")`);
         }
         if ("error" in extraDays || extraDaysValue === null) {
-          problem(main, "Extra days when made to order is empty (When sold out is Make to order)");
+          problem(
+            main,
+            listingType === "mto"
+              ? "Extra days when made to order is empty - Made to Order goes in as When sold out = Make to order: fill the days to make a piece after the stock ends"
+              : "Extra days when made to order is empty (When sold out is Make to order)",
+          );
         } else if (!Number.isInteger(extraDaysValue) || extraDaysValue < 1 || extraDaysValue > 90) {
           problem(main, `Extra days when made to order must be a whole number from 1 to 90 (found "${txt(main, "soldOutDays")}")`);
         }
@@ -816,9 +829,9 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
           if (!expanded) problem(row, `Size range "${rangeText}" is not understood - use e.g. "XS to XXL" or "Free Size"`);
           else sizes.push(...expanded.map((size) => ({ size, stock: 0 })));
         }
-        // Pieces already made (client, 11 Dec 2026): Made to Order keeps
-        // stock too - the size boxes go on those sizes, and a size with stock
-        // outside the Size range is added.
+        // Pieces already made (client, 11 Dec 2026): the size boxes go on
+        // those sizes, and a size with stock outside the Size range is added.
+        // A size at 0 stays: it is made to order (When sold out, above).
         madeToOrderStock(row, sizes, problem);
         if (big && SIZE_ORDER.slice(big.from, big.to + 1).some((size) => !sizes.some((s) => s.size === size))) {
           problem(row, "Extra charge size is not in your Size range - change Size range or Extra charge for sizes");
@@ -968,7 +981,9 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       is_returnable: returnable,
       cod_available: cod,
       prep_days: prepDays,
-      made_to_order: listingType === "mto",
+      // Never a Made to Order listing: "Made to Order" rows are Make to order
+      // when sold out (soldOut, above).
+      made_to_order: false,
       ...soldOut,
       // "No AI" is saved. The two AI options need an original photo, which
       // a sheet can't carry (products_ai_original_photo_required): left
