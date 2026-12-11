@@ -43,11 +43,6 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 
 type MenuKey = string | null;
 
-// "Ready to Ship" in the header is a filter, not a category (client, 8 Dec
-// 2026): pieces that are not made to order and are in stock, from every
-// category, so each keeps its own category and HSN / GST.
-const READY_TO_SHIP_PATH = "/category/all?availability=ready&stock=1";
-
 // variant "seller": the slim header for someone registering as a seller -
 // logo, seller help and their account only (no search, shop menus, bag or
 // wishlist).
@@ -375,7 +370,6 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
               {categories
                 .slice(0, HEADER_CATEGORY_LIMIT)
                 .map((c) => navLink(`cat:${c.id}`, c.name, `/category/${c.slug}`, { mega: CATEGORY_HOVER_MENUS_ENABLED }))}
-              {navLink("ready", "Ready to Ship", READY_TO_SHIP_PATH)}
               {liveBoutiques.length > 0 && navLink("boutiques", "Boutiques", "/boutiques", { mega: true })}
               {NEW_IN_AND_SALE_LINKS_ENABLED && hasSale && navLink("sale", "Sale", "/category/all?sale=1", { highlight: true })}
             </ul>
@@ -433,7 +427,6 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
               {categories.map((c) => (
                 <MobileLink key={c.id} to={`/category/${c.slug}`} label={c.name} />
               ))}
-              <MobileLink to={READY_TO_SHIP_PATH} label="Ready to Ship" />
               <MobileLink to="/category/all" label="Shop all" />
               {NEW_IN_AND_SALE_LINKS_ENABLED && hasSale && <MobileLink to="/category/all?sale=1" label="Sale" highlight />}
             </ul>
