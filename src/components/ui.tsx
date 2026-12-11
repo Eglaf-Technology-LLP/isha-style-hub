@@ -9,6 +9,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { tap } from '@/lib/haptics';
 import { colors, eyebrow, fonts } from '@/theme';
 
@@ -106,6 +107,44 @@ export function Button({
       {icon}
       <Text style={[s.buttonText, { color: fg }]}>{label}</Text>
     </Touch>
+  );
+}
+
+// The website's "pattern-jaal-dark" (src/index.css): a faint gold jaal
+// (lattice of petals) repeated every 56px, for the deep maroon bands. Put it
+// first inside a band, so the band's content sits on top of it.
+const JAAL =
+  'M28 4c6 8 6 16 0 24c-6-8-6-16 0-24zM28 28c6 8 6 16 0 24c-6-8-6-16 0-24zM4 28c8-6 16-6 24 0c-8 6-16 6-24 0zM28 28c8-6 16-6 24 0c-8 6-16 6-24 0z';
+
+export function JaalPattern() {
+  return (
+    <Svg
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Defs>
+        <Pattern id="jaal" width={56} height={56} patternUnits="userSpaceOnUse">
+          <Path
+            d={JAAL}
+            fill="none"
+            stroke="#E8C98F"
+            strokeOpacity={0.12}
+            strokeWidth={1}
+          />
+          <Circle
+            cx={28}
+            cy={28}
+            r={2}
+            fill="none"
+            stroke="#E8C98F"
+            strokeOpacity={0.12}
+            strokeWidth={1}
+          />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#jaal)" />
+    </Svg>
   );
 }
 

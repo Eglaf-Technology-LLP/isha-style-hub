@@ -33,7 +33,7 @@ import { useRecentlyViewed } from '@/lib/recentlyViewed';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 import { ProductRail } from './ProductLists';
-import { Eyebrow, Placeholder, Sans, Serif, Touch } from './ui';
+import { Eyebrow, JaalPattern, Placeholder, Sans, Serif, Touch } from './ui';
 
 const SIDE = 16;
 const GAP = 12;
@@ -265,14 +265,15 @@ const PROMISE_ICONS = {
   secure: Lock,
 } as const;
 
-// What every order gets, on a deep maroon band: heading, the gold ornament,
-// then the four promises two per row (the website shows them four across on
-// a wide screen, two on a tablet).
+// What every order gets, on a deep maroon band with the website's faint gold
+// jaal: heading, the gold ornament, then the four promises two per row (the
+// website shows them four across on a wide screen, two on a tablet).
 export function PromiseBand() {
   const { width } = useWindowDimensions();
   const cell = (width - SIDE * 2 - GAP) / 2;
   return (
     <View style={styles.promise}>
+      <JaalPattern />
       <View style={styles.promiseHead}>
         <Eyebrow style={{ color: colors.gold }}>Shop with confidence</Eyebrow>
         <Serif style={[styles.occasionTitle, styles.promiseTitle]}>
@@ -431,6 +432,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.maroonDeep,
     paddingHorizontal: SIDE,
     paddingVertical: 40,
+    overflow: 'hidden',
   },
   promiseHead: { alignItems: 'center', marginBottom: 32 },
   promiseTitle: { color: colors.ivory, textAlign: 'center' },
