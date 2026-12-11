@@ -15,6 +15,7 @@ import {
   expandSizeRange,
   findListingSheet,
   headerKey,
+  madeToOrderStock,
   nameKey,
   oneLine,
   parseAi,
@@ -815,6 +816,10 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
           if (!expanded) problem(row, `Size range "${rangeText}" is not understood - use e.g. "XS to XXL" or "Free Size"`);
           else sizes.push(...expanded.map((size) => ({ size, stock: 0 })));
         }
+        // Pieces already made (client, 11 Dec 2026): Made to Order keeps
+        // stock too - the size boxes go on those sizes, and a size with stock
+        // outside the Size range is added.
+        madeToOrderStock(row, sizes, problem);
         if (big && SIZE_ORDER.slice(big.from, big.to + 1).some((size) => !sizes.some((s) => s.size === size))) {
           problem(row, "Extra charge size is not in your Size range - change Size range or Extra charge for sizes");
         }

@@ -11,7 +11,8 @@ import { uuid } from "@/lib/uuid";
 //   * the same number with a letter (1A, 1B, 001C) is another colour of it
 //     and must sit right below it.
 // Sizes are columns holding the stock per size (Ready to Ship), or a Size
-// range (Made to Order). Each colour x size becomes one variant.
+// range (Made to Order), whose size columns hold the pieces already made.
+// Each colour x size becomes one variant.
 // A column the product has a field for fills that field; every other column
 // becomes a "Product details" row (label = the column's header). The sheet's
 // own automatic columns (HSN, courier, GST, prices, status) are never read -
@@ -382,6 +383,32 @@ export function expandSizeRange(text: string): string[] | null {
 }
 
 export type Parsed<T> = { value: T | null } | { error: string };
+
+// A Made to Order row's size boxes (client, 11 Dec 2026): pieces already
+// made, like Ready to Ship stock. `sizes` holds the Size range's sizes at
+// stock 0; a size with stock gets it, and a size with stock that is not in
+// the range is added. Empty and 0 add nothing.
+export function madeToOrderStock<R extends { sizes: { size: string; cell: CellValue }[] }>(
+  row: R,
+  sizes: { size: string; stock: number }[],
+  problem: (row: R, message: string) => void,
+): void {
+  for (const s of row.sizes) {
+    if (!s.cell.text) continue;
+    const n = parseNumber(s.cell);
+    if ("error" in n || n.value === null || !Number.isInteger(n.value) || n.value < 0) {
+      problem(row, `Stock for size ${s.size} must be a whole number, 0 or more (found "${oneLine(s.cell.text)}")`);
+      continue;
+    }
+    if (n.value === 0) continue;
+    const have = sizes.find((x) => x.size === s.size);
+    if (have) have.stock = n.value;
+    else sizes.push({ size: s.size, stock: n.value });
+  }
+  if (sizes.some((s) => s.size === FREE_SIZE) && sizes.length > 1) {
+    problem(row, "Free Size and other sizes can't both be in one row - check Size range and the stock in the size boxes");
+  }
+}
 
 export function parseNumber(cell: CellValue): Parsed<number> {
   if (!cell.text) return { value: null };
@@ -771,6 +798,8 @@ export function parseListingWorkbook(workbook: WorkBook, ctx: ListingParseContex
           if (!expanded) problem(row, `Size range "${rangeText}" is not understood - use e.g. "XS to XXL" or "Free Size"`);
           else sizes.push(...expanded.map((size) => ({ size, stock: 0 })));
         }
+        // Pieces already made go on their sizes (client, 11 Dec 2026).
+        madeToOrderStock(row, sizes, problem);
       }
 
       const rowAi = parseAi(row.field("ai"));
