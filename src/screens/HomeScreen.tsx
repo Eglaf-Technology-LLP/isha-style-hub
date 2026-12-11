@@ -19,6 +19,7 @@ import {
 } from '@/components/HomeExtras';
 import {
   OccasionSplit,
+  PromiseBand,
   RecentlyViewedRail,
   VideoReels,
 } from '@/components/HomeSections';
@@ -193,8 +194,9 @@ export default function Home() {
         />
 
         {/* The website's home sections, in its order: For every occasion,
-            Handpicked, Watch & shop, On sale, budgets, Recently viewed.
-            (Not its "Sell on AllBoutiqs" band: left out on purpose.) */}
+            Handpicked, Watch & shop, On sale, budgets, The AllBoutiqs
+            promise, Recently viewed. (Not its "Sell on AllBoutiqs" band:
+            left out on purpose.) */}
         <OccasionSplit />
 
         <ProductRail
@@ -254,6 +256,9 @@ export default function Home() {
             ))}
           </View>
         </View>
+
+        <View style={{ height: 20 }} />
+        <PromiseBand />
 
         <RecentlyViewedRail />
 

@@ -104,3 +104,38 @@ export const OCCASIONS: OccasionTile[] = [
     blurb: 'Dresses and co-ords',
   },
 ];
+
+// Home "The AllBoutiqs promise" band (the website's PROMISES): each line
+// matches how the platform really works (boutique KYC, warehouse quality
+// check, doorstep return pickup, COD rules). Keep the copy the same as the
+// website's.
+export interface StorePromise {
+  icon: 'verified' | 'quality' | 'returns' | 'secure';
+  title: string;
+  text: string;
+}
+
+export const PROMISES: StorePromise[] = [
+  {
+    icon: 'verified',
+    title: 'Verified boutiques',
+    text: 'Every boutique is checked and verified before it can sell on AllBoutiqs.',
+  },
+  {
+    icon: 'quality',
+    title: 'Quality-checked by us',
+    text: "Each piece is inspected at our quality centre before it's packed and sent to you.",
+  },
+  {
+    icon: 'returns',
+    title: 'Easy returns',
+    // Client corrections Part 2, A3.1 (18 Nov 2026): there is no exchange.
+    text: 'Return returnable pieces within 24 hours of delivery – picked up from your door.',
+  },
+  {
+    icon: 'secure',
+    title: 'Secure payments',
+    // Client corrections Part 2, A3.2: EMI is offered at checkout.
+    text: 'UPI, cards, EMI and netbanking, with Cash on Delivery on eligible pieces.',
+  },
+];

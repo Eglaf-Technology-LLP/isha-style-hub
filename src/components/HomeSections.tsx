@@ -1,5 +1,11 @@
 import { useIsFocused } from '@react-navigation/native';
-import { ArrowRight } from 'lucide-react-native';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Lock,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
@@ -10,9 +16,9 @@ import {
   View,
   ListViewToken,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import Video from 'react-native-video';
-import { OCCASIONS } from '@/content/storefront';
+import { OCCASIONS, PROMISES } from '@/content/storefront';
 import {
   categoryCover,
   Product,
@@ -250,6 +256,76 @@ function Reel({
   );
 }
 
+// ---------- "The AllBoutiqs promise" (the website's PromiseBand) ----------
+
+const PROMISE_ICONS = {
+  verified: BadgeCheck,
+  quality: ShieldCheck,
+  returns: RotateCcw,
+  secure: Lock,
+} as const;
+
+// What every order gets, on a deep maroon band: heading, the gold ornament,
+// then the four promises two per row (the website shows them four across on
+// a wide screen, two on a tablet).
+export function PromiseBand() {
+  const { width } = useWindowDimensions();
+  const cell = (width - SIDE * 2 - GAP) / 2;
+  return (
+    <View style={styles.promise}>
+      <View style={styles.promiseHead}>
+        <Eyebrow style={{ color: colors.gold }}>Shop with confidence</Eyebrow>
+        <Serif style={[styles.occasionTitle, styles.promiseTitle]}>
+          The AllBoutiqs{' '}
+          <Text style={[styles.accent, { color: colors.gold }]}>promise</Text>
+        </Serif>
+        <Ornament />
+      </View>
+      <View style={styles.promiseGrid}>
+        {PROMISES.map(p => {
+          const Icon = PROMISE_ICONS[p.icon];
+          return (
+            <View
+              key={p.title}
+              style={[styles.promiseItem, { width: cell }]}
+              accessible
+              accessibilityLabel={`${p.title}. ${p.text}`}
+            >
+              <View style={styles.promiseIcon}>
+                <Icon size={22} color={colors.gold} strokeWidth={1.4} />
+              </View>
+              <Serif style={styles.promiseName}>{p.title}</Serif>
+              <Sans style={styles.promiseText}>{p.text}</Sans>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// The website's Ornament: a fine gold rule with a small lozenge in the middle.
+function Ornament() {
+  return (
+    <View
+      style={styles.ornament}
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={styles.ornamentRule} />
+      <Svg width={14} height={14} viewBox="0 0 14 14">
+        <Path
+          d="M7 0.8 L13.2 7 L7 13.2 L0.8 7 Z"
+          stroke={colors.gold}
+          strokeWidth={1}
+          fill="none"
+        />
+        <Path d="M7 4.2 L9.8 7 L7 9.8 L4.2 7 Z" fill={colors.gold} />
+      </Svg>
+      <View style={styles.ornamentRule} />
+    </View>
+  );
+}
+
 // ---------- "Recently viewed" (the website's RecentlyViewedProducts) ----------
 
 // The pieces last opened on this phone, with today's name, price and photo
@@ -350,5 +426,54 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     textTransform: 'uppercase',
     color: colors.gold,
+  },
+  promise: {
+    backgroundColor: colors.maroonDeep,
+    paddingHorizontal: SIDE,
+    paddingVertical: 40,
+  },
+  promiseHead: { alignItems: 'center', marginBottom: 32 },
+  promiseTitle: { color: colors.ivory, textAlign: 'center' },
+  promiseGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: GAP,
+    rowGap: 32,
+  },
+  promiseItem: { alignItems: 'center' },
+  promiseIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(181,138,74,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  promiseName: {
+    color: colors.ivory,
+    fontSize: 18,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+  promiseText: {
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: 'rgba(252,251,248,0.7)',
+  },
+  ornament: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 20,
+  },
+  ornamentRule: {
+    width: 48,
+    height: 1,
+    backgroundColor: colors.gold,
+    opacity: 0.6,
   },
 });
