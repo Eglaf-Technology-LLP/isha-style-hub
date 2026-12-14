@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
 import { formatMoney, orderRef } from "@/lib/format";
+import { NO_CANCELLATION_FEE } from "@/lib/orderCancel";
 
 // The boutique cancels its own part of an order (client, 27 Nov 2026), until
 // the courier picks it up. The customer gets everything they paid for it
@@ -58,7 +59,7 @@ export function VendorCancelOrderDialog({
         ? "The customer hasn't paid for this order, so there is nothing to refund."
         : order.payment_method === "wallet"
           ? `The customer gets ${formatMoney(amount)} back in full to their AllBoutiqs wallet, where they paid from.`
-          : `The customer gets ${formatMoney(amount)} back in full to their original payment (any part they paid from their AllBoutiqs wallet goes back to the wallet). No fee.`;
+          : `The customer gets ${formatMoney(amount)} back in full to their original payment (any part they paid from their AllBoutiqs wallet goes back to the wallet). ${NO_CANCELLATION_FEE}.`;
 
   const fullReason = reason === "Other" ? other.trim() : reason;
 

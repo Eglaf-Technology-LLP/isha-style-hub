@@ -2,14 +2,19 @@ import { useEffect, useState } from "react";
 import { orderRef } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FileMinus, Printer } from "lucide-react";
+import { FileMinus, FileText, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { amountInWords } from "@/lib/amountInWords";
 import { COMPANY } from "@/lib/company";
 import { formatDate } from "@/lib/dates";
 import { invoiceLineDescription } from "@/lib/invoiceLine";
 import { printElement } from "@/lib/printElement";
-import { PlatformCreditNoteView, type PlatformCreditNote } from "@/components/PlatformInvoiceView";
+import {
+  PlatformCreditNoteView,
+  PlatformInvoiceView,
+  type PlatformCreditNote,
+  type PlatformInvoice,
+} from "@/components/PlatformInvoiceView";
 
 interface CreditNoteLine {
   line_no: number;
@@ -65,7 +70,11 @@ const REASON_LABEL: Record<string, string> = {
 export function CreditNoteButton({ vendorOrderId }: { vendorOrderId: string }) {
   const [notes, setNotes] = useState<CreditNote[] | null>(null);
   const [platformNotes, setPlatformNotes] = useState<PlatformCreditNote[]>([]);
+  // AllBoutiqs' invoice for the customer's cancellation fee (client, 14 Dec
+  // 2026) - customers and admins only, like its other invoices.
+  const [feeInvoices, setFeeInvoices] = useState<PlatformInvoice[]>([]);
   const [open, setOpen] = useState(false);
+  const [feeOpen, setFeeOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,18 +100,48 @@ export function CreditNoteButton({ vendorOrderId }: { vendorOrderId: string }) {
         if (error) console.error("AllBoutiqs credit notes load error:", error);
         setPlatformNotes((data as unknown as PlatformCreditNote[]) ?? []);
       });
+    supabase
+      .from("platform_invoices")
+      .select("*")
+      .eq("vendor_order_id", vendorOrderId)
+      .not("order_cancellation_id", "is", null)
+      .order("issued_at")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error("cancellation fee invoice load error:", error);
+        setFeeInvoices((data as unknown as PlatformInvoice[]) ?? []);
+      });
     return () => {
       cancelled = true;
     };
   }, [vendorOrderId]);
 
-  if (!notes || notes.length + platformNotes.length === 0) return null;
+  if (!notes || notes.length + platformNotes.length + feeInvoices.length === 0) return null;
 
   return (
     <>
-      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => setOpen(true)}>
-        <FileMinus className="h-3.5 w-3.5" /> Credit note
-      </Button>
+      {feeInvoices.length > 0 && (
+        <>
+          <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => setFeeOpen(true)}>
+            <FileText className="h-3.5 w-3.5" /> Cancellation fee invoice
+          </Button>
+          <Dialog open={feeOpen} onOpenChange={setFeeOpen}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Cancellation fee invoice</DialogTitle>
+              </DialogHeader>
+              {feeInvoices.map((invoice) => (
+                <PlatformInvoiceView key={invoice.invoice_number} invoice={invoice} />
+              ))}
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+      {notes.length + platformNotes.length > 0 && (
+        <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => setOpen(true)}>
+          <FileMinus className="h-3.5 w-3.5" /> Credit note
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>

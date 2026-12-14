@@ -30,8 +30,8 @@ export interface OrderCancellation {
   // due back (Cash on Delivery or not paid).
   refund: RefundSummary | null;
   cancelledBy: CancelledBy;
-  // The refund charge kept back, GST included (refund_fee + refund_fee_gst).
-  // No cancellation fee since 24 Nov 2026, so 0 on every cancellation.
+  // The cancellation fee kept back, GST included (refund_fee + refund_fee_gst):
+  // 5% on a customer's own cancel to the original payment (14 Dec 2026).
   cancellationFee: number;
   createdAt: string;
   updatedAt: string;

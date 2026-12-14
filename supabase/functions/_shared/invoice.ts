@@ -287,9 +287,15 @@ export async function ensureInvoice(
 }
 
 // AllBoutiqs' own invoice to the customer for the same part (COD charge,
-// shipping that isn't the boutique's) - null when there's none.
+// shipping that isn't the boutique's) - null when there's none. Not its
+// invoice for a customer's cancellation fee (order_cancellation_id).
 export async function findPlatformInvoice(supabase: SupabaseClient, vendorOrderId: string) {
-  const { data, error } = await supabase.from("platform_invoices").select("*").eq("vendor_order_id", vendorOrderId).maybeSingle();
+  const { data, error } = await supabase
+    .from("platform_invoices")
+    .select("*")
+    .eq("vendor_order_id", vendorOrderId)
+    .is("order_cancellation_id", null)
+    .maybeSingle();
   if (error) throw error;
   return data;
 }
