@@ -130,6 +130,9 @@ function CreditNoteView({ note }: { note: CreditNote }) {
       <div id={elementId} className="space-y-4 text-xs text-foreground">
         <div className="flex items-start justify-between gap-4 border-b-2 border-foreground pb-3">
           <div>
+            {/* As the tax invoice: AllBoutiqs on top, the seller's name in the
+                same size (Consumer Protection (E-Commerce) Rule 4(14)). */}
+            <p className="text-base font-bold">AllBoutiqs</p>
             <p className="text-lg font-bold tracking-wide">CREDIT NOTE</p>
             <p className="text-muted-foreground">Original for recipient</p>
           </div>
@@ -165,7 +168,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-0.5">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Issued by (seller)</p>
-            <p className="text-sm font-semibold">{note.seller_legal_name ?? note.seller_name}</p>
+            <p className="text-base font-bold">{note.seller_legal_name ?? note.seller_name}</p>
             {note.seller_legal_name && <p className="text-muted-foreground">Boutique / Brand Name: {note.seller_name}</p>}
             {note.seller_state_code && <p>State code: {note.seller_state_code}</p>}
             {note.seller_gstin && (
