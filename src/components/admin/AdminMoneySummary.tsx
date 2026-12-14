@@ -60,8 +60,9 @@ export function AdminMoneySummary({ isAdmin }: { isAdmin: boolean }) {
     { op: "-", label: "Commission", amount: b.commission },
     { op: "-", label: "Technology fee", amount: b.tech_fee },
     { op: "-", label: "Courier & logistics", amount: b.logistics_fee },
-    { op: "-", label: "GST on AllBoutiqs fees", amount: b.fee_gst },
+    { op: "-", label: "GST on commission, technology fee & courier", amount: b.fee_gst },
     { op: "-", label: "Payment processing fee", amount: b.gateway_fee },
+    { op: "-", label: "GST on payment processing fee", amount: b.gateway_fee_gst, hideIfZero: true },
     { op: "-", label: "Courier charge", amount: b.courier_charge, hideIfZero: true },
     { op: "-", label: "COD handling", amount: b.cod_handling, hideIfZero: true },
     { op: "-", label: "GST TCS", amount: b.tcs },
@@ -311,7 +312,7 @@ export function AdminMoneySummary({ isAdmin }: { isAdmin: boolean }) {
             amount={f.customerCharges}
             lines={[
               { op: "+", label: "Delivery charges", amount: b.shipping_kept },
-              { op: "+", label: "COD charge", amount: customer.cod_charge, count: customer.cod_charge_n },
+              { op: "+", label: "COD charge (before GST)", amount: customer.cod_charge, count: customer.cod_charge_n },
               { op: "+", label: "Refund charges (before GST)", amount: refund_charge.fee, count: refund_charge.n },
               { op: "=", label: "Charges", amount: f.customerCharges },
             ]}
@@ -335,7 +336,9 @@ export function AdminMoneySummary({ isAdmin }: { isAdmin: boolean }) {
             title="Taxes held for the government"
             amount={f.taxesHeld}
             lines={[
-              { op: "+", label: "GST on AllBoutiqs fees", amount: b.fee_gst },
+              { op: "+", label: "GST on commission, technology fee & courier", amount: b.fee_gst },
+              { op: "+", label: "GST on payment processing fee", amount: b.gateway_fee_gst, hideIfZero: true },
+              { op: "+", label: "GST on COD charges", amount: customer.cod_charge_gst, hideIfZero: true },
               { op: "+", label: "GST on refund charges", amount: refund_charge.gst, hideIfZero: true },
               { op: "+", label: "GST TCS", amount: b.tcs },
               { op: "+", label: "Income-tax TDS", amount: b.tds },
