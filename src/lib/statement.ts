@@ -244,6 +244,8 @@ export function totals(lines: StatementLine[]) {
     fees: r2(sum("commission") + sum("tech_fee") + sum("fee_gst") - sum("processing_fee_gst")),
     // Payment Processing Service Fee with its GST.
     processing: r2(sum("gateway_fee") + sum("processing_fee_gst")),
+    // Courier & logistics charge (its GST is in fees) and any courier charge.
+    courier: sum("courier"),
     tcs: r2(sum("tcs_cgst") + sum("tcs_sgst") + sum("tcs_igst")),
     tds: sum("tds"),
     payout: sum("net_payout"),
