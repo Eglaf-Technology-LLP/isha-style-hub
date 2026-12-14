@@ -252,7 +252,7 @@ export function feeInvoiceRows(fees: FeeInvoice[], withBoutique: boolean) {
     "Technology & service fee": n(f.tech_fee_amount),
     "Courier & logistics": n(f.logistics_fee_amount),
     "Courier & logistics SAC": f.logistics_sac_code ?? "",
-    "Payment processing fee": n(f.processing_fee_amount),
+    "Payment gateway fee": n(f.processing_fee_amount),
     "Taxable value": n(f.taxable_value),
     "GST rate %": n(f.gst_rate),
     CGST: n(f.cgst_amount),

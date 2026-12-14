@@ -47,11 +47,12 @@ export function FeeInvoiceView({ invoice }: { invoice: FeeInvoice }) {
           },
         ]
       : []),
-    // From 14 Dec 2026: a % of what customers paid online (EMI at its own rate).
+    // From 14 Dec 2026: a % of what customers paid online (EMI at its own
+    // rate). Named as the client asked (14 Dec 2026).
     ...(Number(invoice.processing_fee_amount) > 0
       ? [
           {
-            label: "Payment processing service fee",
+            label: "Payment gateway fee",
             detail: "on orders paid online - UPI, cards, net banking, wallets, EMI",
             amount: Number(invoice.processing_fee_amount),
           },
