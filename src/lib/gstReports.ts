@@ -252,6 +252,7 @@ export function feeInvoiceRows(fees: FeeInvoice[], withBoutique: boolean) {
     "Technology & service fee": n(f.tech_fee_amount),
     "Courier & logistics": n(f.logistics_fee_amount),
     "Courier & logistics SAC": f.logistics_sac_code ?? "",
+    "Payment processing fee": n(f.processing_fee_amount),
     "Taxable value": n(f.taxable_value),
     "GST rate %": n(f.gst_rate),
     CGST: n(f.cgst_amount),
@@ -319,6 +320,7 @@ export type PayoutPart = Pick<
   | "logistics_fee_amount"
   | "fee_gst_amount"
   | "gateway_fee_amount"
+  | "gateway_fee_gst_amount"
   | "courier_charge"
   | "cod_handling_charge"
   | "shipping_to_boutique"
@@ -348,8 +350,9 @@ export function payoutRows(transfers: PayoutTransfer[], withBoutique: boolean) {
       "Marketplace commission": sum(p, (x) => n(x.commission_amount)),
       "Technology & service fee": sum(p, (x) => n(x.tech_fee_amount)),
       "Courier & logistics": sum(p, (x) => n(x.logistics_fee_amount)),
-      "GST on AllBoutiqs fees": sum(p, (x) => n(x.fee_gst_amount)),
-      "Payment gateway fee": sum(p, (x) => n(x.gateway_fee_amount)),
+      "GST on platform fees": sum(p, (x) => n(x.fee_gst_amount) - n(x.gateway_fee_gst_amount)),
+      "Payment processing fee": sum(p, (x) => n(x.gateway_fee_amount)),
+      "GST on payment processing fee": sum(p, (x) => n(x.gateway_fee_gst_amount)),
       "Courier cost / COD handling": sum(p, (x) => (x.shipping_to_boutique ? n(x.courier_charge) : 0) + n(x.cod_handling_charge)),
       "GST TCS": sum(p, (x) => n(x.tcs_amount)),
       "Income-tax TDS": sum(p, (x) => n(x.tds_amount)),

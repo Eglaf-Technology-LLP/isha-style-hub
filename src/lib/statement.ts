@@ -1,6 +1,7 @@
 import { addDays, endOfMonth, format, getDay, parseISO, startOfMonth, subDays } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 import { recordDateColumns, type RecordStamps } from "@/lib/recordDates";
+import { paidViaLabel } from "@/lib/paymentMode";
 
 // Statement & tax download (Payouts > Download Statement): periods,
 // filters, the per-order lines (public.statement_lines) and the summaries
@@ -130,6 +131,22 @@ const n = (v: unknown) => Number(v ?? 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const tcsTotal = (l: StatementLine) => n(l.tcs_cgst) + n(l.tcs_sgst) + n(l.tcs_igst);
 
+// fee_gst is the GST on every AllBoutiqs fee (what the fee invoice charges):
+// the Payment Processing Service Fee's own GST (processing_fee_gst) and the
+// GST on the platform fees - commission, technology fee, courier & logistics.
+export const processingGstOf = (l: StatementLine) => n(l.processing_fee_gst);
+export const platformFeeGstOf = (l: StatementLine) => r2(n(l.fee_gst) - n(l.processing_fee_gst));
+// The processing fee's rate before GST (2% online, 3% EMI) - none shown
+// when the part paid no fee.
+export const processingRateOf = (l: StatementLine) => (n(l.gateway_fee) > 0 ? n(l.processing_fee_rate) : 0);
+
+// "COD", "Prepaid", "Prepaid · Card EMI"
+export function statementPaymentLabel(l: Pick<StatementLine, "payment_method" | "paid_via">): string {
+  if (l.payment_method === "cod") return "COD";
+  const via = paidViaLabel(l.paid_via);
+  return via ? `Prepaid · ${via}` : "Prepaid";
+}
+
 // The order lines as they appear in the statement (Excel columns / PDF).
 export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?: Map<string, RecordStamps>) {
   return lines.map((l) => ({
@@ -138,7 +155,7 @@ export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?
     "Order date": l.order_date,
     "Delivered on": l.delivered_on ?? "",
     Status: l.status,
-    Payment: l.payment_method === "cod" ? "COD" : "Prepaid",
+    Payment: statementPaymentLabel(l),
     "Paid by customer": n(l.goods_value),
     "Coupon discount": n(l.discount),
     "Shipping charged to customer": n(l.shipping_credit),
@@ -146,8 +163,10 @@ export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?
     GST: n(l.gst),
     "Marketplace commission": n(l.commission),
     "Technology & service fee": n(l.tech_fee),
-    "GST on AllBoutiqs fees": n(l.fee_gst),
-    "Payment gateway fee": n(l.gateway_fee),
+    "GST on platform fees": platformFeeGstOf(l),
+    "Payment processing fee %": processingRateOf(l),
+    "Payment processing fee": n(l.gateway_fee),
+    "GST on payment processing fee": processingGstOf(l),
     "Courier & logistics": n(l.courier),
     "COD handling charge": n(l.cod_charge),
     Refunded: n(l.refunded),
@@ -221,8 +240,10 @@ export function totals(lines: StatementLine[]) {
     orders: lines.length,
     productValue: sum("product_value"),
     gst: sum("gst"),
-    fees: r2(sum("commission") + sum("tech_fee") + sum("fee_gst")),
-    gateway: sum("gateway_fee"),
+    // Commission, technology fee and their GST (and the courier's GST).
+    fees: r2(sum("commission") + sum("tech_fee") + sum("fee_gst") - sum("processing_fee_gst")),
+    // Payment Processing Service Fee with its GST.
+    processing: r2(sum("gateway_fee") + sum("processing_fee_gst")),
     tcs: r2(sum("tcs_cgst") + sum("tcs_sgst") + sum("tcs_igst")),
     tds: sum("tds"),
     payout: sum("net_payout"),

@@ -24,6 +24,24 @@ export interface PaymentModeOrder {
   paid_via?: string | null;
 }
 
+// Paid by EMI - the Payment Processing Service Fee is 3% (not 2%) + GST:
+// Razorpay's emi, cardless_emi or paylater, i.e. the checkout's "Pay in EMI"
+// (same list as compute_vendor_order_fees).
+export const EMI_PAID_VIA = ["emi", "cardless_emi", "paylater"];
+export const isEmiPayment = (paidVia: string | null | undefined) =>
+  EMI_PAID_VIA.includes((paidVia ?? "").toLowerCase());
+
+// "2% online, 3% EMI": the Payment Processing Service Fee rates (before
+// GST) some orders were charged - only the kinds they have. Parts priced
+// before 14 Dec 2026 show the 2.36% they had (GST inside).
+export function processingFeeRates(rows: { rate: number; paidVia: string | null | undefined; fee: number }[]): string {
+  const online = new Set<number>();
+  const emi = new Set<number>();
+  for (const r of rows) if (Number(r.fee) > 0) (isEmiPayment(r.paidVia) ? emi : online).add(Number(r.rate));
+  const list = (s: Set<number>) => [...s].sort((a, b) => a - b).map((v) => `${v}%`).join(" / ");
+  return [online.size ? `${list(online)} online` : "", emi.size ? `${list(emi)} EMI` : ""].filter(Boolean).join(", ");
+}
+
 export function paidViaLabel(paidVia: string | null | undefined): string | null {
   if (!paidVia) return null;
   return PAID_VIA_LABEL[paidVia] ?? paidVia.replace(/_/g, " ");

@@ -95,7 +95,7 @@ interface TaxDocs {
 const NO_DOCS: TaxDocs = { sales: [], creditNotes: [], fees: [], courier: [], courierCredits: [], tcsDocs: [], transfers: [], checks: [] };
 
 const PART_COLUMNS =
-  "id, payout_id, goods_value, commission_amount, tech_fee_amount, logistics_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, cod_handling_charge, shipping_to_boutique, shipping_cost, tcs_amount, tds_amount, net_payable, rzp_reversed_amount";
+  "id, payout_id, goods_value, commission_amount, tech_fee_amount, logistics_fee_amount, fee_gst_amount, gateway_fee_amount, gateway_fee_gst_amount, courier_charge, cod_handling_charge, shipping_to_boutique, shipping_cost, tcs_amount, tds_amount, net_payable, rzp_reversed_amount";
 
 const ALL = "__all__";
 const money = (v: number) => `${formatINR(v)}`;
@@ -718,7 +718,8 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
           ) : (
             <>
               <span className="font-medium">{t.orders} orders</span> · product value {money(t.productValue)} · GST{" "}
-              {money(t.gst)} · AllBoutiqs fees incl. GST {money(t.fees)} · gateway {money(t.gateway)} · TCS{" "}
+              {money(t.gst)} · platform fees incl. GST {money(t.fees)} · payment processing fee incl. GST{" "}
+              {money(t.processing)} · TCS{" "}
               {money(t.tcs)} · TDS {money(t.tds)} · <span className="font-medium">net payout {money(t.payout)}</span>
             </>
           )}
