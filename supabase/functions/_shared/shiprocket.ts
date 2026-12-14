@@ -640,6 +640,33 @@ export async function productHsnCodes(
   return codes;
 }
 
+// Each line's GST %, by the tax invoice's rule (gst_rate_for): its HSN
+// code's rate, the higher one when the price without GST is over the code's
+// price limit (apparel: 5% up to Rs 2,500 a piece, 18% above). 0 when the
+// product has no HSN code (requireHsnCodes stops those first).
+export async function productGstRates(
+  supabase: SupabaseClient,
+  lines: { productId: string | null; selling_price: number }[],
+): Promise<number[]> {
+  const ids = [...new Set(lines.map((l) => l.productId).filter((id): id is string => !!id))];
+  if (!ids.length) return lines.map(() => 0);
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, categories(hsn_codes(gst_rate, price_limit, gst_rate_above_limit))")
+    .in("id", ids);
+  if (error) throw error;
+  const hsnByProduct = new Map((data ?? []).map((p: any) => [String(p.id), p.categories?.hsn_codes ?? null]));
+  return lines.map((l) => {
+    const h = l.productId ? hsnByProduct.get(l.productId) : null;
+    if (!h) return 0;
+    const rate = Number(h.gst_rate ?? 0);
+    if (h.price_limit == null) return rate;
+    return Number(l.selling_price) / (1 + rate / 100) <= Number(h.price_limit)
+      ? rate
+      : Number(h.gst_rate_above_limit ?? rate);
+  });
+}
+
 // The HSN code of every line, in order - the label always carries one
 // (client, 7 Dec 2026: box 6, HSN, was empty on a label). A product without
 // one stops the booking before anything reaches the courier, naming the
@@ -699,6 +726,10 @@ export interface ForwardBookingResult {
 // courier + pickup in one call (Shiprocket's Forward wrapper). Used by every
 // outbound leg: boutique -> warehouse, warehouse -> customer, warehouse ->
 // boutique, and the original boutique -> customer.
+// The courier's own e-way bill limit (Rs 50,000) - a parcel over it needs
+// the goods' GST even when no e-way bill came with it.
+const EWAY_BILL_VALUE = 50000;
+
 export async function bookForwardShipment(
   supabase: SupabaseClient,
   params: {
@@ -738,6 +769,15 @@ export async function bookForwardShipment(
   const a = params.consignee.address;
   const requestPickup = !pickupSkipped();
   const hsnCodes = await requireHsnCodes(supabase, params.items);
+  // Over the e-way bill limit the courier needs the goods' GST: Xpressbees
+  // refused #366ABADD (Rs 50,500) with "CGST,IGST, SGST required if total
+  // order value greater than 50K" (stage, 14 Dec 2026) while tax was 0. So
+  // each item carries its rate there, by the invoice's rule; selling_price
+  // stays the price with GST, as on the invoice and the e-way bill, so the
+  // tax worked back from it matches them (50,500 at 18% = 42,796.61 + 7,703.39).
+  // Below the limit tax stays 0, as before.
+  const taxRates =
+    params.ewayBill || params.subTotal > EWAY_BILL_VALUE ? await productGstRates(supabase, params.items) : null;
   const result = await shiprocketRequest(supabase, "/shipments/create/forward-shipment", {
     method: "POST",
     body: {
@@ -767,7 +807,7 @@ export async function bookForwardShipment(
         hsn: hsnCodes[idx],
         selling_price: i.selling_price,
         discount: "0",
-        tax: "0",
+        tax: taxRates ? String(taxRates[idx]) : "0",
       })),
       payment_method: params.cod ? "COD" : "PREPAID",
       shipping_charges: params.shippingCharges,
