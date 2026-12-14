@@ -209,6 +209,11 @@ export function InvoiceDownloadButton({ vendorOrderId, paymentStatus, paymentMet
             <div id="invoice-content" className="space-y-4 text-xs text-foreground">
               <div className="flex items-start justify-between gap-4 border-b-2 border-foreground pb-3">
                 <div>
+                  {/* AllBoutiqs at the very top, the title under it, and the
+                      seller's name below in the same size (client, 14 Dec
+                      2026: Consumer Protection (E-Commerce) Rule 4(14), from
+                      1 Jan 2027). */}
+                  <p className="text-base font-bold">AllBoutiqs</p>
                   <p className="text-lg font-bold tracking-wide">TAX INVOICE</p>
                   <p className="text-muted-foreground">Original for recipient</p>
                   {cashOnDelivery && (
@@ -257,7 +262,7 @@ export function InvoiceDownloadButton({ vendorOrderId, paymentStatus, paymentMet
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-0.5">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Sold by</p>
-                  <p className="text-sm font-semibold">{invoice.seller_legal_name ?? invoice.seller_name}</p>
+                  <p className="text-base font-bold">{invoice.seller_legal_name ?? invoice.seller_name}</p>
                   {/* Seller = Legal Business Name (+ GSTIN below); the Boutique / Brand Name is printed too. */}
                   {invoice.seller_legal_name && (
                     <p className="text-muted-foreground">Boutique / Brand Name: {invoice.seller_name}</p>

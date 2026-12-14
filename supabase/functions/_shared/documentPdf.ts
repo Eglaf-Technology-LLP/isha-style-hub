@@ -40,6 +40,8 @@ const RULE = rgb(0.78, 0.78, 0.78);
 const BODY = 8.5;
 const SMALL = 7.5;
 const CAPTION = 6.5;
+// AllBoutiqs' name on top of the tax invoice and the seller's name: one size.
+const SELLER_NAME = 12;
 
 interface Run {
   text: string;
@@ -375,7 +377,11 @@ export async function renderInvoicePdf({ invoice, lines, ewayBills, paymentMode,
   const sheet = await newSheet(`Tax invoice ${invoice.invoice_number}`, invoice.issued_at);
   const intra = invoice.supply_type !== "inter_state";
 
+  // AllBoutiqs at the very top, the title under it, and the seller's name
+  // below in the same size (Consumer Protection (E-Commerce) Rule 4(14)) -
+  // as InvoiceDownloadButton.
   const left: Run[] = [
+    { text: "AllBoutiqs", size: SELLER_NAME, bold: true },
     { text: "TAX INVOICE", size: 16, bold: true },
     { text: "Original for recipient", muted: true },
   ];
@@ -402,7 +408,7 @@ export async function renderInvoicePdf({ invoice, lines, ewayBills, paymentMode,
   sheet.rule(1.5, INK);
   sheet.y -= 12;
 
-  const seller: Run[] = [caption("Sold by"), { text: invoice.seller_legal_name ?? invoice.seller_name, size: 10, bold: true }];
+  const seller: Run[] = [caption("Sold by"), { text: invoice.seller_legal_name ?? invoice.seller_name, size: SELLER_NAME, bold: true }];
   if (invoice.seller_legal_name) seller.push({ text: `Boutique / Brand Name: ${invoice.seller_name}`, muted: true });
   seller.push(...invoiceAddress(invoice.seller_address));
   seller.push({ text: `State: ${invoice.seller_state ?? "-"}${invoice.seller_state_code ? ` (${invoice.seller_state_code})` : ""}` });
