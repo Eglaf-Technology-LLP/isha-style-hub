@@ -44,7 +44,15 @@ export const LEG_LABELS: Record<EwayBillLeg, string> = {
   customer_to_boutique: "Customer return to boutique",
 };
 
-export const LEGS = Object.keys(LEG_LABELS) as EwayBillLeg[];
+// What an admin can ask for by hand (eway-bill-actions "create"). Everything
+// goes via the warehouse, so boutique_to_customer and customer_to_boutique are
+// refused there; their labels stay for old requests.
+export const REQUESTABLE_LEGS: EwayBillLeg[] = [
+  "boutique_to_warehouse",
+  "warehouse_to_customer",
+  "warehouse_to_boutique",
+  "customer_to_warehouse",
+];
 
 // The boutique ships these itself, so it waits for (and prints) the e-way bill.
 const BOUTIQUE_LEGS: EwayBillLeg[] = ["boutique_to_customer", "boutique_to_warehouse"];

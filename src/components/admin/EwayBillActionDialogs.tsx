@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Loader2, Plus } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import { invokeEdgeFunction } from "@/lib/invokeEdgeFunction";
-import { EWAY_LEG_LABELS, EWAY_LEGS, EwayBillLeg, formatEwbNumber, orderRefOf, localInput } from "@/lib/ewayBill";
+import { EWAY_LEG_LABELS, REQUESTABLE_LEGS, EwayBillLeg, formatEwbNumber, orderRefOf, localInput } from "@/lib/ewayBill";
 import type { AdminEwayBill } from "@/hooks/useEwayBillsAdmin";
 
 // ---------- extend ----------
@@ -251,7 +251,7 @@ export function EwayBillCreateDialog({ onCreated }: { onCreated: () => void }) {
                     <SelectValue placeholder="From where to where" />
                   </SelectTrigger>
                   <SelectContent>
-                    {EWAY_LEGS.map((l) => (
+                    {REQUESTABLE_LEGS.map((l) => (
                       <SelectItem key={l} value={l}>
                         {EWAY_LEG_LABELS[l]}
                       </SelectItem>

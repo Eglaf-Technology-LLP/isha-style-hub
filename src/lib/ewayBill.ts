@@ -22,7 +22,15 @@ export const EWAY_LEG_LABELS: Record<EwayBillLeg, string> = {
   customer_to_boutique: "Customer return to boutique",
 };
 
-export const EWAY_LEGS = Object.keys(EWAY_LEG_LABELS) as EwayBillLeg[];
+// What an admin can ask for by hand (New request). Everything goes via the
+// warehouse, so "Boutique to customer" and "Customer return to boutique" are
+// not offered; their labels stay for old requests.
+export const REQUESTABLE_LEGS: EwayBillLeg[] = [
+  "boutique_to_warehouse",
+  "warehouse_to_customer",
+  "warehouse_to_boutique",
+  "customer_to_warehouse",
+];
 
 export const ewayLegLabel = (leg: string) => EWAY_LEG_LABELS[leg as EwayBillLeg] ?? leg.replace(/_/g, " ");
 
