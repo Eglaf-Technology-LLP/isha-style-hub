@@ -13,7 +13,7 @@ import {
   announceReady,
   EwayBill,
   EwayBillLeg,
-  LEGS,
+  REQUESTABLE_LEGS,
   movementFor,
   requestEwayBill,
   watchEwayBills,
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
 
       case "create": {
         const leg = String(body.leg ?? "") as EwayBillLeg;
-        if (!LEGS.includes(leg)) throw new ActionError("Pick the movement");
+        if (!REQUESTABLE_LEGS.includes(leg)) throw new ActionError("Pick the movement");
         const vendorOrderId = String(body.vendor_order_id ?? "");
         if (!vendorOrderId) throw new ActionError("Pick the boutique's part of the order");
         const returnRequestId = body.return_request_id ? String(body.return_request_id) : null;
