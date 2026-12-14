@@ -13,11 +13,14 @@ import {
   announceReady,
   EwayBill,
   EwayBillLeg,
+  LEG_LABELS,
   REQUESTABLE_LEGS,
   movementFor,
+  orderRef,
   requestEwayBill,
   watchEwayBills,
 } from "../_shared/ewayBill.ts";
+import { formatDateTime } from "../_shared/dates.ts";
 
 // Admin > E-way bills. AllBoutiqs makes the e-way bills on the government
 // portal (bulk JSON upload) and records them here:
@@ -92,8 +95,13 @@ async function recordNumber(supabase: Db, bill: EwayBill, input: RecordInput, us
   // Once booked, only its dates can still be filled in (validity starts when
   // Part B is filled).
   const changesTheBill = number !== bill.ewb_number || (docNumber != null && docNumber !== bill.document_number);
+  // A cancelled booking leaves the bill to the next one, so it can still be
+  // corrected then.
   if (bill.shipment_id && changesTheBill) {
-    throw new ActionError("The parcel is already booked with this e-way bill - only its dates can change now");
+    const { data: shipment } = await supabase.from("shipments").select("status").eq("id", bill.shipment_id).maybeSingle();
+    if (shipment && shipment.status !== "cancelled") {
+      throw new ActionError("The parcel is already booked with this e-way bill - only its dates can change now");
+    }
   }
 
   const ewbDate = parseMoment(input.ewb_date, "Generated on") ?? bill.ewb_date ?? new Date().toISOString();
@@ -302,6 +310,16 @@ Deno.serve(async (req) => {
         const check = await requestEwayBill(supabase, movement, { announce: false });
         if (!check.required) {
           throw new ActionError("These goods are under the e-way bill limit - none is needed");
+        }
+        // One per movement until it's cancelled (user, 14 Dec 2026).
+        if (!check.created) {
+          const b = check.bill;
+          const ewb = b.ewb_number ? `e-way bill ${b.ewb_number.replace(/(\d{4})(?=\d)/g, "$1 ")}` : "a request still waiting for its number";
+          throw new ActionError(
+            `Order ${orderRef(b.order_id)} already has ${ewb} for ${LEG_LABELS[b.leg]} (${b.document_number}, asked ${formatDateTime(b.created_at)}). ` +
+              "There is one per movement - if a new one is really needed, cancel that one first.",
+            409,
+          );
         }
         return jsonResponse({ eway_bill: check.bill, created: check.created });
       }
