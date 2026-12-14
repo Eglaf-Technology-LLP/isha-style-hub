@@ -412,7 +412,7 @@ const handler = async (req: Request): Promise<Response> => {
         } else {
           rows.push([
             "Refund amount",
-            charge > 0 ? `${money(refundTotal)} (${money(due)} less a ${money(charge)} refund charge, incl. GST)` : money(refundTotal),
+            charge > 0 ? `${money(refundTotal)} (${money(due)} less a ${money(charge)} cancellation fee, GST included)` : money(refundTotal),
           ]);
           if (toWallet > 0) {
             rows.push(["Refunded to", `${money(toWallet)} to your AllBoutiqs wallet - added now, ready for your next order`]);

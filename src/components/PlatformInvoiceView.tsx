@@ -25,6 +25,8 @@ export interface PlatformInvoice {
   gst_rate: number;
   shipping_amount: number;
   cod_amount: number;
+  // Its invoice for a customer's cancellation fee (GST included).
+  cancellation_fee_amount?: number;
   taxable_value: number;
   cgst_amount: number;
   sgst_amount: number;
@@ -48,13 +50,15 @@ const addressLines = (a: Address) =>
 // AllBoutiqs' own tax invoice to the customer for the Cash on Delivery fee
 // (3% + GST) and any shipping charge that isn't the boutique's - issued with
 // the boutique's goods invoice (platform_invoices, migration
-// 20261110150000). Amounts include GST.
+// 20261110150000) - or for a customer's cancellation fee (20261214140000).
+// Amounts include GST.
 export function PlatformInvoiceView({ invoice }: { invoice: PlatformInvoice }) {
   const intra = invoice.supply_type === "intra_state";
   const rate = Number(invoice.gst_rate);
   const rows: [string, number][] = [
     ["Shipping charges", Number(invoice.shipping_amount)],
     ["Cash on Delivery fee", Number(invoice.cod_amount)],
+    ["Cancellation fee - order cancelled by you, refunded to your original payment", Number(invoice.cancellation_fee_amount ?? 0)],
   ];
   const lines = rows.filter(([, amount]) => amount > 0);
   const elementId = `platform-invoice-${invoice.invoice_number.replace(/\W+/g, "-")}`;

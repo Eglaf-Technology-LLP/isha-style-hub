@@ -313,7 +313,7 @@ export function AdminMoneySummary({ isAdmin }: { isAdmin: boolean }) {
             lines={[
               { op: "+", label: "Delivery charges", amount: b.shipping_kept },
               { op: "+", label: "COD charge (before GST)", amount: customer.cod_charge, count: customer.cod_charge_n },
-              { op: "+", label: "Refund charges (before GST)", amount: refund_charge.fee, count: refund_charge.n },
+              { op: "+", label: "Refund & cancellation charges (before GST)", amount: refund_charge.fee, count: refund_charge.n },
               { op: "=", label: "Charges", amount: f.customerCharges },
             ]}
           />
@@ -339,7 +339,7 @@ export function AdminMoneySummary({ isAdmin }: { isAdmin: boolean }) {
               { op: "+", label: "GST on commission, technology fee & courier", amount: b.fee_gst },
               { op: "+", label: "GST on payment processing fee", amount: b.gateway_fee_gst, hideIfZero: true },
               { op: "+", label: "GST on COD charges", amount: customer.cod_charge_gst, hideIfZero: true },
-              { op: "+", label: "GST on refund charges", amount: refund_charge.gst, hideIfZero: true },
+              { op: "+", label: "GST on refund & cancellation charges", amount: refund_charge.gst, hideIfZero: true },
               { op: "+", label: "GST TCS", amount: b.tcs },
               { op: "+", label: "Income-tax TDS", amount: b.tds },
               { op: "=", label: "To deposit", amount: f.taxesHeld },

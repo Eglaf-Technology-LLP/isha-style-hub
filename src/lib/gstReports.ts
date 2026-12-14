@@ -379,7 +379,8 @@ export function checkRows(checks: MoneyCheck[]) {
 
 // ---------- AllBoutiqs only ----------
 
-// AllBoutiqs' invoices to customers (its own GSTR-1, B2C): COD fee (3% + GST), shipping.
+// AllBoutiqs' invoices to customers (its own GSTR-1, B2C): COD fee (3% + GST),
+// shipping, and a customer's cancellation fee (5%, GST included).
 export function courierInvoiceRows(invoices: CourierInvoice[]) {
   return invoices.map((i) => ({
     "Invoice no.": i.invoice_number,
@@ -388,6 +389,7 @@ export function courierInvoiceRows(invoices: CourierInvoice[]) {
     SAC: i.sac_code,
     Shipping: n(i.shipping_amount),
     "COD fee (incl. GST)": n(i.cod_amount),
+    "Cancellation fee (incl. GST)": n(i.cancellation_fee_amount),
     "Taxable value": n(i.taxable_value),
     "GST rate %": n(i.gst_rate),
     CGST: n(i.cgst_amount),

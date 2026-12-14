@@ -16,6 +16,7 @@ import { useFlashFocus } from "@/hooks/useDeepLink";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, orderRef } from "@/lib/format";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
+import { CANCELLATION_FEE_PCT, NO_CANCELLATION_FEE } from "@/lib/orderCancel";
 
 const cancelledByClass: Record<OrderCancellation["cancelledBy"], string> = {
   customer: "bg-blue-50 text-blue-800 border-blue-200",
@@ -23,20 +24,19 @@ const cancelledByClass: Record<OrderCancellation["cancelledBy"], string> = {
   allboutiqs: "bg-muted text-foreground",
 };
 
-// Client corrections Box 2 / Part 2 A11: a fee only ever applies to a
-// customer's own cancellation; the boutique or AllBoutiqs cancelling is a
-// full refund. Since 24 Nov 2026 there is no cancellation fee at all, so
-// this shows what was actually kept back - nothing so far.
+// What was kept back (client, 14 Dec 2026): 5% (GST included) on a
+// customer's own cancel refunded to the original payment; nothing to the
+// wallet, or when the boutique or AllBoutiqs cancels. One wording for none.
 function CancellationFee({ c }: { c: OrderCancellation }) {
   if (c.cancellationFee > 0) {
     return (
       <div className="flex flex-col">
         <span className="font-medium">{formatMoney(c.cancellationFee)}</span>
-        <span className="text-xs text-muted-foreground">GST included</span>
+        <span className="text-xs text-muted-foreground">{CANCELLATION_FEE_PCT}% · GST included</span>
       </div>
     );
   }
-  return <span className="text-muted-foreground">{c.cancelledBy === "customer" ? "No fee" : "None - full refund"}</span>;
+  return <span className="text-muted-foreground">{NO_CANCELLATION_FEE}</span>;
 }
 
 interface CancelledOrdersManagementProps {

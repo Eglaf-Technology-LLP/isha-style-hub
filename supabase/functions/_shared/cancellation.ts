@@ -2,7 +2,7 @@ import { orderRef } from "./orderRef.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { errorMessage } from "./auth.ts";
 import { cancelShiprocketShipment } from "./shiprocket.ts";
-import { refundCustomer, RefundValidationError } from "./refunds.ts";
+import { CANCELLATION_FEE, refundCustomer, RefundValidationError } from "./refunds.ts";
 import { links, notifyAllAdmins, notifyVendorMembers } from "./notify.ts";
 
 // A vendor_order past this point already finished its own lifecycle -
@@ -43,6 +43,9 @@ export interface CancelOneVendorOrderParams {
   force?: boolean;
   // Who cancelled, for the refund's note: "customer" (default) or "boutique".
   cancelledByLabel?: "customer" | "boutique";
+  // The order's own customer cancelled it (not the boutique, an admin or the
+  // warehouse): a refund to the original payment keeps the cancellation fee.
+  customerCancel?: boolean;
 }
 
 export interface CancelOneVendorOrderResult {
@@ -52,7 +55,7 @@ export interface CancelOneVendorOrderResult {
   refundId: string | null;
   // The part refunded into the customer's wallet.
   walletRefund: number;
-  // The refund charge kept back, GST included.
+  // The cancellation fee kept back, GST included.
   refundCharge: number;
   refundError: string | null;
   wasAlreadyShipped: boolean;
@@ -70,7 +73,16 @@ export async function cancelOneVendorOrder(
   supabase: SupabaseClient,
   params: CancelOneVendorOrderParams,
 ): Promise<CancelOneVendorOrderResult> {
-  const { vendorOrder, order, cancelledBy, reason, refundMethod, force = false, cancelledByLabel = "customer" } = params;
+  const {
+    vendorOrder,
+    order,
+    cancelledBy,
+    reason,
+    refundMethod,
+    force = false,
+    cancelledByLabel = "customer",
+    customerCancel = false,
+  } = params;
   const skip = (skippedReason: string): CancelOneVendorOrderResult => ({
     vendorOrderId: vendorOrder.id,
     cancelled: false,
@@ -216,10 +228,13 @@ export async function cancelOneVendorOrder(
         reason: `Order cancelled by ${cancelledByLabel}: ${reason}`,
         initiatedBy: cancelledBy,
         vendorOrderId: vendorOrder.id,
-        // Back to the wallet or the online payment: in full. The refund
-        // charge is only on a Cash on Delivery order's bank transfer (client,
-        // 10 Nov 2026) - a cancellation never is one.
-        charge: null,
+        // The customer's own cancel back to the online payment keeps 5% as
+        // a cancellation fee, GST included (client, 14 Dec 2026); the part
+        // paid from the wallet goes back to it in full (refundCustomer). To
+        // the wallet, or cancelled by the boutique / AllBoutiqs: in full. The
+        // database issues AllBoutiqs' invoice for the fee when the
+        // cancellation is recorded below (issue_cancellation_fee_invoice).
+        charge: customerCancel && method === "original" ? CANCELLATION_FEE : null,
       });
       refundId = result.refundId;
       walletRefund = result.walletAmount;

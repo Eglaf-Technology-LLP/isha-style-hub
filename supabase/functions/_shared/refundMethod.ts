@@ -28,16 +28,29 @@ export const CHARGE_FREE_RETURN_REASONS = [
 
 // The refund charge (platform_settings.refund_charge_pct, plus GST on it):
 // only on a Cash on Delivery order's refund by bank transfer (client, 10 Nov
-// 2026). The wallet and the original online payment get the full amount.
+// 2026). The wallet and the original online payment of a return get the
+// full amount. `inclusive`: pct is the whole charge with its GST inside.
 export interface RefundCharge {
   pct: number;
   gstPct: number;
+  inclusive?: boolean;
 }
+
+// A customer's own cancellation refunded to the original payment: 5% kept as
+// a cancellation fee, GST included - 95% goes back (client, 14 Dec 2026, as
+// the FAQ says). To the wallet, or cancelled by the boutique or AllBoutiqs:
+// none. Same as CANCELLATION_FEE_PCT in src/lib/orderCancel.ts.
+export const CANCELLATION_FEE: RefundCharge = { pct: 5, gstPct: 18, inclusive: true };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function refundChargeOn(gross: number, charge: RefundCharge | null): { fee: number; gst: number } {
   if (!charge || gross <= 0) return { fee: 0, gst: 0 };
+  if (charge.inclusive) {
+    const total = round2((gross * charge.pct) / 100);
+    const fee = round2((total * 100) / (100 + charge.gstPct));
+    return { fee, gst: round2(total - fee) };
+  }
   const fee = round2((gross * charge.pct) / 100);
   return { fee, gst: round2((fee * charge.gstPct) / 100) };
 }

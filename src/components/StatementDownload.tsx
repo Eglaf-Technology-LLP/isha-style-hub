@@ -348,7 +348,8 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
     [lines, orderFilter, payoutFilter, paymentFilter],
   );
   const reports = useMemo(() => {
-    const courierByVo = new Map(docs.courier.map((c) => [c.vendor_order_id, c]));
+    // A part's COD fee / shipping invoice - not its cancellation fee invoice.
+    const courierByVo = new Map(docs.courier.filter((c) => !c.order_cancellation_id).map((c) => [c.vendor_order_id, c]));
     const courierCreditByVo = new Map(docs.courierCredits.map((c) => [c.vendor_order_id, c]));
     const docStamps = new Map<string, RecordStamps>([
       ...docs.sales.map((i) => [i.invoice_number, i] as const),
@@ -464,7 +465,12 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       "Every figure that has to agree with another - payout, fees, GST, invoices less credit notes, TCS, fee invoices, transfers, return refunds - with the difference. All 0.00 = everything matches to the paisa.",
       false,
     ],
-    ["courier", "AllBoutiqs invoices to customers", "AllBoutiqs' own invoices to customers for the COD fee - 3% + GST (its GSTR-1, B2C).", true],
+    [
+      "courier",
+      "AllBoutiqs invoices to customers",
+      "AllBoutiqs' own invoices to customers for the COD fee - 3% + GST - and a customer's cancellation fee - 5%, GST included (its GSTR-1, B2C).",
+      true,
+    ],
     [
       "courierCredits",
       "AllBoutiqs credit notes to customers",

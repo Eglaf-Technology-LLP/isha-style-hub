@@ -113,7 +113,8 @@ export function OrderCancellationDialog({
   };
 
   const hasSelection = Object.values(selectedGroupIds).some(Boolean);
-  // The refund for what's ticked - no cancellation fee (24 Nov 2026).
+  // The refund for what's ticked, before any cancellation fee (the picker
+  // shows what each refund method gives back).
   const selectedRefund = partRefunds
     ? groups
         .filter((g) => !g.blocked && selectedGroupIds[g.vendorOrderId])
@@ -159,7 +160,8 @@ export function OrderCancellationDialog({
     const walletRefund = (data?.cancelled ?? []).reduce((sum, c) => sum + Number(c.wallet_refund ?? 0), 0);
     const refundCharged = (data?.cancelled ?? []).reduce((sum, c) => sum + Number(c.refund_charge ?? 0), 0);
     const walletNote = walletRefund > 0 ? ` ${formatMoney(walletRefund)} has been added to your wallet.` : "";
-    const chargeNote = refundCharged > 0 ? ` A refund charge of ${formatMoney(refundCharged)} (incl. GST) was deducted.` : "";
+    const chargeNote =
+      refundCharged > 0 ? ` A cancellation fee of ${formatMoney(refundCharged)} (GST included) was kept.` : "";
 
     if (cancelledCount === 0) {
       toast.error("Nothing could be cancelled - those items have already progressed too far.");

@@ -25,12 +25,25 @@ export function isPartCancellableByCustomer(status: string, inWarehouseParcel = 
   return CUSTOMER_CANCELLABLE_STATUSES.includes(status) && !inWarehouseParcel;
 }
 
-// What cancelling one boutique part refunds - the same sum cancel-order-items
-// refunds (supabase/functions/_shared/cancellation.ts): its items and
-// delivery charge, less their share of any coupon. There is no cancellation
-// fee (24 Nov 2026: the client asked for 5%; the decision was no fee on a
-// customer's cancel - only a Cash on Delivery bank-transfer refund carries
-// the refund charge, and a cancelled COD order was never paid).
+// A customer's own cancel refunded to the original payment keeps 5% as a
+// cancellation fee, GST included - 95% goes back (client, 14 Dec 2026, as the
+// FAQ says). To the AllBoutiqs wallet, or cancelled by the boutique or
+// AllBoutiqs: no fee. Same as CANCELLATION_FEE in
+// supabase/functions/_shared/refundMethod.ts.
+export const CANCELLATION_FEE_PCT = 5;
+
+// The fee on what goes back to the original payment, GST included.
+export function cancellationFeeOn(amount: number): number {
+  return amount > 0 ? Math.round(((amount * CANCELLATION_FEE_PCT) / 100) * 100) / 100 : 0;
+}
+
+// The one wording for a cancellation that kept no fee (client, 14 Dec 2026).
+export const NO_CANCELLATION_FEE = "No fee - full refund";
+
+// What cancelling one boutique part refunds before any cancellation fee -
+// the same sum cancel-order-items refunds
+// (supabase/functions/_shared/cancellation.ts): its items and delivery
+// charge, less their share of any coupon.
 export function partCancelRefund(
   part: { subtotal?: number | null; shipping_cost?: number | null },
   items: { discount_amount?: number | null }[],

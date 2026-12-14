@@ -103,6 +103,9 @@ Deno.serve(async (req) => {
         cancelledBy: userId,
         reason,
         refundMethod: refund_method ?? undefined,
+        // The order's customer (not an admin cancelling for AllBoutiqs): a
+        // refund to the original payment keeps the 5% cancellation fee.
+        customerCancel: order.user_id === userId,
       });
       results.push(result);
     }

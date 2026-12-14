@@ -2136,6 +2136,7 @@ export type Database = {
           billing_address: Json | null
           billing_name: string | null
           billing_state: string | null
+          cancellation_fee_amount: number
           cgst_amount: number
           cod_amount: number
           created_at: string
@@ -2145,6 +2146,7 @@ export type Database = {
           igst_amount: number
           invoice_number: string
           issued_at: string
+          order_cancellation_id: string | null
           order_id: string
           place_of_supply_code: string | null
           sac_code: string
@@ -2163,6 +2165,7 @@ export type Database = {
           billing_address?: Json | null
           billing_name?: string | null
           billing_state?: string | null
+          cancellation_fee_amount?: number
           cgst_amount?: number
           cod_amount?: number
           created_at?: string
@@ -2172,6 +2175,7 @@ export type Database = {
           igst_amount?: number
           invoice_number: string
           issued_at?: string
+          order_cancellation_id?: string | null
           order_id: string
           place_of_supply_code?: string | null
           sac_code: string
@@ -2190,6 +2194,7 @@ export type Database = {
           billing_address?: Json | null
           billing_name?: string | null
           billing_state?: string | null
+          cancellation_fee_amount?: number
           cgst_amount?: number
           cod_amount?: number
           created_at?: string
@@ -2199,6 +2204,7 @@ export type Database = {
           igst_amount?: number
           invoice_number?: string
           issued_at?: string
+          order_cancellation_id?: string | null
           order_id?: string
           place_of_supply_code?: string | null
           sac_code?: string
