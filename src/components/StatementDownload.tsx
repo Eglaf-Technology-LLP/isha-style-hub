@@ -36,7 +36,12 @@ import {
 import { formatDate } from "@/lib/dates";
 import type { RecordStamps } from "@/lib/recordDates";
 import { useRecordStamps } from "@/hooks/useRecordStamps";
-import { VENDOR_GST_DETAIL_REPORTS, VENDOR_GST_DETAIL_REPORTS_ENABLED } from "@/lib/hiddenFeatures";
+import {
+  ADMIN_GST_DETAIL_REPORTS,
+  ADMIN_GST_DETAIL_REPORTS_ENABLED,
+  VENDOR_GST_DETAIL_REPORTS,
+  VENDOR_GST_DETAIL_REPORTS_ENABLED,
+} from "@/lib/hiddenFeatures";
 import { useShown } from "@/hooks/useSuperAdmin";
 import { formatINR } from "@/lib/format";
 import {
@@ -159,6 +164,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
   const [kind, setKind] = useState<PeriodKind>("monthly");
   // Hidden screens (src/lib/hiddenFeatures.ts): a super admin sees them all.
   const showGstDetail = useShown(VENDOR_GST_DETAIL_REPORTS_ENABLED);
+  const showAdminGstDetail = useShown(ADMIN_GST_DETAIL_REPORTS_ENABLED);
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [fy, setFy] = useState(fiscalYearOf(new Date()));
@@ -478,10 +484,12 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       true,
     ],
   ];
-  // Some reports are hidden from boutiques for now (src/lib/hiddenFeatures.ts).
-  const shownTaxSections = TAX_SECTIONS.filter(
-    ([key, , , adminOnly]) =>
-      admin || (!adminOnly && (showGstDetail || !VENDOR_GST_DETAIL_REPORTS.includes(key))),
+  // Some reports are hidden from boutiques, and some from admins who aren't
+  // super admins, for now (src/lib/hiddenFeatures.ts).
+  const shownTaxSections = TAX_SECTIONS.filter(([key, , , adminOnly]) =>
+    admin
+      ? showAdminGstDetail || !ADMIN_GST_DETAIL_REPORTS.includes(key)
+      : !adminOnly && (showGstDetail || !VENDOR_GST_DETAIL_REPORTS.includes(key)),
   );
   const taxKeys = shownTaxSections.map(([k]) => k);
   const excel = (keys: SheetKey[], suffix = "") =>
