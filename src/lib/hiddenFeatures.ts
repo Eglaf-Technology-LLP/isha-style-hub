@@ -104,3 +104,11 @@ export const CUSTOMISATION_REFERENCE_PHOTO_ENABLED = false;
 // "all" Excel, nor the "checks don't match" line that points at Checks.
 export const VENDOR_GST_DETAIL_REPORTS_ENABLED = false;
 export const VENDOR_GST_DETAIL_REPORTS = ["b2cs", "b2cl", "cdnur", "hsn", "docsIssued", "eco", "tcsDocs", "checks"];
+
+// Admin's Reports (statement), 2026-12-14: these reports only for a super
+// admin (GSTR-1 B2CS, B2CL, CDNUR, Documents issued, Table 14, AllBoutiqs
+// invoices to customers B2CS, Checks). While false an admin gets neither the
+// tabs nor their sheets in the "whole statement" Excel / PDF, nor the
+// "checks don't match" line that points at Checks.
+export const ADMIN_GST_DETAIL_REPORTS_ENABLED = false;
+export const ADMIN_GST_DETAIL_REPORTS = ["b2cs", "b2cl", "cdnur", "docsIssued", "eco", "courierB2cs", "checks"];
