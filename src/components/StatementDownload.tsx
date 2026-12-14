@@ -727,7 +727,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
             <>
               <span className="font-medium">{t.orders} orders</span> · product value {money(t.productValue)} · GST{" "}
               {money(t.gst)} · platform fees incl. GST {money(t.fees)} · payment processing fee incl. GST{" "}
-              {money(t.processing)} · TCS{" "}
+              {money(t.processing)} · courier & logistics {money(t.courier)} · TCS{" "}
               {money(t.tcs)} · TDS {money(t.tds)} · <span className="font-medium">net payout {money(t.payout)}</span>
             </>
           )}
