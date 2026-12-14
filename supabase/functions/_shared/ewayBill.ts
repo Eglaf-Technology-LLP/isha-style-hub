@@ -187,14 +187,18 @@ function supplyFor(m: Movement): { supply_type: "O" | "I"; sub_supply_type: numb
   };
 }
 
-// A request not yet used by a live booking (a cancelled booking frees it).
+// The movement's request: one per part and movement (and return / send-back)
+// until it's cancelled (user, 14 Dec 2026), booked or not. A booking after a
+// cancelled one carries the same bill, and asking again after the parcel has
+// gone gets this one back - never a second request on the same document
+// (#366ABADD had one on the invoice its bill was already made on).
 async function findOpenEwayBill(supabase: SupabaseClient, m: MovementKey): Promise<EwayBill | null> {
   let q = supabase
     .from("eway_bills")
     .select("*")
     .eq("vendor_order_id", m.vendorOrderId)
     .eq("leg", m.leg)
-    .or("status.eq.pending,and(status.eq.active,shipment_id.is.null)");
+    .neq("status", "cancelled");
   q = m.returnRequestId ? q.eq("return_request_id", m.returnRequestId) : q.is("return_request_id", null);
   q = m.sendBackId ? q.eq("send_back_id", m.sendBackId) : q.is("send_back_id", null);
   const { data } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -486,7 +490,9 @@ export async function ewayBillForShiprocket(
   };
 }
 
-// The booking that used it - a later booking of this movement needs a new one.
+// The booking that carries it. A booking after a cancelled one takes the
+// same bill over (findOpenEwayBill); its courier change is passed on to the
+// admins by chooseCourier.
 export async function markEwayBillsUsed(supabase: SupabaseClient, billIds: string[], shipmentId: string) {
   if (!billIds.length) return;
   const { error } = await supabase.from("eway_bills").update({ shipment_id: shipmentId }).in("id", billIds);
