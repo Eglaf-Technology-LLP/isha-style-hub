@@ -907,6 +907,7 @@ export type Database = {
           id: string
           logistics_fee_amount: number
           logistics_sac_code: string | null
+          processing_fee_amount: number
           igst_amount: number
           invoice_number: string
           issued_at: string
@@ -944,6 +945,7 @@ export type Database = {
           id?: string
           logistics_fee_amount?: number
           logistics_sac_code?: string | null
+          processing_fee_amount?: number
           igst_amount?: number
           invoice_number: string
           issued_at?: string
@@ -981,6 +983,7 @@ export type Database = {
           id?: string
           logistics_fee_amount?: number
           logistics_sac_code?: string | null
+          processing_fee_amount?: number
           igst_amount?: number
           invoice_number?: string
           issued_at?: string
@@ -2230,6 +2233,8 @@ export type Database = {
           marketplace_commission_pct: number
           note: string | null
           payment_gateway_fee_pct: number
+          processing_fee_pct: number
+          emi_processing_fee_pct: number
           payout_cutoff_time: string
           payout_cutoff_weekday: number
           payout_hold_hours: number
@@ -2253,6 +2258,8 @@ export type Database = {
           marketplace_commission_pct?: number
           note?: string | null
           payment_gateway_fee_pct?: number
+          processing_fee_pct?: number
+          emi_processing_fee_pct?: number
           payout_cutoff_time?: string
           payout_cutoff_weekday?: number
           payout_hold_hours?: number
@@ -2276,6 +2283,8 @@ export type Database = {
           marketplace_commission_pct?: number
           note?: string | null
           payment_gateway_fee_pct?: number
+          processing_fee_pct?: number
+          emi_processing_fee_pct?: number
           payout_cutoff_time?: string
           payout_cutoff_weekday?: number
           payout_hold_hours?: number
@@ -3775,6 +3784,7 @@ export type Database = {
           fee_invoice_id: string | null
           fees_computed_at: string | null
           gateway_fee_amount: number
+          gateway_fee_gst_amount: number | null
           gateway_fee_rate: number
           goods_gst: number
           goods_value: number
@@ -3850,6 +3860,7 @@ export type Database = {
           fee_invoice_id?: string | null
           fees_computed_at?: string | null
           gateway_fee_amount?: number
+          gateway_fee_gst_amount?: number | null
           gateway_fee_rate?: number
           goods_gst?: number
           goods_value?: number
@@ -3925,6 +3936,7 @@ export type Database = {
           fee_invoice_id?: string | null
           fees_computed_at?: string | null
           gateway_fee_amount?: number
+          gateway_fee_gst_amount?: number | null
           gateway_fee_rate?: number
           goods_gst?: number
           goods_value?: number
@@ -4942,6 +4954,8 @@ export type Database = {
           marketplace_commission_pct: number
           note: string | null
           payment_gateway_fee_pct: number
+          processing_fee_pct: number
+          emi_processing_fee_pct: number
           payout_cutoff_time: string
           payout_cutoff_weekday: number
           payout_hold_hours: number
@@ -5038,6 +5052,9 @@ export type Database = {
           product_value: number
           refunded: number
           returned_value: number
+          processing_fee_gst: number
+          processing_fee_rate: number
+          paid_via: string
           shipping_credit: number
           status: string
           supply_type: string
@@ -5257,6 +5274,7 @@ export type Database = {
           fee_invoice_id: string | null
           fees_computed_at: string | null
           gateway_fee_amount: number
+          gateway_fee_gst_amount: number | null
           gateway_fee_rate: number
           goods_gst: number
           goods_value: number
@@ -5441,6 +5459,7 @@ export type Database = {
           fee_invoice_id: string | null
           fees_computed_at: string | null
           gateway_fee_amount: number
+          gateway_fee_gst_amount: number | null
           gateway_fee_rate: number
           goods_gst: number
           goods_value: number

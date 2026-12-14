@@ -17,9 +17,14 @@ export interface VendorOrderEarning {
   grossSales: number;
   commissionRate: number;
   commissionAmount: number;
+  // Payment Processing Service Fee %, before GST (0 on Cash on Delivery).
+  processingFeeRate: number;
+  // How the customer paid online (Razorpay: upi, card, emi...), if known.
+  paidVia: string | null;
   // Everything else net_payable takes off (see compute_vendor_order_fees):
-  // technology fee, GST on AllBoutiqs' fees, payment gateway, courier / COD
-  // handling (when charged to the boutique), GST TCS and income-tax TDS.
+  // technology fee, GST on the platform fees, the Payment Processing Service
+  // Fee and its GST, courier / COD handling (when charged to the boutique),
+  // GST TCS and income-tax TDS.
   fees: FeeBreakdown;
   feesTotal: number;
   netPayable: number;
@@ -27,8 +32,13 @@ export interface VendorOrderEarning {
 
 export interface FeeBreakdown {
   techFee: number;
+  // GST on the commission, technology fee and courier & logistics charge.
   feeGst: number;
-  gateway: number;
+  // Payment Processing Service Fee: 2% of what the customer paid online, 3%
+  // on EMI, before GST (parts priced before 14 Dec 2026: 2.36%, GST inside).
+  processingFee: number;
+  // 18% GST on the processing fee (with feeGst = the part's fee_gst_amount).
+  processingGst: number;
   courierAndCod: number;
   tcs: number;
   tds: number;
@@ -45,12 +55,22 @@ export interface VendorEarningsSummary {
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-export const ZERO_FEES: FeeBreakdown = { techFee: 0, feeGst: 0, gateway: 0, courierAndCod: 0, tcs: 0, tds: 0 };
-export const sumFees = (f: FeeBreakdown) => r2(f.techFee + f.feeGst + f.gateway + f.courierAndCod + f.tcs + f.tds);
+export const ZERO_FEES: FeeBreakdown = {
+  techFee: 0,
+  feeGst: 0,
+  processingFee: 0,
+  processingGst: 0,
+  courierAndCod: 0,
+  tcs: 0,
+  tds: 0,
+};
+export const sumFees = (f: FeeBreakdown) =>
+  r2(f.techFee + f.feeGst + f.processingFee + f.processingGst + f.courierAndCod + f.tcs + f.tds);
 export const addFees = (a: FeeBreakdown, b: FeeBreakdown): FeeBreakdown => ({
   techFee: r2(a.techFee + b.techFee),
   feeGst: r2(a.feeGst + b.feeGst),
-  gateway: r2(a.gateway + b.gateway),
+  processingFee: r2(a.processingFee + b.processingFee),
+  processingGst: r2(a.processingGst + b.processingGst),
   courierAndCod: r2(a.courierAndCod + b.courierAndCod),
   tcs: r2(a.tcs + b.tcs),
   tds: r2(a.tds + b.tds),
@@ -64,7 +84,7 @@ const unwrapOne = <T,>(value: T | T[] | null | undefined): T | null =>
 
 // The vendor_orders columns an earning is worked out from.
 export const VENDOR_EARNING_COLUMNS =
-  "id, order_id, created_at, updated_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, logistics_kept, order:orders(payment_status, payment_method, cod_charge)";
+  "id, order_id, created_at, updated_at, delivered_at, status, subtotal, shipping_cost, goods_value, shipping_to_boutique, commission_rate, commission_amount, tech_fee_amount, fee_gst_amount, gateway_fee_rate, gateway_fee_amount, gateway_fee_gst_amount, courier_charge, logistics_fee_amount, cod_handling_charge, tcs_amount, tds_amount, net_payable, rzp_reversed_amount, logistics_kept, order:orders(payment_status, payment_method, paid_via, cod_charge)";
 
 // One boutique order's sale, commission, fees and net - the same stored
 // figures net_payable is made of, so Gross - Commission - Fees always equals
@@ -73,10 +93,12 @@ export const VENDOR_EARNING_COLUMNS =
 export function toVendorOrderEarning(vo: any): VendorOrderEarning {
   const n = (v: unknown) => Number(v ?? 0);
   const toBoutique = !!vo.shipping_to_boutique;
+  const processingGst = n(vo.gateway_fee_gst_amount);
   const fees: FeeBreakdown = {
     techFee: n(vo.tech_fee_amount),
-    feeGst: n(vo.fee_gst_amount),
-    gateway: n(vo.gateway_fee_amount),
+    feeGst: r2(n(vo.fee_gst_amount) - processingGst),
+    processingFee: n(vo.gateway_fee_amount),
+    processingGst,
     // The courier & logistics charge per piece (its GST is in feeGst); a COD
     // charge the customer paid at checkout isn't the boutique's (Extra list M).
     courierAndCod: r2(
@@ -97,6 +119,8 @@ export function toVendorOrderEarning(vo: any): VendorOrderEarning {
     grossSales: r2((vo.goods_value != null ? n(vo.goods_value) : n(vo.subtotal)) + (toBoutique ? n(vo.shipping_cost) : 0)),
     commissionRate: n(vo.commission_rate),
     commissionAmount: n(vo.commission_amount),
+    processingFeeRate: n(vo.gateway_fee_rate),
+    paidVia: unwrapOne(vo.order)?.paid_via ?? null,
     fees,
     feesTotal: sumFees(fees),
     // What the boutique is actually paid (less anything Razorpay took back).
@@ -180,8 +204,10 @@ export function useVendorEarnings(vendorId: string | undefined) {
       "Commission Rate %": o.commissionRate,
       Commission: o.commissionAmount,
       "Technology fee": o.fees.techFee,
-      "GST on AllBoutiqs fees": o.fees.feeGst,
-      "Payment gateway fee": o.fees.gateway,
+      "GST on platform fees": o.fees.feeGst,
+      "Payment processing fee %": o.processingFeeRate,
+      "Payment processing fee": o.fees.processingFee,
+      "GST on payment processing fee": o.fees.processingGst,
       "Courier & COD": o.fees.courierAndCod,
       "GST TCS": o.fees.tcs,
       "Income-tax TDS": o.fees.tds,

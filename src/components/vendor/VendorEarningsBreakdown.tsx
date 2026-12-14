@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Wallet, Percent, Receipt, TrendingUp, Download } from "lucide-react";
 import { useVendorEarnings, type FeeBreakdown } from "@/hooks/useVendorEarnings";
 import { formatMoney } from "@/lib/format";
+import { processingFeeRates } from "@/lib/paymentMode";
 
 interface VendorEarningsBreakdownProps {
   vendorId: string;
@@ -10,8 +11,9 @@ interface VendorEarningsBreakdownProps {
 
 const FEE_LINES: [keyof FeeBreakdown, string][] = [
   ["techFee", "Technology fee"],
-  ["feeGst", "GST on AllBoutiqs fees"],
-  ["gateway", "Payment gateway fee"],
+  ["feeGst", "GST on platform fees"],
+  ["processingFee", "Payment processing fee"],
+  ["processingGst", "GST on payment processing fee"],
   ["courierAndCod", "Courier & logistics, COD"],
   ["tcs", "GST TCS"],
   ["tds", "Income-tax TDS"],
@@ -34,6 +36,10 @@ export function VendorEarningsBreakdown({ vendorId }: VendorEarningsBreakdownPro
 
   const rates = [...new Set((summary?.orders ?? []).map((o) => o.commissionRate))];
   const feeLines = FEE_LINES.filter(([key]) => (summary?.fees[key] ?? 0) !== 0);
+  // "2% online, 3% EMI" - the processing fee rates these orders were charged.
+  const processingRates = processingFeeRates(
+    (summary?.orders ?? []).map((o) => ({ rate: o.processingFeeRate, paidVia: o.paidVia, fee: o.fees.processingFee })),
+  );
 
   return (
     <div>
@@ -90,7 +96,7 @@ export function VendorEarningsBreakdown({ vendorId }: VendorEarningsBreakdownPro
               <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                 {feeLines.map(([key, label]) => (
                   <li key={key} className="flex justify-between gap-2">
-                    <span>{label}</span>
+                    <span>{key === "processingFee" && processingRates ? `${label} (${processingRates})` : label}</span>
                     <span className="tabular-nums">{formatMoney(summary?.fees[key])}</span>
                   </li>
                 ))}

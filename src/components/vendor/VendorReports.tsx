@@ -13,7 +13,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatMoney } from "@/lib/format";
 import { formatDate } from "@/lib/dates";
 import { buildWorkbook } from "@/lib/excelImportExport";
-import { fiscalYearOf, orderRows, periodRange, type StatementLine } from "@/lib/statement";
+import {
+  fiscalYearOf,
+  orderRows,
+  periodRange,
+  platformFeeGstOf,
+  processingGstOf,
+  processingRateOf,
+  statementPaymentLabel,
+  type StatementLine,
+} from "@/lib/statement";
+import { processingFeeRates } from "@/lib/paymentMode";
 import { RecordDateCells, RecordDateHeads } from "@/components/RecordDates";
 import { useRecordStamps } from "@/hooks/useRecordStamps";
 
@@ -23,12 +33,15 @@ type Scope = "completed" | "all";
 const n = (v: unknown) => Number(v ?? 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const tcsOf = (l: StatementLine) => n(l.tcs_cgst) + n(l.tcs_sgst) + n(l.tcs_igst);
-const platformFeesOf = (l: StatementLine) => n(l.commission) + n(l.tech_fee) + n(l.fee_gst);
+// Commission + technology fee + their GST (and the courier's GST).
+const platformFeesOf = (l: StatementLine) => n(l.commission) + n(l.tech_fee) + platformFeeGstOf(l);
+// The Payment Processing Service Fee with its GST.
+const processingOf = (l: StatementLine) => r2(n(l.gateway_fee) + processingGstOf(l));
 const shippingFeesOf = (l: StatementLine) => n(l.courier) + n(l.cod_charge);
 
 // Reports (Extra list H + I): for a period, the boutique's completed orders
 // and every amount between what customers paid and what the boutique is
-// paid - coupon, GST, platform fees, transaction fees, shipping, TCS, TDS -
+// paid - coupon, GST, platform fees, payment processing fee, shipping, TCS, TDS -
 // from the same per-order lines as the downloadable statement.
 export function VendorReports({ vendorId }: { vendorId: string }) {
   const today = format(new Date(), "yyyy-MM-dd");
@@ -78,12 +91,21 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
   const paid = sum((l) => n(l.goods_value));
   const discount = sum((l) => n(l.discount));
   const shippingCredit = sum((l) => n(l.shipping_credit));
+  // "2% online, 3% EMI" - the processing fee rates these orders paid.
+  const processingRates = processingFeeRates(
+    shown.map((l) => ({ rate: n(l.processing_fee_rate), paidVia: l.paid_via, fee: n(l.gateway_fee) })),
+  );
   const deductions: [string, number, string?][] = [
     ["Marketplace commission", sum((l) => n(l.commission)), "Platform fee"],
     ["Technology & service fee", sum((l) => n(l.tech_fee)), "Platform fee"],
-    ["GST on AllBoutiqs fees", sum((l) => n(l.fee_gst)), "18% on the commission, technology fee and courier & logistics charge"],
-    ["Payment gateway fee", sum((l) => n(l.gateway_fee)), "Transaction fee on online payments"],
-    ["Courier & logistics", sum((l) => n(l.courier)), "Fixed charge per piece shipped (+ GST, above)"],
+    ["Courier & logistics", sum((l) => n(l.courier)), "Fixed charge per piece shipped"],
+    ["GST on platform fees", sum(platformFeeGstOf), "18% on the commission, technology fee and courier & logistics charge"],
+    [
+      "Payment processing fee",
+      sum((l) => n(l.gateway_fee)),
+      `${processingRates} of what customers paid online - none on Cash on Delivery`,
+    ],
+    ["GST on payment processing fee", sum(processingGstOf), "18% on the payment processing fee"],
     ["COD handling charge", sum((l) => n(l.cod_charge))],
     ["GST TCS", sum(tcsOf), "Section 52, CGST Act - claim it in your GST return"],
     ["Income-tax TDS", sum((l) => n(l.tds)), "Section 194-O - claim it in your income-tax return"],
@@ -230,7 +252,7 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
                         <TableHead className="text-right">Coupon</TableHead>
                         <TableHead className="text-right">GST</TableHead>
                         <TableHead className="text-right">Platform fees</TableHead>
-                        <TableHead className="text-right">Transaction fee</TableHead>
+                        <TableHead className="text-right">Processing fee + GST</TableHead>
                         <TableHead className="text-right">Shipping</TableHead>
                         <TableHead className="text-right">TCS</TableHead>
                         <TableHead className="text-right">TDS</TableHead>
@@ -245,12 +267,17 @@ export function VendorReports({ vendorId }: { vendorId: string }) {
                           <TableCell className="font-mono whitespace-nowrap">{l.order_number}</TableCell>
                           <TableCell className="whitespace-nowrap">{formatDate(l.order_date)}</TableCell>
                           <TableCell className="whitespace-nowrap">{l.delivered_on ? formatDate(l.delivered_on) : "-"}</TableCell>
-                          <TableCell>{l.payment_method === "cod" ? "COD" : "Prepaid"}</TableCell>
+                          <TableCell className="whitespace-nowrap">{statementPaymentLabel(l)}</TableCell>
                           <Money v={n(l.goods_value)} />
                           <Money v={n(l.discount)} />
                           <Money v={n(l.gst)} />
                           <Money v={platformFeesOf(l)} />
-                          <Money v={n(l.gateway_fee)} />
+                          <TableCell className="text-right tabular-nums whitespace-nowrap">
+                            {processingOf(l) ? formatMoney(processingOf(l)) : "-"}
+                            {processingRateOf(l) > 0 && (
+                              <span className="block text-xs text-muted-foreground">{processingRateOf(l)}% + GST</span>
+                            )}
+                          </TableCell>
                           <Money v={shippingFeesOf(l)} />
                           <Money v={tcsOf(l)} />
                           <Money v={n(l.tds)} />

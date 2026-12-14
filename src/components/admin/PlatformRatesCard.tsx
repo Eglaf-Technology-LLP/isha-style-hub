@@ -21,7 +21,8 @@ const PCT_FIELDS: { key: keyof RateForm; label: string; help?: string }[] = [
   { key: "marketplace_commission_pct", label: "Marketplace commission %", help: "of product value" },
   { key: "technology_fee_pct", label: "Technology & service fee %", help: "of product value" },
   { key: "fee_gst_pct", label: "GST on AllBoutiqs fees %" },
-  { key: "payment_gateway_fee_pct", label: "Payment gateway fee %", help: "online orders only" },
+  { key: "processing_fee_pct", label: "Payment processing fee % (online)", help: "of the amount paid online, + GST" },
+  { key: "emi_processing_fee_pct", label: "Payment processing fee % (EMI)", help: "when paid by EMI / Pay Later, + GST" },
   { key: "gst_tcs_pct", label: "GST TCS %", help: "of net taxable value" },
   { key: "tds_pct", label: "Income-tax TDS %" },
   { key: "tds_no_pan_pct", label: "TDS % without PAN" },
@@ -38,7 +39,10 @@ function Summary({ r }: { r: PlatformRates }) {
     ["Marketplace commission", pct(r.marketplace_commission_pct)],
     ["Technology & service fee", pct(r.technology_fee_pct)],
     ["GST on AllBoutiqs fees", `${pct(r.fee_gst_pct)} · SAC ${r.fee_sac_code}`],
-    ["Payment gateway fee", `${pct(r.payment_gateway_fee_pct)} (online only)`],
+    [
+      "Payment processing fee",
+      `${pct(r.processing_fee_pct)} online · ${pct(r.emi_processing_fee_pct)} EMI · + GST, off the payout (none on COD)`,
+    ],
     [
       "Courier & logistics charge",
       Number(r.logistics_fee_per_piece) > 0

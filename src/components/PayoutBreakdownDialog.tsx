@@ -29,8 +29,9 @@ export interface BreakdownPayout {
 
 const FEE_COLUMNS: [keyof FeeBreakdown, string][] = [
   ["techFee", "Technology fee"],
-  ["feeGst", "GST on fees"],
-  ["gateway", "Payment gateway"],
+  ["feeGst", "GST on platform fees"],
+  ["processingFee", "Payment processing fee"],
+  ["processingGst", "GST on processing fee"],
   ["courierAndCod", "Courier & logistics, COD"],
   ["tcs", "GST TCS"],
   ["tds", "Income-tax TDS"],
