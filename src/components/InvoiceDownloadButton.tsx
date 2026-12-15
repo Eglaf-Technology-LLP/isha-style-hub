@@ -109,10 +109,14 @@ export function InvoiceDownloadButton({ vendorOrderId, paymentStatus, paymentMet
   // 2026: it read "No invoice" next to the credit note). Only a part cancelled
   // before it was invoiced has none. null while checking.
   const cancelled = vendorOrderStatus === "cancelled" || vendorOrderStatus === "qc_failed";
+  // A refunded or partly refunded order (a return, or another part
+  // cancelled) keeps the invoices issued when it was paid (15 Dec 2026: an
+  // admin saw no Invoice button on a delivered, returned order).
+  const refunded = paymentStatus === "refunded" || paymentStatus === "partially_refunded";
   const [issued, setIssued] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!cancelled) return;
+    if (!cancelled && !refunded) return;
     let active = true;
     supabase
       .from("invoices")
@@ -127,7 +131,7 @@ export function InvoiceDownloadButton({ vendorOrderId, paymentStatus, paymentMet
     return () => {
       active = false;
     };
-  }, [cancelled, vendorOrderId]);
+  }, [cancelled, refunded, vendorOrderId]);
 
   useEffect(() => {
     // After an error, wait for the dialog to be opened again (no retry loop).
@@ -168,8 +172,10 @@ export function InvoiceDownloadButton({ vendorOrderId, paymentStatus, paymentMet
   // Issued when the order is placed: online once paid, Cash on Delivery
   // straight away. A cancelled part's invoice stays readable whatever the
   // payment is now (refunded, or a Cash on Delivery order that never paid).
-  if (!cancelled && paymentStatus !== "paid" && paymentMethod !== "cod") {
-    return <span className="text-xs text-muted-foreground">Invoice available once paid</span>;
+  // So does a refunded order's: nothing shows while checking, or if it was
+  // refunded before any invoice.
+  if (!cancelled && paymentStatus !== "paid" && paymentMethod !== "cod" && !(refunded && issued === true)) {
+    return refunded ? null : <span className="text-xs text-muted-foreground">Invoice available once paid</span>;
   }
 
   const intra = invoice?.supply_type !== "inter_state";
