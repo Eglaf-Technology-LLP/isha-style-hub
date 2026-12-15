@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck } from "lucide-react";
 import { StoreBoutique, useLiveBoutiques } from "@/hooks/useStorefront";
@@ -63,44 +62,11 @@ export function BoutiqueCard({ boutique, pieces, cover }: { boutique: StoreBouti
 // each visit shows a different 20 once there are more.
 const HOME_BOUTIQUES = 20;
 
-// Laptop and wider (md, 768px up). Read at once, so phones never get the
-// laptop-only tile for a moment.
-const WIDE = "(min-width: 768px)";
-function useWideScreen() {
-  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const mql = window.matchMedia(WIDE);
-    const onChange = () => setWide(mql.matches);
-    mql.addEventListener("change", onChange);
-    onChange();
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-  return wide;
-}
-
-// "More boutiques" right after the last boutique, to the All boutiques page
-// (client, 14 Dec 2026, C5: no such arrow on laptop). Laptop only: phones
-// already have the "All boutiques" button (user, 15 Dec 2026).
-function MoreBoutiquesTile() {
-  return (
-    <Link
-      to="/boutiques"
-      className="group flex h-full min-h-[16rem] flex-col items-center justify-center gap-4 border border-foreground/15 bg-ivory px-4 text-center text-foreground transition hover:border-primary"
-    >
-      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-foreground/20 transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
-        <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
-      </span>
-      <span className="text-xs font-medium uppercase tracking-[0.2em]">More boutiques</span>
-    </Link>
-  );
-}
-
 // "Meet the boutiques": the marketplace's independent labels, each with its
 // banner (or a product photo), logo and live piece count.
 export function BoutiqueSpotlight() {
   // Only boutiques with at least one live product.
   const { data: all } = useLiveBoutiques();
-  const wide = useWideScreen();
   const live = all.slice(0, HOME_BOUTIQUES);
   if (live.length === 0) return null;
 
@@ -140,11 +106,20 @@ export function BoutiqueSpotlight() {
               ? "basis-[78%] sm:basis-[46%] lg:basis-[31.5%] xl:basis-[23.5%]"
               : "basis-[78%] sm:basis-[46%] lg:basis-[31.5%]"
           }
-          trailing={wide ? <MoreBoutiquesTile /> : undefined}
-          trailingClassName="basis-[22%] lg:basis-[16%] xl:basis-[12.5%]"
         >
           {slides}
         </Rail>
+        {/* "More brands" right after the last boutique, just above Shop by
+            category, on every screen (client, 15 Dec 2026). It replaces the
+            tile at the end of the row; "All boutiques" at the top stays. */}
+        <div className="mt-10 flex justify-center md:mt-12">
+          <Link
+            to="/boutiques"
+            className="group inline-flex h-12 items-center gap-3 border border-foreground px-8 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors hover:bg-foreground hover:text-background"
+          >
+            More brands <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
       </div>
     </section>
   );
