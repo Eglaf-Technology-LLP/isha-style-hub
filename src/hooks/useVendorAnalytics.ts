@@ -7,6 +7,7 @@ import {
   DailySales,
   ProductSales,
   CategoryPerformance,
+  countByStatus,
 } from "@/hooks/useAnalytics";
 
 // Same shape and computation as useAnalytics, scoped to one vendor's own
@@ -156,9 +157,8 @@ export function useVendorAnalytics(
       });
       const categoryPerformance = Object.values(catPerf).sort((a, b) => b.revenue - a.revenue);
 
-      const pendingOrders = placedOrders.filter((vo) => vo.status === "pending").length;
-      const completedOrders = placedOrders.filter((vo) => vo.status === "delivered").length;
-      const cancelledOrders = placedOrders.filter((vo) => vo.status === "cancelled").length;
+      // Every status, from the same orders as Total Orders, so they add up.
+      const statusCounts = countByStatus(placedOrders.map((vo) => vo.status));
 
       setData({
         totalRevenue,
@@ -167,9 +167,7 @@ export function useVendorAnalytics(
         dailySales,
         topProducts,
         categoryPerformance,
-        pendingOrders,
-        completedOrders,
-        cancelledOrders,
+        statusCounts,
         revenueGrowth,
         ordersGrowth,
       });

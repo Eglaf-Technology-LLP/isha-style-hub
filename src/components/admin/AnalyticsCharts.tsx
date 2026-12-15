@@ -7,6 +7,22 @@ import { TrendingUp, TrendingDown, IndianRupee, ShoppingCart, Package, Users } f
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import { format, parseISO } from "date-fns";
 import { formatINR } from "@/lib/format";
+import { vendorOrderStatusLabel } from "@/lib/warehouse";
+
+// The Order Status box: the status as the order pages word it, coloured by
+// where the order stands.
+const statusLabel = (status: string) => {
+  const label = vendorOrderStatusLabel(status, false);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+const statusBadgeClass = (status: string) =>
+  status === "pending"
+    ? "text-yellow-600 border-yellow-600"
+    : status === "delivered"
+      ? "text-green-600 border-green-600"
+      : ["cancelled", "returned", "qc_failed", "ndr"].includes(status)
+        ? "text-red-600 border-red-600"
+        : "text-sky-700 border-sky-700";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "hsl(var(--accent))", "hsl(var(--muted))"];
 
@@ -187,16 +203,17 @@ export function AnalyticsCharts({
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
+            {/* Every status the orders are in, so the counts add up to Total Orders. */}
             <div className="flex gap-2 flex-wrap">
-              <Badge variant="outline" className="text-yellow-600 border-yellow-600">
-                {data.pendingOrders} Pending
-              </Badge>
-              <Badge variant="outline" className="text-green-600 border-green-600">
-                {data.completedOrders} Delivered
-              </Badge>
-              <Badge variant="outline" className="text-red-600 border-red-600">
-                {data.cancelledOrders} Cancelled
-              </Badge>
+              {data.statusCounts.length === 0 ? (
+                <span className="text-sm text-muted-foreground">No orders</span>
+              ) : (
+                data.statusCounts.map(({ status, count }) => (
+                  <Badge key={status} variant="outline" className={statusBadgeClass(status)}>
+                    {count} {statusLabel(status)}
+                  </Badge>
+                ))
+              )}
             </div>
           </CardContent>
         </Card>

@@ -32,11 +32,46 @@ export interface AnalyticsData {
   dailySales: DailySales[];
   topProducts: ProductSales[];
   categoryPerformance: CategoryPerformance[];
-  pendingOrders: number;
-  completedOrders: number;
-  cancelledOrders: number;
+  // Every status the orders are in, with how many, so the Order Status box
+  // adds up to Total Orders (client, 14 Dec 2026 C4: it showed only Pending,
+  // Delivered and Cancelled - 10 of Shakti's 15).
+  statusCounts: StatusCount[];
   revenueGrowth: number;
   ordersGrowth: number;
+}
+
+export interface StatusCount {
+  status: string;
+  count: number;
+}
+
+// The order's journey, for listing the statuses in that order; any other
+// status comes after these.
+const STATUS_ORDER = [
+  "pending",
+  "confirmed",
+  "processing",
+  "in_transit_to_warehouse",
+  "at_warehouse",
+  "qc_failed",
+  "shipped",
+  "out_for_delivery",
+  "ndr",
+  "delivered",
+  "returned",
+  "cancelled",
+];
+
+export function countByStatus(statuses: string[]): StatusCount[] {
+  const counts = new Map<string, number>();
+  statuses.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1));
+  const rank = (s: string) => {
+    const i = STATUS_ORDER.indexOf(s);
+    return i === -1 ? STATUS_ORDER.length : i;
+  };
+  return [...counts.entries()]
+    .map(([status, count]) => ({ status, count }))
+    .sort((a, b) => rank(a.status) - rank(b.status) || a.status.localeCompare(b.status));
 }
 
 export type AnalyticsGroupBy = "day" | "week" | "month";
@@ -217,10 +252,8 @@ export function useAnalytics(
       });
       const categoryPerformance = Object.values(catPerf).sort((a, b) => b.revenue - a.revenue);
 
-      // Order status counts
-      const pendingOrders = orders?.filter(o => o.order_status === "pending").length || 0;
-      const completedCount = orders?.filter(o => o.order_status === "delivered").length || 0;
-      const cancelledOrders = orders?.filter(o => o.order_status === "cancelled").length || 0;
+      // Order status counts: the same orders as Total Orders.
+      const statusCounts = countByStatus((orders ?? []).map((o) => o.order_status));
 
       setData({
         totalRevenue,
@@ -229,9 +262,7 @@ export function useAnalytics(
         dailySales,
         topProducts,
         categoryPerformance,
-        pendingOrders,
-        completedOrders: completedCount,
-        cancelledOrders,
+        statusCounts,
         revenueGrowth,
         ordersGrowth,
       });
