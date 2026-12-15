@@ -10,9 +10,6 @@ interface RailProps {
   className?: string;
   // Header content shown to the left of the arrows.
   header?: ReactNode;
-  // One more slide after the last, with its own width (e.g. a "More" tile).
-  trailing?: ReactNode;
-  trailingClassName?: string;
 }
 
 // A swipeable row (drag on desktop, swipe on phones) with arrow buttons that
@@ -22,8 +19,6 @@ export function Rail({
   itemClassName = "basis-[46%] sm:basis-[31%] lg:basis-[23.5%] xl:basis-[19%]",
   className,
   header,
-  trailing,
-  trailingClassName,
 }: RailProps) {
   const [ref, api] = useEmblaCarousel({ align: "start", dragFree: true, containScroll: "trimSnaps" });
   const [canPrev, setCanPrev] = useState(false);
@@ -82,9 +77,6 @@ export function Rail({
               {child}
             </div>
           ))}
-          {trailing && (
-            <div className={cn("min-w-0 shrink-0 grow-0 pl-4 md:pl-6", trailingClassName ?? itemClassName)}>{trailing}</div>
-          )}
         </div>
       </div>
     </div>
