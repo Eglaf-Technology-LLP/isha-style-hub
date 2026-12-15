@@ -10,10 +10,11 @@ import { Loader2, Clock, XCircle, Mail, Store, ArrowLeft } from "lucide-react";
 import { formatDate } from "@/lib/dates";
 
 export default function VendorPending() {
-  const { vendor, loading, failed, refresh } = useVendor();
+  const { vendor, loading, failed, signedOut, refresh } = useVendor();
   const navigate = useNavigate();
 
-  if (loading) {
+  // Signing out: the Home page opens (useVendor's signedOut).
+  if (loading || signedOut) {
     return (
       <div className="min-h-screen bg-background">
         <Header variant="seller" />

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
@@ -149,6 +149,14 @@ export function useVendor() {
   const vendor = user ? (query.data ?? null) : null;
   // `vendor` null means "no boutique" only when not loading and not failed.
   const { loading, failed } = accessCheckState(!!user, authLoading, query);
+  // The person signed in on this screen has just signed out. Vendor screens
+  // then wait for SignOutToHome to open the Home page, instead of sending
+  // them to Sell with us as "no boutique": that redirect ran after the one
+  // to Home, so a boutique signing out landed on Sell with us (15 Dec 2026).
+  // A guest who opens a vendor screen still goes to Sell with us.
+  const hadUser = useRef(false);
+  if (user) hadUser.current = true;
+  const signedOut = !user && hadUser.current;
   const { refetch } = query;
 
   const fetchVendor = useCallback(async () => {
@@ -202,6 +210,7 @@ export function useVendor() {
     vendor,
     loading,
     failed,
+    signedOut,
     submitApplication,
     refresh: fetchVendor,
     setVendor,

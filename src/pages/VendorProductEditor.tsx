@@ -19,16 +19,17 @@ const BACK_TO = "/vendor?tab=products";
 export default function VendorProductEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { vendor, loading } = useVendor();
+  const { vendor, loading, signedOut } = useVendor();
   const [product, setProduct] = useState<VendorProductRow | null>(null);
   const [productLoading, setProductLoading] = useState(!!id);
 
   // Same rules as the dashboard: sign up first, then wait for approval.
+  // Signing out: the Home page opens instead (useVendor's signedOut).
   useEffect(() => {
-    if (loading) return;
+    if (loading || signedOut) return;
     if (!vendor) navigate("/sell-with-us", { replace: true });
     else if (vendor.status !== "approved") navigate("/vendor/pending", { replace: true });
-  }, [loading, vendor, navigate]);
+  }, [loading, signedOut, vendor, navigate]);
 
   // Editing: only one of this boutique's own products.
   const vendorId = vendor?.id;
