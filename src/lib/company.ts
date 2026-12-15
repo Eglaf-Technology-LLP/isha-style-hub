@@ -12,6 +12,12 @@ export const COMPANY = {
   callHours: "12 PM – 8 PM",
   whatsapp: "+91 78019 40567",
   whatsappUrl: "https://wa.me/917801940567",
+  // AllBoutiqs' own pages, linked as icons in the footer (client, 15 Dec 2026).
+  social: {
+    instagram: "https://www.instagram.com/allboutiqs/",
+    facebook: "https://www.facebook.com/share/1AFWvYLCWD/",
+    pinterest: "https://pin.it/wOP2FpjRr",
+  },
   // The "Call" number in the client's Terms & Working Process v2.2 and FAQ
   // v1.0 (27 Nov 2026). The footer, Contact us and emails still show
   // supportPhone until the client says which one is current.
