@@ -468,8 +468,12 @@ export function reconciliationRows(
     const cancelled = parts.some((l) => l.status === "cancelled");
     const goods = sum(parts, (l) => n(l.goods_value));
     const allboutiqs = r2(n(o?.shipping_cost) + n(o?.cod_charge));
-    // Goods are after returned pieces; what went back to the customer.
+    // Goods are after returned pieces. What was cancelled / returned (the
+    // value reversed) = what the customer got back + the fee kept from them
+    // (5% on their own cancellation to the card, a return's refund charge).
     const refunded = sum(parts, (l) => n(l.refunded));
+    const refundFee = sum(parts, (l) => n(l.refund_fee));
+    const refundedToCustomer = sum(parts, (l) => n(l.refunded_to_customer));
     const boutiqueCheck = sum(
       parts,
       (l) =>
@@ -495,13 +499,15 @@ export function reconciliationRows(
       "Customer paid": n(o?.total),
       "Boutique goods (incl. GST)": goods,
       "Shipping + COD fee": allboutiqs,
-      "Difference (paid - refunded - goods - shipping - COD)": cancelled
+      "Difference (paid - refunded to customer - fee kept - goods - shipping - COD)": cancelled
         ? "has cancellations"
-        : r2(n(o?.total) - refunded - goods - allboutiqs),
+        : r2(n(o?.total) - refundedToCustomer - refundFee - goods - allboutiqs),
       "AllBoutiqs invoices issued": courierInvoiced,
       "AllBoutiqs credit notes": courierCredited,
       "Courier & logistics charged to boutique": sum(parts, (l) => n(l.courier)),
-      Refunded: refunded,
+      "Cancelled / returned value": refunded,
+      "Cancellation / refund fee (incl. GST)": refundFee,
+      "Refunded to customer": refundedToCustomer,
       "Boutique check (goods - fees - taxes - payout)": r2(boutiqueCheck),
       ...recordDateColumns(o?.created_at, o?.updated_at),
     };

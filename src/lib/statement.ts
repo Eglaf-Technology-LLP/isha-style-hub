@@ -147,8 +147,29 @@ export function statementPaymentLabel(l: Pick<StatementLine, "payment_method" | 
   return via ? `Prepaid · ${via}` : "Prepaid";
 }
 
+// A cancellation or return: the value reversed (the boutique's sale, as its
+// credit note), and for admins the fee kept from the customer and what they
+// actually got back (client check, 15 Dec 2026: #9E69C4BF's "Refunded"
+// 45,200 was 42,940 back to the card + the 5% cancellation fee 2,260).
+function refundColumns(l: StatementLine, admin: boolean) {
+  return {
+    "Cancelled / returned value": n(l.refunded),
+    ...(admin
+      ? {
+          "Cancellation / refund fee (incl. GST)": n(l.refund_fee),
+          "Refunded to customer": n(l.refunded_to_customer),
+        }
+      : {}),
+  };
+}
+
 // The order lines as they appear in the statement (Excel columns / PDF).
-export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?: Map<string, RecordStamps>) {
+export function orderRows(
+  lines: StatementLine[],
+  withBoutique: boolean,
+  stamps?: Map<string, RecordStamps>,
+  admin = false,
+) {
   return lines.map((l) => ({
     ...(withBoutique ? { Boutique: `${l.boutique_name} (${l.boutique_code})` } : {}),
     "Order no.": l.order_number,
@@ -169,7 +190,7 @@ export function orderRows(lines: StatementLine[], withBoutique: boolean, stamps?
     "GST on payment processing fee": processingGstOf(l),
     "Courier & logistics": n(l.courier),
     "COD handling charge": n(l.cod_charge),
-    Refunded: n(l.refunded),
+    ...refundColumns(l, admin),
     "Returned (taxable value)": n(l.returned_value),
     "Net taxable (after returns)": n(l.net_taxable),
     "GST TCS": r2(tcsTotal(l)),

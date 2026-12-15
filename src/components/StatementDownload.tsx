@@ -356,7 +356,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       ...docs.creditNotes.map((c) => [c.credit_note_number, c] as const),
     ]);
     return {
-      orders: orderRows(filtered, allBoutiques, partStamps),
+      orders: orderRows(filtered, allBoutiques, partStamps, admin),
       gst: monthlyGstRows(filtered, allBoutiques),
       tds: quarterlyTdsRows(filtered, allBoutiques),
       sales: salesRegisterRows(docs.sales, allBoutiques),
@@ -377,7 +377,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
       courierB2cs: courierB2csRows(docs.courier, docs.courierCredits),
       recon: reconciliationRows(filtered, orderByVendorOrder, courierByVo, courierCreditByVo),
     };
-  }, [filtered, allBoutiques, docs, orderByVendorOrder, partStamps]);
+  }, [filtered, allBoutiques, docs, orderByVendorOrder, partStamps, admin]);
   const t = totals(filtered);
   const mismatches = docs.checks.filter((c) => Number(c.difference) !== 0).length;
   const who = allBoutiques ? "all-boutiques" : (vendors.find((v) => v.id === boutique)?.name ?? "boutique").replace(/\W+/g, "-").toLowerCase();
@@ -486,7 +486,7 @@ export function StatementPanel({ vendorId, admin = false }: { vendorId?: string;
     [
       "recon",
       "Order check",
-      "Customer paid - refunds = boutique goods (after returns) + shipping and COD fee - a refund charge kept shows as a difference; and boutique goods - fees (incl. the courier & logistics charge) - taxes - payout = 0.",
+      "Customer paid - refunded to customer - fee kept from them = boutique goods (after returns) + shipping and COD fee; and boutique goods - fees (incl. the courier & logistics charge) - taxes - payout = 0.",
       true,
     ],
   ];

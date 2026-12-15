@@ -5061,6 +5061,8 @@ export type Database = {
           processing_fee_gst: number
           processing_fee_rate: number
           paid_via: string
+          refund_fee: number | null
+          refunded_to_customer: number | null
           shipping_credit: number
           status: string
           supply_type: string
