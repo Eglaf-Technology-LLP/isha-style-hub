@@ -13,14 +13,15 @@ const BACK_TO = "/vendor?tab=payouts";
 // boutique's own data.
 export default function VendorStatement() {
   const navigate = useNavigate();
-  const { vendor, loading } = useVendor();
+  const { vendor, loading, signedOut } = useVendor();
 
   // Same rules as the dashboard: sign up first, then wait for approval.
+  // Signing out: the Home page opens instead (useVendor's signedOut).
   useEffect(() => {
-    if (loading) return;
+    if (loading || signedOut) return;
     if (!vendor) navigate("/sell-with-us", { replace: true });
     else if (vendor.status !== "approved") navigate("/vendor/pending", { replace: true });
-  }, [loading, vendor, navigate]);
+  }, [loading, signedOut, vendor, navigate]);
 
   if (loading || !vendor || vendor.status !== "approved") {
     return (

@@ -271,7 +271,7 @@ type PayoutErrorKey = keyof PayoutAccountForm | "bank_account_confirm";
 const BUSINESS_TYPES = ["individual", "proprietorship", "partnership", "private_limited", "llp", "huf"];
 
 export default function VendorDashboard() {
-  const { vendor, loading, failed: vendorFailed, refresh: refreshVendor } = useVendor();
+  const { vendor, loading, failed: vendorFailed, signedOut, refresh: refreshVendor } = useVendor();
   // Waits for the boutique, rather than first fetching every boutique's products.
   const { totalAlerts: lowStockAlerts } = useLowStockAlerts(vendor?.id, { enabled: !!vendor });
   const { categories } = useCategories();
@@ -798,7 +798,8 @@ export default function VendorDashboard() {
 
   // Only a spinner while the boutique loads: the header can't tell a seller
   // yet, and showed the shop's own header and footer (a "different page").
-  if (loading) {
+  // Also on signing out, until the Home page opens (useVendor's signedOut).
+  if (loading || signedOut) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
