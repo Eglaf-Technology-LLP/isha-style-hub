@@ -98,6 +98,9 @@ All colors MUST be HSL.
     /* Storefront accents - same maroon/cream theme, with antique gold for
        fine rules and marks, a lighter ivory surface and deep bands. */
     --gold: 36 42% 50%;
+    /* Lighter gold for buttons on the maroon bands (= the jaal pattern's
+       line colour, #e8c98f). Maroon text on it reads clearly. */
+    --gold-light: 39 66% 74%;
     --ivory: 40 45% 98%;
     --ink: 24 18% 9%;
     --maroon-deep: 10 60% 19%;

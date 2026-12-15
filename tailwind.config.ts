@@ -50,6 +50,7 @@ export default {
   			// Storefront accents (see src/index.css): antique gold for fine
   			// lines and marks, ivory surfaces, deep maroon/ink bands.
   			gold: 'hsl(var(--gold))',
+  			'gold-light': 'hsl(var(--gold-light))',
   			ivory: 'hsl(var(--ivory))',
   			ink: 'hsl(var(--ink))',
   			'maroon-deep': 'hsl(var(--maroon-deep))',
