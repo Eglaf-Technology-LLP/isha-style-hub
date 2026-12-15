@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { STAFF_ONLY_MODE } from "@/lib/staffMode";
 import { useStaffRole } from "@/hooks/useStaffRole";
-import { ArrowRight, Loader2, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowRight, Loader2, Mail, MapPin, Phone } from "lucide-react";
 import { COMPANY, telHref } from "@/lib/company";
+import { FacebookIcon, InstagramIcon, PinterestIcon, WhatsAppIcon } from "@/components/BrandIcons";
 import { LEGAL_PATHS } from "@/lib/legal";
 import { useNewsletter } from "@/hooks/useNewsletter";
 import { useMenuCategories } from "@/hooks/useStorefront";
@@ -17,6 +18,12 @@ const PAYMENT_METHODS = ["UPI", "Visa", "Mastercard", "RuPay", "Net banking", "E
 // Head Office admin. Its boutique registration form and contact form are
 // linked from here as they are (29 Nov 2026).
 const JOIN_SITE = "https://join.allboutiqs.com";
+
+const SOCIAL_LINKS = [
+  { label: "Instagram", href: COMPANY.social.instagram, Icon: InstagramIcon },
+  { label: "Facebook", href: COMPANY.social.facebook, Icon: FacebookIcon },
+  { label: "Pinterest", href: COMPANY.social.pinterest, Icon: PinterestIcon },
+];
 
 export function Footer() {
   const { role } = useStaffRole();
@@ -95,6 +102,23 @@ export function Footer() {
           <p className="max-w-xs text-sm leading-relaxed text-ivory/65">
             India's Premium Boutique Marketplace – women's designer fashion from boutiques and designer brands.
           </p>
+          {/* Our social pages (client, 15 Dec 2026). WhatsApp is a separate
+              button under Customer care. */}
+          <div className="mt-5 flex items-center gap-2.5">
+            {SOCIAL_LINKS.map(({ label, href, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`AllBoutiqs on ${label}`}
+                title={label}
+                className="flex h-9 w-9 items-center justify-center border border-ivory/25 text-ivory/75 transition-colors hover:border-gold hover:text-gold"
+              >
+                <Icon className="h-4 w-4" />
+              </a>
+            ))}
+          </div>
           <div className="mt-5 max-w-xs space-y-1.5 text-xs leading-relaxed text-ivory/60">
             <p>
               Grievance Officer: {COMPANY.grievanceOfficer.name} ·{" "}
@@ -149,17 +173,11 @@ export function Footer() {
           <FooterLink to={LEGAL_PATHS.terms}>Terms &amp; conditions</FooterLink>
         </FooterColumn>
 
-        <FooterColumn title="Customer care">
+        <FooterColumn title="Customer care" className="col-span-2 md:col-span-1">
           <li className="flex items-center gap-2.5">
             <Phone className="h-4 w-4 text-gold" />
             <a href={telHref(COMPANY.supportPhone)} className="hover:text-gold">
               Call {COMPANY.supportPhone} ({COMPANY.callHours})
-            </a>
-          </li>
-          <li className="flex items-center gap-2.5">
-            <MessageCircle className="h-4 w-4 text-gold" />
-            <a href={COMPANY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gold">
-              WhatsApp {COMPANY.whatsapp} (WhatsApp only)
             </a>
           </li>
           <li className="flex items-center gap-2.5">
@@ -171,6 +189,20 @@ export function Footer() {
           <li className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
             <span>{COMPANY.officeAddress}</span>
+          </li>
+          {/* WhatsApp as a button of its own, apart from the social icons
+              (client, 15 Dec 2026). */}
+          <li className="pt-2">
+            <a
+              href={COMPANY.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2.5 border border-gold px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-ivory transition-colors hover:bg-gold hover:text-ink"
+            >
+              <WhatsAppIcon className="h-4 w-4 shrink-0 text-gold transition-colors group-hover:text-ink" />
+              WhatsApp us
+            </a>
+            <p className="mt-2 text-xs text-ivory/55">{COMPANY.whatsapp} (WhatsApp only)</p>
           </li>
         </FooterColumn>
       </div>
@@ -209,9 +241,9 @@ export function Footer() {
   );
 }
 
-function FooterColumn({ title, children }: { title: string; children: React.ReactNode }) {
+function FooterColumn({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div className={className}>
       <p className="eyebrow mb-5 text-gold">{title}</p>
       <ul className="space-y-3 text-sm text-ivory/75">{children}</ul>
     </div>
