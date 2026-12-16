@@ -1837,7 +1837,10 @@ export type Database = {
           discount_code: string | null
           estimated_delivery_date: string | null
           fulfilment_route: string
+          guest_attached_at: string | null
+          guest_checkout: boolean
           id: string
+          marketing_opt_in: boolean | null
           notes: string | null
           order_status: string
           paid_via: string | null
@@ -1849,6 +1852,8 @@ export type Database = {
           shipping_cost: number
           site_url: string | null
           subtotal: number
+          terms_accepted_at: string | null
+          terms_version: string | null
           total: number
           unpaid_alert_sent_at: string | null
           updated_at: string
@@ -1868,7 +1873,10 @@ export type Database = {
           discount_code?: string | null
           estimated_delivery_date?: string | null
           fulfilment_route?: string
+          guest_attached_at?: string | null
+          guest_checkout?: boolean
           id?: string
+          marketing_opt_in?: boolean | null
           notes?: string | null
           order_status?: string
           paid_via?: string | null
@@ -1880,6 +1888,8 @@ export type Database = {
           shipping_cost?: number
           site_url?: string | null
           subtotal: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           total: number
           unpaid_alert_sent_at?: string | null
           updated_at?: string
@@ -1899,7 +1909,10 @@ export type Database = {
           discount_code?: string | null
           estimated_delivery_date?: string | null
           fulfilment_route?: string
+          guest_attached_at?: string | null
+          guest_checkout?: boolean
           id?: string
+          marketing_opt_in?: boolean | null
           notes?: string | null
           order_status?: string
           paid_via?: string | null
@@ -1911,6 +1924,8 @@ export type Database = {
           shipping_cost?: number
           site_url?: string | null
           subtotal?: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           total?: number
           unpaid_alert_sent_at?: string | null
           updated_at?: string
@@ -2315,6 +2330,7 @@ export type Database = {
           eway_bill_transporter_name: string
           founding_from: string | null
           founding_until: string | null
+          guest_cod_enabled: boolean
           id: boolean
           launch_date: string | null
           payout_auto_send: boolean
@@ -2346,6 +2362,7 @@ export type Database = {
           eway_bill_transporter_name?: string
           founding_from?: string | null
           founding_until?: string | null
+          guest_cod_enabled?: boolean
           id?: boolean
           launch_date?: string | null
           payout_auto_send?: boolean
@@ -2377,6 +2394,7 @@ export type Database = {
           eway_bill_transporter_name?: string
           founding_from?: string | null
           founding_until?: string | null
+          guest_cod_enabled?: boolean
           id?: boolean
           launch_date?: string | null
           payout_auto_send?: boolean

@@ -44,6 +44,7 @@ import { StaffOnlyGate } from "./components/StaffOnlyGate";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { MetaPixelPageViews } from "./components/MetaPixelPageViews";
 import { SignOutToHome } from "./components/auth/SignOutToHome";
+import { GuestSessionCleanup } from "./components/auth/GuestSessionCleanup";
 
 const queryClient = new QueryClient();
 
@@ -71,6 +72,7 @@ const App = () => (
         <ScrollToTop />
         <MetaPixelPageViews />
         <SignOutToHome />
+        <GuestSessionCleanup />
         <StaffOnlyGate>
           <ConsentGate />
           <Suspense fallback={pageLoading}>

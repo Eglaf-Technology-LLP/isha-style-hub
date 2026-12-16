@@ -96,8 +96,21 @@ function subscribeAuth(listener: () => void) {
 
 const readAuthState = () => authState;
 
+// A shopper who checks out without signing in gets a Supabase anonymous
+// session for that order only (see Checkout). It is not an account: user,
+// session and isAuthenticated leave it out, so the rest of the site still
+// sees a signed-out visitor. sessionUser is the raw one, guests included.
+export const isGuestUser = (user: User | null | undefined) => !!user && user.is_anonymous === true;
+
 export function useAuth() {
-  const { user, session, loading } = useSyncExternalStore(subscribeAuth, readAuthState, readAuthState);
+  const {
+    user: sessionUser,
+    session: rawSession,
+    loading,
+  } = useSyncExternalStore(subscribeAuth, readAuthState, readAuthState);
+  const isGuest = isGuestUser(sessionUser);
+  const user = isGuest ? null : sessionUser;
+  const session = isGuest ? null : rawSession;
 
   // Email codes, for everyone (customers, boutiques, admins): a 6-digit
   // code emailed over our SMTP by supabase/functions/auth-email-otp signs
@@ -192,6 +205,8 @@ export function useAuth() {
   return {
     user,
     session,
+    sessionUser,
+    isGuest,
     loading,
     sendEmailCode,
     verifyEmailCode,
