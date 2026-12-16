@@ -63,6 +63,15 @@ import { useReturnWindowHours } from "@/hooks/useReturnWindowHours";
 import { useWallet } from "@/hooks/useWallet";
 import { Checkbox } from "@/components/ui/checkbox";
 import { uuid } from "@/lib/uuid";
+import { ConsentFields, CONSENT_REQUIRED_MESSAGE } from "@/components/auth/ConsentFields";
+import { LEGAL_UPDATED } from "@/lib/legal";
+import {
+  checkoutSession,
+  guestContactProblem,
+  handOverGuestOrder,
+  readGuestPlaced,
+  saveGuestPlaced,
+} from "@/lib/guestCheckout";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -166,7 +175,28 @@ export default function Checkout() {
     pixelCheckoutSent.current = true;
     pixelInitiateCheckout(items);
   }, [items, placedId]);
-  const { user, loading: authLoading } = useAuth();
+  const { user, sessionUser, loading: authLoading } = useAuth();
+  // Not signed in: no Sign-in page any more (client, 15 Dec 2026, point 1).
+  // The shopper checks out as a guest; the placed order goes to the account
+  // with this mobile number (else this email, else a new one), without
+  // signing them in (src/lib/guestCheckout.ts).
+  const guest = !user;
+  const [guestTerms, setGuestTerms] = useState(false);
+  const [guestMarketing, setGuestMarketing] = useState(false);
+  const [guestTermsError, setGuestTermsError] = useState<string | null>(null);
+  const [showSignIn, setShowSignIn] = useState(false);
+  // Cash on Delivery without signing in: off until the client switches it on
+  // (platform_settings.guest_cod_enabled; the database checks it too).
+  const [guestCodEnabled, setGuestCodEnabled] = useState(false);
+  useEffect(() => {
+    if (!guest) return;
+    supabase
+      .from("platform_settings")
+      .select("guest_cod_enabled")
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setGuestCodEnabled(!!data?.guest_cod_enabled));
+  }, [guest]);
   // Refunds the customer took as wallet balance pay first, up to the whole
   // order. On by default whenever there's a balance; they can switch it off.
   const wallet = useWallet(user?.id);
@@ -395,13 +425,13 @@ export default function Checkout() {
     };
   }, [madeToOrderLinesKey]);
 
-  // EMI is offered only once it's switched on for our Razorpay account.
+  // EMI is offered only once it's switched on for our Razorpay account
+  // (signed in or not).
   useEffect(() => {
-    if (!user) return;
     supabase.functions.invoke("razorpay-payment-methods").then(({ data }) => {
       if (data?.emi) setEmiMethods(data.emi);
     });
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     const vendorIds = Array.from(
@@ -658,8 +688,12 @@ export default function Checkout() {
   // picking Cash on Delivery switches the wallet off, and switching the
   // wallet on moves Cash on Delivery to online payment.
   const codOffMadeToOrder = [...new Set(items.filter((i) => i.soldOutTerms).map((i) => i.productName))];
-  const codDisabled =
+  const codOffForOrder =
     codOffVendors.length > 0 || codOffProducts.length > 0 || codOffMadeToOrder.length > 0 || codOffAtPin;
+  // Not signed in: Cash on Delivery needs a one-time code sign-in (unless the
+  // client has switched it on for guests). Shown as a greyed-out option.
+  const guestCodOff = guest && !guestCodEnabled;
+  const codDisabled = codOffForOrder || guestCodOff;
   // A product whose listing has Cash on Delivery off, and a made-to-order
   // piece, get no line of their own (client, 7 Dec 2026): the option just
   // isn't there. Only when online payment is out too does the customer get a
@@ -667,6 +701,8 @@ export default function Checkout() {
   const codReasons = [
     codOffAtPin && "Cash on Delivery isn't available for this PIN code",
     codOffVendors.length > 0 && `${codOffVendors.join(", ")} ${codOffVendors.length > 1 ? "don't" : "doesn't"} offer Cash on Delivery`,
+    // Only when online payment is out too (otherwise the greyed-out option says it).
+    guestCodOff && !codOffForOrder && onlineUnavailable && "Cash on Delivery needs you to sign in with a one-time code",
   ].filter(Boolean);
   const codUnavailableReason = !codDisabled
     ? null
@@ -848,6 +884,23 @@ export default function Checkout() {
       toast.error("Please enter a valid phone number");
       return false;
     }
+    // Not signed in: the account is found by this mobile number and email,
+    // so both must be real, and the Terms box is ticked here.
+    if (guest) {
+      const problem = guestContactProblem(customerInfo.email, customerInfo.phone);
+      if (problem) {
+        toast.error(problem);
+        document.getElementById(problem.includes("mobile") ? "phone" : "email")?.focus();
+        return false;
+      }
+      if (!guestTerms) {
+        const message = CONSENT_REQUIRED_MESSAGE("customer");
+        setGuestTermsError(message);
+        toast.error(message);
+        document.getElementById("consent-terms")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
+    }
     if (!addressLine1Ok(shippingAddress.address_line1)) {
       toast.error(ADDRESS_LINE1_LOCKED);
       document.getElementById("address1")?.focus();
@@ -926,15 +979,23 @@ export default function Checkout() {
     [navigate],
   );
   const dropPlaced = useCallback(() => navigate("/checkout", { replace: true }), [navigate]);
+  // An order-placed address with no account, guest session or kept guest
+  // order behind it (another device, a closed tab): the checkout instead.
+  useEffect(() => {
+    if (placedId && !authLoading && !user && !sessionUser && !readGuestPlaced(placedId)) dropPlaced();
+  }, [placedId, authLoading, user, sessionUser, dropPlaced]);
 
   // An online payment still open when the page reloaded - typically a phone
   // reloading the tab while the customer paid in their UPI app. Ask the
   // server how it ended: paid -> the order summary; still with the bank ->
   // keep checking for up to 3 minutes; not paid -> the cart, as it was.
+  // A guest's checkout session stays on the device while it pays, so this
+  // works for them too (sessionUser).
   useEffect(() => {
-    if (!user || placedId) return;
-    const pending = readPendingPayment(user.id);
+    if (!sessionUser || placedId) return;
+    const pending = readPendingPayment(sessionUser.id);
     if (!pending) return;
+    const guestBuyer = sessionUser.is_anonymous === true;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
@@ -942,7 +1003,7 @@ export default function Checkout() {
       setPaymentCheck((c) => c ?? "checking");
       const { data: o } = await supabase
         .from("orders")
-        .select("payment_status, order_status")
+        .select("payment_status, order_status, customer_email, customer_phone")
         .eq("id", pending.orderId)
         .maybeSingle();
       // Cancelled first: a checkout released as unpaid and paid after that
@@ -963,6 +1024,9 @@ export default function Checkout() {
         setPaymentCheck(null);
         (pending.buyNow ? clearBuyNow : cart.clearCart)();
         toast.success("Payment successful!");
+        if (guestBuyer && o) {
+          saveGuestPlaced({ orderId: pending.orderId, email: o.customer_email ?? "", phone: o.customer_phone ?? "" });
+        }
         showPlaced(pending.orderId);
         return;
       }
@@ -989,15 +1053,11 @@ export default function Checkout() {
       cancelled = true;
       clearTimeout(timer);
     };
-    // Once per signed-in visit to checkout.
+    // Once per signed-in (or guest checkout) visit to checkout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, placedId]);
+  }, [sessionUser?.id, placedId]);
 
   const placeOrder = async () => {
-    if (!user) {
-      toast.error("Please sign in to place your order");
-      return;
-    }
     if (!validateForm()) return;
     if (items.length === 0) {
       toast.error("Your cart is empty");
@@ -1016,9 +1076,32 @@ export default function Checkout() {
       return;
     }
 
+    if (paymentMethod === "cod" && guestCodOff) {
+      toast.error("Please sign in with a one-time code to pay by Cash on Delivery, or pay online.");
+      return;
+    }
+
     setIsPlacingOrder(true);
+    // Signed in: their account. Not signed in: a guest checkout session for
+    // this order (made now, or kept from a try a moment ago).
+    const buyer = user ? { userId: user.id, error: null } : await checkoutSession();
+    if (!buyer.userId) {
+      toast.error(buyer.error ?? "Couldn't start the checkout. Please try again.");
+      setIsPlacingOrder(false);
+      return;
+    }
+    const buyerId = buyer.userId;
+    // After a placed order, the page it opens (and, for a guest, what the
+    // account is found by - shown again on the order-placed page).
+    const placed = (placedOrderId: string) => {
+      if (guest) {
+        saveGuestPlaced({ orderId: placedOrderId, email: customerInfo.email.trim(), phone: customerInfo.phone.trim() });
+      }
+      showPlaced(placedOrderId);
+    };
     // The name typed here becomes the account's name if it has none yet, so
     // nobody is asked for it twice (Part 8, 22). Doesn't hold up the order.
+    // (A guest's goes on their account when the order is handed over.)
     if (user) {
       void supabase
         .from("profiles")
@@ -1062,7 +1145,7 @@ export default function Checkout() {
         .from("orders")
         .insert({
           id: newOrderId,
-          user_id: user.id,
+          user_id: buyerId,
           customer_name: customerInfo.name,
           customer_email: customerInfo.email,
           customer_phone: customerInfo.phone,
@@ -1079,6 +1162,9 @@ export default function Checkout() {
           cod_charge: codFee,
           notes: notes || null,
           estimated_delivery_date: deliveryEta,
+          // Not signed in: the Terms ticked here, kept on the order (and on
+          // the account if it is new), and the offers-by-email choice.
+          ...(guest ? { terms_version: LEGAL_UPDATED, marketing_opt_in: guestMarketing } : {}),
         });
 
       if (orderError) throw orderError;
@@ -1302,7 +1388,8 @@ export default function Checkout() {
       // Save this address for next time (skipped if it's an unedited reuse
       // of one already saved) - independent of payment method/outcome,
       // since the shipping details themselves are already locked in.
-      await saveAddressIfNew();
+      // A guest's is saved on their account when the order is handed over.
+      if (user) await saveAddressIfNew();
 
       // Increment discount usage if applied
       if (appliedDiscount) {
@@ -1320,7 +1407,7 @@ export default function Checkout() {
         clearCart();
         toast.success("Order placed - paid from your wallet");
         setIsPlacingOrder(false);
-        showPlaced(newOrderId);
+        placed(newOrderId);
         return;
       }
 
@@ -1330,7 +1417,7 @@ export default function Checkout() {
         clearCart();
         toast.success("Order placed successfully!");
         setIsPlacingOrder(false);
-        showPlaced(newOrderId);
+        placed(newOrderId);
         return;
       }
 
@@ -1339,7 +1426,7 @@ export default function Checkout() {
       // past this point runs asynchronously in Razorpay's callbacks, not
       // in this try block, so isPlacingOrder is reset inside each branch
       // rather than in a finally here.
-      savePendingPayment({ orderId: newOrderId, userId: user.id, buyNow, startedAt: Date.now() });
+      savePendingPayment({ orderId: newOrderId, userId: buyerId, buyNow, startedAt: Date.now() });
       await openRazorpayCheckout({
         key: razorpay!.keyId,
         amount: razorpay!.amount,
@@ -1409,7 +1496,7 @@ export default function Checkout() {
           clearCart();
           toast.success("Payment successful!");
           setIsPlacingOrder(false);
-          showPlaced(newOrderId);
+          placed(newOrderId);
         },
         modal: {
           ondismiss: async () => {
@@ -1422,7 +1509,7 @@ export default function Checkout() {
               await sendVendorOrderEmail(newOrderId);
               clearCart();
               toast.success("Payment successful!");
-              showPlaced(newOrderId);
+              placed(newOrderId);
             } else if (status === "processing") {
               toast.info("Your payment is still being confirmed by your bank. We'll place the order as soon as it goes through.");
             } else if (status === "refunded") {
@@ -1446,10 +1533,19 @@ export default function Checkout() {
     }
   };
 
-  if (placedId && user) {
+  // A guest's order-placed page: the order is read while the guest session
+  // still owns it, then handed to their account and the session ends. After
+  // a refresh it is shown from what this tab kept (guestPlaced).
+  const guestPlaced = user ? null : readGuestPlaced(placedId);
+  if (placedId && (user || sessionUser || guestPlaced)) {
     return (
       <CheckoutShell step={2}>
-        <OrderPlacedSummary orderId={placedId} onMissing={dropPlaced} />
+        <OrderPlacedSummary
+          orderId={placedId}
+          onMissing={dropPlaced}
+          guest={guestPlaced}
+          onLoaded={user ? undefined : handOverGuestOrder}
+        />
       </CheckoutShell>
     );
   }
@@ -1459,35 +1555,6 @@ export default function Checkout() {
       <CheckoutShell step={1}>
         <div className="flex justify-center py-40">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </CheckoutShell>
-    );
-  }
-
-  if (!user) {
-    return (
-      <CheckoutShell step={1}>
-        <div className="store-container py-14 md:py-20">
-          <div className="mx-auto max-w-md border border-border bg-ivory p-8 md:p-10">
-            <div className="mb-8 text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-gold/40 bg-background">
-                <LogIn className="h-6 w-6 text-gold" strokeWidth={1.5} />
-              </span>
-              <h1 className="mt-6 font-serif text-3xl leading-tight">Sign in to complete your order</h1>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Create an account or sign in to check out - we'll save your
-                details so you don't have to re-enter them next time.
-              </p>
-            </div>
-            <InlineSignInForm />
-            <button
-              type="button"
-              className="mt-3 h-12 w-full border border-foreground/20 text-[11px] font-medium uppercase tracking-[0.22em] hover:border-foreground"
-              onClick={() => navigate("/")}
-            >
-              Continue shopping
-            </button>
-          </div>
         </div>
       </CheckoutShell>
     );
@@ -1570,6 +1637,37 @@ export default function Checkout() {
           <div className="min-w-0 space-y-12">
             {/* Customer Information */}
             <CheckoutSection number={1} title="Contact">
+              {guest && (
+                <div id="checkout-sign-in" className="mb-6 border border-border bg-ivory p-4 text-sm md:p-5">
+                  {showSignIn ? (
+                    <>
+                      <InlineSignInForm />
+                      <button
+                        type="button"
+                        className="mt-3 h-11 w-full border border-foreground/20 text-[11px] font-medium uppercase tracking-[0.2em] hover:border-foreground"
+                        onClick={() => setShowSignIn(false)}
+                      >
+                        Continue without signing in
+                      </button>
+                    </>
+                  ) : (
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-relaxed">
+                      <LogIn className="h-4 w-4 text-gold" strokeWidth={1.5} />
+                      Have an account?
+                      <button
+                        type="button"
+                        className="font-medium text-primary underline underline-offset-4"
+                        onClick={() => setShowSignIn(true)}
+                      >
+                        Sign in
+                      </button>
+                      <span className="text-muted-foreground">
+                        for your saved addresses and wallet. Or just fill in your details below.
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="space-y-5">
                 <Field label="Full name" htmlFor="name" required>
                   <Input
@@ -1611,6 +1709,26 @@ export default function Checkout() {
                     />
                   </Field>
                 </div>
+                {guest && (
+                  <div className="space-y-4 border-t border-border pt-5">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      No sign-in needed. Your order goes to the AllBoutiqs account with this mobile number (or
+                      this email), and we make one for you if there isn't one. To see your orders later, sign in
+                      with this mobile number and a one-time code.
+                    </p>
+                    <ConsentFields
+                      kind="customer"
+                      accepted={guestTerms}
+                      onAccepted={(v) => {
+                        setGuestTerms(v);
+                        if (v) setGuestTermsError(null);
+                      }}
+                      marketing={guestMarketing}
+                      onMarketing={setGuestMarketing}
+                      error={guestTermsError}
+                    />
+                  </div>
+                )}
               </div>
             </CheckoutSection>
 
@@ -1808,6 +1926,29 @@ export default function Checkout() {
                           : codQuote.status === "error"
                             ? "Pay when your order arrives · couldn't work out the COD fee - check the PIN code"
                             : "Pay when your order arrives · the COD fee shows once you enter your PIN code")
+                    }
+                  />
+                )}
+                {guestCodOff && !codOffForOrder && !onlineUnavailable && (
+                  <PaymentOption
+                    value="cod"
+                    selected={false}
+                    disabled
+                    icon={Banknote}
+                    title="Cash on Delivery"
+                    text="Sign in with a one-time code to pay by Cash on Delivery."
+                    extra={
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs font-medium text-primary underline underline-offset-4"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setShowSignIn(true);
+                          document.getElementById("checkout-sign-in")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }}
+                      >
+                        Sign in
+                      </button>
                     }
                   />
                 )}
@@ -2125,6 +2266,24 @@ export default function Checkout() {
                   </p>
                 )}
 
+                {guest && (
+                  // The account and every order update go by these two, and
+                  // a typo can't be put right later without support.
+                  <div className="border border-gold/40 bg-background p-4 text-sm">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                      Please check your details
+                    </p>
+                    <p className="mt-2 break-all text-base font-medium">
+                      {customerInfo.phone.trim() || <span className="text-destructive">Mobile number missing</span>}
+                    </p>
+                    <p className="break-all text-base font-medium">
+                      {customerInfo.email.trim() || <span className="text-destructive">Email missing</span>}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      Your order updates come here, and you sign in with this mobile number to see your orders.
+                    </p>
+                  </div>
+                )}
                 <CheckoutTermsNote />
                 <button
                   type="button"

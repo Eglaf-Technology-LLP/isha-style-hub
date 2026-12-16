@@ -28,9 +28,10 @@ type Method = "code" | "password";
 const shown = (id: Identifier) => (id.kind === "phone" ? formatPhone(id.value) : id.value);
 
 // "Create account" with an email / number that already has an account
-// (client corrections, 15 Nov 2026, 1.2.2).
+// (client corrections, 15 Nov 2026, 1.2.2). An order placed without signing
+// in makes the account too, so the shopper may not know they have one.
 const alreadyRegistered = (id: Identifier) =>
-  `This ${id.kind === "phone" ? "mobile number" : "email"} is already registered with AllBoutiqs. Please sign in.`;
+  `This ${id.kind === "phone" ? "mobile number" : "email"} is already registered with AllBoutiqs (an order placed with it makes the account). Please sign in with a one-time code.`;
 
 // One form for signing in and signing up, for customers, boutiques and
 // admins alike. Email or mobile number, then either a 6-digit code (email:
