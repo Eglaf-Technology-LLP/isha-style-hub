@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
 
     // The customer (or an admin) closing the payment window: one order, now.
     if (!isServiceRoleCall(req)) {
-      const userId = await getCallerUserId(req);
+      const userId = await getCallerUserId(req, { allowGuest: true });
       if (!userId) return jsonResponse({ error: "Sign in first" }, 401);
       if (!body?.order_id) return jsonResponse({ error: "order_id is required" }, 400);
       const { data: order } = await supabase.from("orders").select(columns).eq("id", body.order_id).maybeSingle();
