@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       throw new Error("RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not configured");
     }
 
-    const userId = await getCallerUserId(req);
+    const userId = await getCallerUserId(req, { allowGuest: true });
     if (!userId) return jsonResponse({ error: "Please sign in again" }, 401);
 
     const supabase = serviceClient();

@@ -60,7 +60,18 @@ export function serviceClient(): SupabaseClient {
 // platform's verify_jwt=true gate already confirmed it's a valid JWT
 // before this code runs - this resolves it to an actual user id so
 // callers can check admin/vendor-membership before a privileged write).
-export async function getCallerUserId(req: Request): Promise<string | null> {
+//
+// A guest checkout session (an anonymous Supabase user, made when someone
+// checks out without signing in) counts as nobody here, so every function
+// that acts for a signed-in person refuses it. Only the checkout's own
+// functions pass { allowGuest: true }.
+export async function getCallerUserId(req: Request, { allowGuest = false } = {}): Promise<string | null> {
+  const caller = await getCaller(req);
+  if (!caller || (caller.isGuest && !allowGuest)) return null;
+  return caller.id;
+}
+
+export async function getCaller(req: Request): Promise<{ id: string; isGuest: boolean } | null> {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return null;
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -70,7 +81,7 @@ export async function getCallerUserId(req: Request): Promise<string | null> {
   });
   const { data, error } = await callerClient.auth.getUser();
   if (error || !data.user) return null;
-  return data.user.id;
+  return { id: data.user.id, isGuest: (data.user as { is_anonymous?: boolean }).is_anonymous === true };
 }
 
 export async function isAdmin(supabase: SupabaseClient, userId: string): Promise<boolean> {

@@ -119,3 +119,9 @@ verify_jwt = false
 # sign-in. The link's signature (and expiry) is checked in the function.
 [functions.document-pdf]
 verify_jwt = false
+
+# Checkout without sign-in: hands a guest's placed order to the account for its
+# mobile / email (made if none). Called with the guest's own session, or by the
+# cron sweep with the service role.
+[functions.guest-checkout]
+verify_jwt = true
