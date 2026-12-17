@@ -382,7 +382,7 @@ export function VendorSettingsDialog({ open, onOpenChange, vendor, onSaved }: Pr
                 />
                 <p className="text-xs text-muted-foreground">
                   How many working days you need to pack an order before handing it to the courier. Used in the
-                  delivery date customers see. Leave empty for 2 days; set a longer time on made-to-order products.
+                  delivery date customers see. Leave empty for 2 days; a Made to Order product uses its own Dispatch days.
                 </p>
               </div>
             </div>

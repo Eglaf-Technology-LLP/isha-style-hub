@@ -57,7 +57,7 @@ const FILTER_TEXT: Record<InventoryFilter, { title: string; description: string;
   },
   out: {
     title: "Out of stock",
-    description: "Sizes with no stock left - customers can't buy them (unless the product is made to order when sold out).",
+    description: "Sizes with no stock left - customers can't buy them (unless its When a size sells out is Make to order).",
     empty: "Nothing is out of stock.",
   },
   low: {

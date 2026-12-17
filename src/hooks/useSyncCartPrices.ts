@@ -266,8 +266,8 @@ export function useSyncCartPrices(enabled = true) {
       for (const s of r.soldOutSince) {
         toast.info(
           s.fromStock > 0
-            ? `Only ${s.fromStock} of ${lineName(s.item)} ${s.fromStock === 1 ? "is" : "are"} left in stock - the other ${s.madeToOrder} ${s.madeToOrder === 1 ? "is" : "are"} now made to order`
-            : `${lineName(s.item)} has sold out - it's now made to order`,
+            ? `Only ${s.fromStock} of ${lineName(s.item)} ${s.fromStock === 1 ? "is" : "are"} left in stock - the other ${s.madeToOrder} ${s.madeToOrder === 1 ? "is" : "are"} now Make to order`
+            : `${lineName(s.item)} has sold out - it's now Make to order`,
           {
             description: "The boutique will make it for you. Check the extra charge and the longer delivery time in your cart.",
             duration: 8000,
@@ -276,7 +276,7 @@ export function useSyncCartPrices(enabled = true) {
       }
       if (r.backInStock.length) {
         toast.info(`${r.backInStock.map(lineName).join(", ")} is back in stock`, {
-          description: "Those pieces now ship from stock, without the made-to-order charge.",
+          description: "Those pieces now ship from stock, without the Make to order charge.",
           duration: 8000,
         });
       }

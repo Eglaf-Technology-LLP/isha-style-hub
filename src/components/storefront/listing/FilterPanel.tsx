@@ -111,13 +111,13 @@ export function FilterPanel({ listing, categories, boutiques, scopeCategoryId, h
 
       <Section title="Availability" count={(filters.availability !== "all" ? 1 : 0) + (filters.inStock ? 1 : 0)}>
         <CheckRow
-          label="Ready to ship"
+          label="Ready to Ship"
           count={facets.ready}
           checked={filters.availability === "ready"}
           onClick={() => setFilters({ availability: filters.availability === "ready" ? "all" : "ready" })}
         />
         <CheckRow
-          label="Made to order"
+          label="Made to Order"
           count={facets.madeToOrder}
           checked={filters.availability === "made-to-order"}
           onClick={() => setFilters({ availability: filters.availability === "made-to-order" ? "all" : "made-to-order" })}
