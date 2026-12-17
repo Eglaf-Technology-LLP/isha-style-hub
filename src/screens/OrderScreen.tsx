@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Ban,
   FileText,
   MessageCircle,
@@ -27,14 +26,7 @@ import {
   ReorderSheet,
 } from '@/components/OrderActions';
 import { OrderStatusTimeline } from '@/components/OrderStatusTimeline';
-import { ReportProblemSheet } from '@/components/ReportProblemSheet';
 import { ReturnRequests, ReturnSheet } from '@/components/ReturnSheet';
-import {
-  problemReasonLabel,
-  problemWindowFor,
-  UNBOXING_RULE,
-  useProblemReports,
-} from '@/lib/problemReport';
 import { returnWindow, useReturnRequests } from '@/lib/returns';
 import { useSession } from '@/lib/auth';
 import { Eyebrow, Placeholder, Sans, Touch } from '@/components/ui';
@@ -80,17 +72,15 @@ export default function OrderScreen() {
   const sessionLoading = useSession(st => st.status === 'loading');
   const isLoading = ordersLoading || sessionLoading;
   const { data: returns = [] } = useReturnRequests(id);
-  // Problems reported on this order (Report a problem, 24 h from delivery).
-  const { data: problemReports = [] } = useProblemReports(id);
   // Refunds wherever they went (gateway or wallet): the payment pill of a
   // cancelled order follows them (website 4b0e1ed).
   const { data: refunds } = useOrderRefunds(id ? [id] : []);
   // Product value / customisation / GST, as checkout showed them.
   const splitGoods = useGoodsSplitter();
   const o = orders?.find(x => x.id === id);
-  const [sheet, setSheet] = useState<
-    'cancel' | 'reorder' | 'return' | 'problem' | null
-  >(null);
+  const [sheet, setSheet] = useState<'cancel' | 'reorder' | 'return' | null>(
+    null,
+  );
 
   if (!o) {
     return (
@@ -131,10 +121,10 @@ export default function OrderScreen() {
   const canCancel =
     cancellableParts(o).length > 0 &&
     isWithinCustomerCancelWindow(o.created_at);
-  const returnWin = returnWindow(o);
-  // Damage / wrong item after delivery is not a cancel: Report a problem,
-  // for 24 hours from delivery (website 235aa248).
-  const problemWin = problemWindowFor(o);
+  // Return & Refund for the pieces still in their window and not already in
+  // a request. Damage or a wrong item after delivery goes this way too:
+  // Report a problem is gone (website ed8f1dfa, c1088f03, 4 Dec 2026).
+  const returnWin = returnWindow(o, returns);
   const split = splitGoods(o.items, o);
   const help = `Hi AllBoutiqs, I need help with my order ${orderNumber(o.id)}.`;
 
@@ -187,21 +177,10 @@ export default function OrderScreen() {
             </View>
           ) : null}
           <View style={styles.actions}>
-            {problemWin.items.length ? (
-              <Touch
-                style={[styles.action, styles.actionPrimary]}
-                onPress={() => setSheet('problem')}
-              >
-                <AlertTriangle size={14} color={colors.primary} />
-                <Text style={[styles.actionText, styles.primaryText]}>
-                  Report a problem
-                </Text>
-              </Touch>
-            ) : null}
             {returnWin.items.length ? (
               <Touch style={styles.action} onPress={() => setSheet('return')}>
                 <RotateCcw size={14} color={colors.foreground} />
-                <Text style={styles.actionText}>Return or exchange</Text>
+                <Text style={styles.actionText}>Return & Refund</Text>
               </Touch>
             ) : null}
             {canCancel ? (
@@ -226,7 +205,7 @@ export default function OrderScreen() {
             <Sans style={styles.meta}>{returnWin.note}</Sans>
           ) : !returnWin.items.length && returnWin.closedAt ? (
             <Sans style={styles.meta}>
-              Return / exchange window closed on{' '}
+              Return & refund window closed on{' '}
               {formatDateTimeInWords(returnWin.closedAt)}
             </Sans>
           ) : null}
@@ -236,16 +215,6 @@ export default function OrderScreen() {
               {formatDateTimeInWords(customerCancelDeadline(o.created_at))}, or
               until the courier picks it up
             </Sans>
-          ) : null}
-          {problemWin.items.length ? (
-            <View style={styles.unboxing}>
-              <Sans style={styles.unboxingText}>{UNBOXING_RULE}</Sans>
-              {problemWin.closesAt ? (
-                <Sans style={styles.meta}>
-                  Open until {formatDateTimeInWords(problemWin.closesAt)}
-                </Sans>
-              ) : null}
-            </View>
           ) : null}
         </View>
 
@@ -297,41 +266,6 @@ export default function OrderScreen() {
             );
           })}
         </View>
-
-        {problemReports.length ? (
-          <View style={styles.block}>
-            <Eyebrow style={styles.head}>Reported problems</Eyebrow>
-            {problemReports.map(r => (
-              <View key={r.id} style={styles.problem}>
-                <View style={styles.problemHead}>
-                  <Text style={styles.problemTicket}>{r.ticket}</Text>
-                  <Text
-                    style={[
-                      styles.badge,
-                      r.status === 'resolved'
-                        ? styles.problemResolved
-                        : styles.problemOpen,
-                    ]}
-                  >
-                    {r.status === 'resolved'
-                      ? 'Resolved'
-                      : "We're looking into it"}
-                  </Text>
-                </View>
-                <Sans style={styles.small}>
-                  {problemReasonLabel(r.reason)} ·{' '}
-                  {formatDateTimeInWords(r.created_at)}
-                </Sans>
-                <Sans style={styles.small}>
-                  {r.items.map(i => i.product_title).join(', ')}
-                </Sans>
-                {r.status === 'resolved' && r.admin_note ? (
-                  <Sans style={styles.small}>Our reply: {r.admin_note}</Sans>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
 
         <View style={styles.blockBare}>
           <ReturnRequests orderId={o.id} />
@@ -417,13 +351,6 @@ export default function OrderScreen() {
         order={o}
         items={returnWin.items}
         visible={sheet === 'return'}
-        onClose={() => setSheet(null)}
-      />
-      <ReportProblemSheet
-        orderId={o.id}
-        items={problemWin.items}
-        closesAt={problemWin.closesAt}
-        visible={sheet === 'problem'}
         onClose={() => setSheet(null)}
       />
     </View>
@@ -658,36 +585,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionDanger: { borderColor: 'rgba(171,56,43,0.35)' },
-  actionPrimary: { borderColor: 'rgba(126,54,38,0.4)' },
-  primaryText: { color: colors.primary },
-  unboxing: {
-    marginTop: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(126,54,38,0.2)',
-    backgroundColor: 'rgba(126,54,38,0.05)',
-  },
-  unboxingText: { color: colors.foreground, lineHeight: 20 },
-  problem: {
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  problemHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 2,
-  },
-  problemResolved: { backgroundColor: TONE.done.bg, color: TONE.done.fg },
-  problemOpen: { backgroundColor: '#FEF3C7', color: '#92400E' },
-  problemTicket: {
-    fontFamily: fonts.sansSemi,
-    fontSize: 14,
-    letterSpacing: 1,
-    color: colors.foreground,
-  },
   actionText: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,

@@ -1,12 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeftRight,
-  Camera,
-  Check,
-  ImagePlus,
-  RotateCcw,
-  X,
-} from 'lucide-react-native';
+import { Camera, Check, ImagePlus, Video, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -31,26 +24,28 @@ import {
   useRefundCharge,
 } from '@/lib/orders';
 import {
-  exchangeVariants,
   MAX_PHOTOS_PER_ITEM,
   MIN_PHOTOS_PER_ITEM,
   PHOTO_FORMATS,
   photoProblem,
   pickPhotos,
+  pickVideo,
   RETURN_REASONS,
   RETURN_REASONS_CUSTOMISED,
   RETURN_STATUS_LABEL,
   ReturnRequest,
   uploadPhoto,
+  uploadVideo,
   useReturnActions,
   useReturnRequests,
-  VariantOption,
+  VIDEO_FORMATS,
+  videoProblem,
 } from '@/lib/returns';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { LegalKind, LegalModal } from '@/screens/LegalScreen';
 import { colors, fonts } from '@/theme';
-import { Chip, Sheet } from './Listing';
+import { Sheet } from './Listing';
 import { RefundPicker } from './OrderActions';
 import { Button, Eyebrow, Sans, Touch } from './ui';
 
@@ -68,6 +63,11 @@ function useEvidenceRequired() {
   });
 }
 
+// Return & Refund is the only request (website ed8f1dfa, client 4 Dec 2026:
+// no exchange; the database refuses a new exchange request too). A piece
+// that isn't returnable can't come back; a customised one only damaged or
+// wrong, within 24 hours. One optional video per request, as the website's
+// form (the unboxing video now goes here: Report a problem is gone).
 export function ReturnSheet({
   order,
   items,
@@ -75,7 +75,7 @@ export function ReturnSheet({
   onClose,
 }: {
   order: Order;
-  // Items still inside their return window.
+  // Items still inside their return window and not already in a request.
   items: OrderItem[];
   visible: boolean;
   onClose: () => void;
@@ -84,17 +84,13 @@ export function ReturnSheet({
   const { data: evidenceRequired = true } = useEvidenceRequired();
   const { data: charge } = useRefundCharge();
   const isCustom = (i: OrderItem) => !!i.customisation;
-  const anyRefundable = items.some(i => i.is_returnable || isCustom(i));
-  const [type, setType] = useState<'return' | 'exchange'>(
-    anyRefundable ? 'return' : 'exchange',
-  );
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
+  // An item id while its photos upload, 'video' while the video does.
   const [uploading, setUploading] = useState<string | null>(null);
-  const [variants, setVariants] = useState<Record<string, VariantOption[]>>({});
-  const [targets, setTargets] = useState<
-    Record<string, { size: string | null; color: string | null }>
-  >({});
+  const [video, setVideo] = useState<{ url: string; label: string } | null>(
+    null,
+  );
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const choices = refundOptions(order.payment_method);
@@ -109,10 +105,9 @@ export function ReturnSheet({
 
   useEffect(() => {
     if (!visible) return;
-    setType(anyRefundable ? 'return' : 'exchange');
     setPicked({});
     setPhotos({});
-    setTargets({});
+    setVideo(null);
     setReason('');
     setNotes('');
     setError(null);
@@ -120,10 +115,8 @@ export function ReturnSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  // Which items each type allows: a refund needs a returnable (or customised)
-  // piece; an exchange never takes a customised one.
-  const allowed = (i: OrderItem) =>
-    type === 'return' ? i.is_returnable || isCustom(i) : !isCustom(i);
+  // A returnable piece, or a customised one (damaged / wrong item).
+  const allowed = (i: OrderItem) => i.is_returnable || isCustom(i);
   const chosen = items.filter(i => picked[i.id] && allowed(i));
   const customisedChosen = chosen.some(isCustom);
   const reasons = customisedChosen ? RETURN_REASONS_CUSTOMISED : RETURN_REASONS;
@@ -131,16 +124,32 @@ export function ReturnSheet({
     if (reason && !reasons.includes(reason)) setReason('');
   }, [reasons, reason]);
 
-  // Live variants for the exchange picker.
-  useEffect(() => {
-    if (type !== 'exchange') return;
-    for (const i of chosen) {
-      if (variants[i.product_id]) continue;
-      exchangeVariants(i.product_id).then(v =>
-        setVariants(cur => ({ ...cur, [i.product_id]: v })),
-      );
-    }
-  }, [type, chosen, variants]);
+  const addVideo = async (camera: boolean) => {
+    const asset = await pickVideo(camera);
+    if (!asset) return;
+    const refused = videoProblem(asset);
+    if (refused) return toast(refused, { important: true });
+    setUploading('video');
+    const url = await uploadVideo(asset, 'returns');
+    setUploading(null);
+    if (!url)
+      return toast('Video upload failed - please try again', {
+        important: true,
+      });
+    const mb = (asset.fileSize ?? 0) / 1024 / 1024;
+    const secs = Math.round(asset.duration ?? 0);
+    setVideo({
+      url,
+      label: [
+        secs
+          ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+          : null,
+        mb ? `${mb.toFixed(1)} MB` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+  };
 
   const addPhotos = async (item: OrderItem, camera: boolean) => {
     const have = photos[item.id]?.length ?? 0;
@@ -183,32 +192,14 @@ export function ReturnSheet({
       return setError(
         `Please add ${MIN_PHOTOS_PER_ITEM} photos of every selected item: the front, the back and the tag.`,
       );
-    if (type === 'return' && !method)
-      return setError("Please choose how you'd like your refund.");
-    if (type === 'exchange') {
-      for (const i of chosen) {
-        const vs = variants[i.product_id] ?? [];
-        const t = targets[i.id];
-        if (vs.length && !vs.some(v => v.stock > 0))
-          return setError(
-            `Nothing is currently in stock to exchange "${i.product_title}" into.`,
-          );
-        if (vs.some(v => v.size) && !t?.size)
-          return setError(
-            `Please pick a size to exchange "${i.product_title}" into.`,
-          );
-        if (vs.some(v => v.color) && !t?.color)
-          return setError(
-            `Please pick a colour to exchange "${i.product_title}" into.`,
-          );
-      }
-    }
+    if (!method) return setError("Please choose how you'd like your refund.");
     setBusy(true);
     const err = await submit({
-      request_type: type,
+      request_type: 'return',
       reason,
       additional_notes: notes.trim() || undefined,
-      refund_method: type === 'return' ? method : null,
+      refund_method: method,
+      evidence_video_url: video?.url ?? null,
       items: chosen.map(i => ({
         order_item_id: i.id,
         product_title: i.product_title,
@@ -218,16 +209,12 @@ export function ReturnSheet({
         price: i.price,
         photo_urls: photos[i.id] ?? [],
         photo_url: photos[i.id]?.[0],
-        exchange_to:
-          type === 'exchange'
-            ? targets[i.id] ?? { size: null, color: null }
-            : undefined,
       })),
     });
     setBusy(false);
     if (err) return setError(err);
     toast(
-      type === 'return' && method === 'bank'
+      method === 'bank'
         ? `Return request submitted. Please email your bank details (account holder name, account number, bank name, IFSC code) to ${
             CONFIG.supportEmail
           } with order ${orderNumber(order.id)}.`
@@ -240,14 +227,14 @@ export function ReturnSheet({
   return (
     <Sheet
       visible={visible}
-      title="Return or exchange"
+      title="Return & Refund"
       onClose={onClose}
       scroll
       footer={
         <View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button
-            label={busy ? 'Submitting...' : `Request ${type}`}
+            label={busy ? 'Submitting...' : 'Request Return & Refund'}
             onPress={send}
             disabled={busy || !!uploading}
             style={styles.gapSm}
@@ -255,39 +242,8 @@ export function ReturnSheet({
         </View>
       }
     >
-      <View style={styles.types}>
-        {(['return', 'exchange'] as const).map(t => (
-          <Touch
-            key={t}
-            disabled={t === 'return' && !anyRefundable}
-            style={[
-              styles.type,
-              type === t && styles.typeOn,
-              t === 'return' && !anyRefundable && styles.dim,
-            ]}
-            onPress={() => setType(t)}
-          >
-            {t === 'return' ? (
-              <RotateCcw
-                size={15}
-                color={type === t ? colors.primary : colors.foreground}
-              />
-            ) : (
-              <ArrowLeftRight
-                size={15}
-                color={type === t ? colors.primary : colors.foreground}
-              />
-            )}
-            <Text style={[styles.typeText, type === t && styles.primary]}>
-              {t === 'return' ? 'Return for refund' : 'Exchange'}
-            </Text>
-          </Touch>
-        ))}
-      </View>
       <Sans style={[styles.small, styles.intro]}>
-        {anyRefundable
-          ? 'Select items and provide a reason for your request.'
-          : 'These items are non-refundable, so they can be exchanged but not returned for a refund.'}{' '}
+        Select items and provide a reason for your request.{' '}
         <Text style={styles.policyLink} onPress={() => setPolicy('returns')}>
           Return & Refund Policy
         </Text>
@@ -297,20 +253,6 @@ export function ReturnSheet({
       {items.map(i => {
         const ok = allowed(i);
         const on = !!picked[i.id] && ok;
-        const vs = (variants[i.product_id] ?? []).filter(v => v.stock > 0);
-        const sizes = [
-          ...new Set(vs.map(v => v.size).filter((s): s is string => !!s)),
-        ];
-        const colorsFor = [
-          ...new Set(
-            vs
-              .filter(
-                v => !targets[i.id]?.size || v.size === targets[i.id]?.size,
-              )
-              .map(v => v.color)
-              .filter((c): c is string => !!c),
-          ),
-        ];
         return (
           <View key={i.id} style={styles.item}>
             <Touch
@@ -338,10 +280,8 @@ export function ReturnSheet({
                   {i.quantity} · {formatINR(i.price)}
                 </Sans>
                 {!ok ? (
-                  <Sans style={styles.small}>
-                    {type === 'return'
-                      ? 'Not returnable - can be exchanged'
-                      : "Customised pieces can't be exchanged"}
+                  <Sans style={[styles.small, styles.bad]}>
+                    Non-refundable - can't be returned
                   </Sans>
                 ) : null}
               </View>
@@ -409,64 +349,57 @@ export function ReturnSheet({
                     />
                   ) : null}
                 </ScrollView>
-
-                {type === 'exchange' ? (
-                  variants[i.product_id] === undefined ? (
-                    <ActivityIndicator color={colors.primary} />
-                  ) : vs.length === 0 &&
-                    (variants[i.product_id] ?? []).length > 0 ? (
-                    <Sans style={[styles.small, styles.bad]}>
-                      Nothing in stock to exchange into right now.
-                    </Sans>
-                  ) : (
-                    <>
-                      {sizes.length ? (
-                        <Text style={styles.subLabel}>Exchange to size</Text>
-                      ) : null}
-                      <View style={styles.wrap}>
-                        {sizes.map(s => (
-                          <Chip
-                            key={s}
-                            label={s}
-                            active={targets[i.id]?.size === s}
-                            onPress={() =>
-                              setTargets(t => ({
-                                ...t,
-                                [i.id]: { size: s, color: null },
-                              }))
-                            }
-                          />
-                        ))}
-                      </View>
-                      {colorsFor.length ? (
-                        <Text style={styles.subLabel}>Exchange to colour</Text>
-                      ) : null}
-                      <View style={styles.wrap}>
-                        {colorsFor.map(c => (
-                          <Chip
-                            key={c}
-                            label={c}
-                            active={targets[i.id]?.color === c}
-                            onPress={() =>
-                              setTargets(t => ({
-                                ...t,
-                                [i.id]: {
-                                  size: t[i.id]?.size ?? null,
-                                  color: c,
-                                },
-                              }))
-                            }
-                          />
-                        ))}
-                      </View>
-                    </>
-                  )
-                ) : null}
               </View>
             ) : null}
           </View>
         );
       })}
+
+      {/* One optional video per request (the website's form). */}
+      <Text style={styles.label}>Video (optional)</Text>
+      <Sans style={styles.small}>
+        A short clip showing the issue, such as your unboxing video, helps us
+        resolve it faster. One video, {VIDEO_FORMATS}, up to 50 MB.
+      </Sans>
+      {video ? (
+        <View style={styles.videoRow}>
+          <Video size={18} color={colors.primary} />
+          <Text style={styles.videoText}>
+            Video added{video.label ? ` · ${video.label}` : ''}
+          </Text>
+          <Touch
+            hitSlop={8}
+            onPress={() => setVideo(null)}
+            accessibilityLabel="Remove video"
+          >
+            <X size={16} color={colors.mutedForeground} />
+          </Touch>
+        </View>
+      ) : uploading === 'video' ? (
+        <View style={styles.videoRow}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.videoText}>Uploading video...</Text>
+        </View>
+      ) : (
+        <View style={styles.addRow}>
+          <Touch
+            style={styles.addVideo}
+            onPress={() => addVideo(true)}
+            disabled={!!uploading}
+          >
+            <Camera size={16} color={colors.primary} />
+            <Text style={styles.addVideoText}>Record</Text>
+          </Touch>
+          <Touch
+            style={styles.addVideo}
+            onPress={() => addVideo(false)}
+            disabled={!!uploading}
+          >
+            <Video size={16} color={colors.primary} />
+            <Text style={styles.addVideoText}>From gallery</Text>
+          </Touch>
+        </View>
+      )}
 
       <Text style={styles.label}>Reason</Text>
       {reasons.map(r => (
@@ -492,22 +425,18 @@ export function ReturnSheet({
         style={styles.notes}
       />
 
-      {type === 'return' ? (
-        <View style={styles.gapTop}>
-          <RefundPicker
-            options={choices}
-            value={method}
-            onChange={setMethod}
-            context="return"
-            orderId={order.id}
-            charge={
-              CHARGE_FREE_RETURN_REASONS.includes(reason)
-                ? null
-                : charge ?? null
-            }
-          />
-        </View>
-      ) : null}
+      <View style={styles.gapTop}>
+        <RefundPicker
+          options={choices}
+          value={method}
+          onChange={setMethod}
+          context="return"
+          orderId={order.id}
+          charge={
+            CHARGE_FREE_RETURN_REASONS.includes(reason) ? null : charge ?? null
+          }
+        />
+      </View>
       {/* Inside the sheet, so it opens on top of it. */}
       <LegalModal kind={policy} onClose={() => setPolicy(null)} />
     </Sheet>
@@ -522,7 +451,8 @@ export function ReturnRequests({ orderId }: { orderId: string }) {
   if (!shown.length) return null;
   return (
     <View>
-      <Eyebrow style={styles.head}>Returns & exchanges</Eyebrow>
+      {/* An older exchange request still shows as one. */}
+      <Eyebrow style={styles.head}>Return & refund requests</Eyebrow>
       {shown.map((r: ReturnRequest) => {
         const net =
           (r.refund_amount ?? 0) -
@@ -591,7 +521,6 @@ export function ReturnRequests({ orderId }: { orderId: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   dim: { opacity: 0.45 },
-  primary: { color: colors.primary },
   bad: { color: colors.destructive },
   gapSm: { marginTop: 10 },
   gapTop: { marginTop: 16 },
@@ -625,8 +554,24 @@ const styles = StyleSheet.create({
   },
   intro: { marginTop: 10 },
   policyLink: { color: colors.primary, textDecorationLine: 'underline' },
-  types: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  type: {
+  videoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.ivory,
+  },
+  videoText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: colors.foreground,
+  },
+  addRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  addVideo: {
     flex: 1,
     height: 44,
     flexDirection: 'row',
@@ -634,13 +579,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
   },
-  typeOn: { borderColor: colors.primary, backgroundColor: colors.accent },
-  typeText: {
+  addVideoText: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
-    color: colors.foreground,
+    color: colors.primary,
   },
   item: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -689,7 +634,6 @@ const styles = StyleSheet.create({
   },
   addText: { fontFamily: fonts.sans, fontSize: 10, color: colors.primary },
   uploading: { marginLeft: 6 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   reason: {
     flexDirection: 'row',
     alignItems: 'center',

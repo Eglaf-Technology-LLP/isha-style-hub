@@ -354,7 +354,7 @@ export const isWithinCustomerCancelWindow = (
 // (client, 27 Nov 2026; website 547734c) and, on the warehouse route, not yet
 // in the warehouse's booked parcel. Cancel hides as soon as EITHER the 24
 // hours end OR the parcel is with the courier; after delivery a problem goes
-// through Report a problem. Same list as CUSTOMER_CANCELLABLE_STATUSES in
+// through Return & Refund. Same list as CUSTOMER_CANCELLABLE_STATUSES in
 // supabase/functions/_shared/cancellation.ts (the function re-checks).
 export const CUSTOMER_CANCELLABLE_STATUSES = [
   'pending',

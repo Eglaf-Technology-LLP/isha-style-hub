@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LEGAL_PATHS } from '@/content/legal';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { CUSTOMER_CANCEL_WINDOW_HOURS } from '@/lib/orders';
-import { UNBOXING_RULE } from '@/lib/problemReport';
+import { UNBOXING_RULE } from '@/lib/unboxing';
 import { returnWindowAdjective } from '@/lib/settings';
 import { useShipsBy } from '@/lib/shipsBy';
 import { CartItem } from '@/lib/stores';

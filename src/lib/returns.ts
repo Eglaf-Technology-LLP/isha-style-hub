@@ -11,8 +11,10 @@ import { Order, OrderItem, RefundMethod, Shipment } from './orders';
 import { friendly } from './errors';
 import { supabase } from './supabase';
 
-// Returns and exchanges - the website's ReturnRequestForm / useReturnRequests
-// (Live-Vendor): same reasons, windows, photo rule and return_requests row.
+// Return & Refund - the website's ReturnRequestForm / useReturnRequests:
+// same reasons, windows, photo rule and return_requests row. There is no
+// exchange (website ed8f1dfa, client 4 Dec 2026); older exchange requests
+// still show on the order.
 
 export const MIN_PHOTOS_PER_ITEM = 3; // front, back, tag (enforce_return_evidence)
 export const MAX_PHOTOS_PER_ITEM = 5;
@@ -63,10 +65,19 @@ function windowEnd(s: Shipment): number | null {
   return null;
 }
 
+// A request still counts unless it was cancelled or rejected (same rule as
+// prepare_return_request and refuse_duplicate_return_request).
+const RETURN_REQUEST_DONE_WITH = ['cancelled', 'rejected'];
+
 // Each boutique part can come back from its delivery until its return
 // window closes - the server enforces the same rule (enforce_return_window);
-// a customised piece only within 24 hours of its delivery.
-export function returnWindow(o: Order): {
+// a customised piece only within 24 hours of its delivery. Only Return &
+// Refund, so a non-returnable piece can't come back at all, and a piece
+// already in a request gets no second one (website ed8f1dfa, b54f8eb8).
+export function returnWindow(
+  o: Order,
+  requests: ReturnRequest[] = [],
+): {
   items: OrderItem[];
   // "Available until ..." while some items can still come back.
   note: string | null;
@@ -74,6 +85,11 @@ export function returnWindow(o: Order): {
   closedAt: number | null;
 } {
   const now = Date.now();
+  const alreadyRequested = new Set(
+    requests
+      .filter(r => !RETURN_REQUEST_DONE_WITH.includes(r.status))
+      .flatMap(r => (r.items ?? []).map(i => i.order_item_id)),
+  );
   const delivered = o.shipments.filter(s => s.status === 'delivered');
   const open = new Set(
     delivered
@@ -90,17 +106,19 @@ export function returnWindow(o: Order): {
       )
       .map(s => s.id),
   );
-  const items = o.items.filter(
+  const inWindow = o.items.filter(
     i =>
       i.vendor_order_id &&
       (i.customisation
         ? customisedOpen.has(i.vendor_order_id)
-        : open.has(i.vendor_order_id)),
+        : i.is_returnable && open.has(i.vendor_order_id)),
   );
+  const items = inWindow.filter(i => !alreadyRequested.has(i.id));
+  const partsWithItems = new Set(items.map(i => i.vendor_order_id));
   const deadlines = [
     ...new Set(
       delivered
-        .filter(s => open.has(s.id))
+        .filter(s => open.has(s.id) && partsWithItems.has(s.id))
         .map(windowEnd)
         .filter((d): d is number => d !== null),
     ),
@@ -115,10 +133,18 @@ export function returnWindow(o: Order): {
         )} for some items, ${formatDateTimeInWords(
           deadlines[deadlines.length - 1],
         )} for others`;
-  // (A customised piece never had a return window to close.)
+  // Only parts with a returnable piece had a window to close (a customised
+  // piece never had one). Nothing left because it was all requested is not
+  // "closed".
+  const returnableParts = new Set(
+    o.items
+      .filter(i => i.is_returnable && !i.customisation)
+      .map(i => i.vendor_order_id),
+  );
   const closedAt =
-    items.length === 0 && o.items.some(i => !i.customisation)
+    inWindow.length === 0
       ? delivered
+          .filter(s => returnableParts.has(s.id))
           .map(windowEnd)
           .filter((d): d is number => d !== null)
           .sort((x, y) => x - y)
@@ -141,8 +167,10 @@ export interface ReturnRequest {
   refund_fee_gst: number | null;
   created_at: string;
   items: {
+    order_item_id?: string;
     product_title: string;
     quantity: number;
+    // Only on an exchange asked for before 4 Dec 2026.
     exchange_to?: { size: string | null; color: string | null };
   }[];
 }
@@ -172,7 +200,7 @@ export function useReturnActions(orderId: string) {
   };
 
   const submit = async (req: {
-    request_type: 'return' | 'exchange';
+    request_type: 'return';
     reason: string;
     additional_notes?: string;
     items: {
@@ -184,9 +212,9 @@ export function useReturnActions(orderId: string) {
       price: number;
       photo_urls: string[];
       photo_url?: string;
-      exchange_to?: { size: string | null; color: string | null };
     }[];
-    refund_method: RefundMethod | null;
+    refund_method: RefundMethod;
+    evidence_video_url: string | null;
   }): Promise<string | null> => {
     const userId = useSession.getState().user?.id;
     if (!userId) return 'Please sign in to submit a return request.';
@@ -194,15 +222,18 @@ export function useReturnActions(orderId: string) {
       ...req,
       order_id: orderId,
       user_id: userId,
-      evidence_video_url: null,
       items: req.items as any,
     });
     if (error) {
       if (error.message?.includes('Photo evidence is required'))
         return 'Please add 3 photos of every selected item: the front, the back and the tag.';
+      // ... or a piece already in a request (refuse_duplicate_return_request),
+      // or an exchange (refuse_customer_exchange_request).
       if (
         error.message?.includes('return window') ||
-        error.message?.includes("hasn't been delivered")
+        error.message?.includes("hasn't been delivered") ||
+        error.message?.includes('already has a return request') ||
+        error.message?.includes('Exchanges are not offered')
       )
         return error.message;
       return 'Failed to submit return request.';
@@ -223,32 +254,6 @@ export function useReturnActions(orderId: string) {
   };
 
   return { submit, withdraw };
-}
-
-// ---------- exchange targets (live variants) ----------
-
-export interface VariantOption {
-  id: string;
-  size: string | null;
-  color: string | null;
-  stock: number;
-}
-
-export async function exchangeVariants(
-  productId: string,
-): Promise<VariantOption[]> {
-  const { data } = await supabase
-    .from('product_variants')
-    .select('id, options, stock')
-    .eq('product_id', productId);
-  const read = (o: Record<string, string> | null, k: 'size' | 'color') =>
-    o ? o[k] ?? o[k.charAt(0).toUpperCase() + k.slice(1)] ?? null : null;
-  return (data ?? []).map((v: any) => ({
-    id: v.id,
-    size: read(v.options, 'size'),
-    color: read(v.options, 'color'),
-    stock: Number(v.stock) || 0,
-  }));
 }
 
 // ---------- photos: pick (made small on the phone) and upload ----------
@@ -371,7 +376,7 @@ export async function uploadPhoto(
     .publicUrl;
 }
 
-// ---------- videos (Report a problem's unboxing video) ----------
+// ---------- videos (the return request's optional video) ----------
 // The website's video rule (src/lib/uploadPrep.ts): MP4 or MOV, up to 50 MB.
 // The website compresses a larger one in the browser; here the picker
 // records / exports at medium quality (iOS) and a video still over 50 MB is
