@@ -6,7 +6,8 @@ import { corsHeaders, errorMessage, getCaller, jsonResponse, serviceClient } fro
 // A shopper who isn't signed in places the order from a temporary anonymous
 // session (see supabase/migrations/20261216100000_guest_checkout.sql). Once
 // it is placed, this moves it into their real account - the one with that
-// mobile number first, else that email, else a new account made with both -
+// email first, else that mobile number, else a new account made with both
+// (email first since 17 Dec 2026: guest_checkout_account) -
 // without signing them in. They open it later in My Orders with an OTP.
 //
 // {action: "attach", orderId} - from the checkout page, with the guest
@@ -81,7 +82,7 @@ async function attach(supabase: SupabaseClient, order: Order): Promise<string> {
   let userId = await accountFor(supabase, phone, email);
   let isNew = false;
   if (!userId) {
-    // Neither the mobile number nor the email has an account: one is made
+    // Neither the email nor the mobile number has an account: one is made
     // with both, ready for an OTP sign-in on either. A random password
     // nobody knows, as for every account made by a code
     // (auth-email-otp); they can set their own in My Account.

@@ -8,7 +8,6 @@ import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { paymentModeLine } from "@/lib/paymentMode";
 import { pixelPurchase } from "@/lib/metaPixel";
-import { formatPhone, toE164 } from "@/lib/authIdentifier";
 import type { GuestPlaced } from "@/lib/guestCheckout";
 
 interface PlacedOrder {
@@ -221,7 +220,9 @@ export function OrderPlacedSummary({
   );
 }
 
-// Where a guest's order went, and how to see it later.
+// Where a guest's order went, and how to see it later. The order goes to
+// the account with this email first (guest_checkout_account, 17 Dec 2026),
+// so the note points to the email, not the mobile number.
 function GuestAccountNote({ guest }: { guest: GuestPlaced }) {
   return (
     <div className="mx-auto mt-6 max-w-md border border-gold/40 bg-ivory px-5 py-4 text-left text-sm leading-relaxed">
@@ -229,9 +230,8 @@ function GuestAccountNote({ guest }: { guest: GuestPlaced }) {
         We've emailed the details to <span className="break-all font-medium">{guest.email}</span>.
       </p>
       <p className="mt-1.5 text-muted-foreground">
-        The order is in your AllBoutiqs account for{" "}
-        <span className="font-medium text-foreground">{formatPhone(toE164(guest.phone)) || guest.phone}</span>. To track it,
-        sign in with this mobile number and a one-time code, then open My Orders.
+        The order is in your AllBoutiqs account for this email. To track it, sign in with this email and a one-time
+        code, then open My Orders.
       </p>
     </div>
   );

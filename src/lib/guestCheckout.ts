@@ -6,10 +6,10 @@ import { parseIdentifier, toE164 } from "@/lib/authIdentifier";
 //
 // The shopper checks out in a short-lived guest session (Supabase anonymous
 // sign-in): nothing about the order itself changes. Once it is placed, the
-// guest-checkout edge function moves it into the account with this mobile
-// number (else this email, else a new account) and saves the address there,
-// without signing anyone in. The guest session then ends. My Orders opens
-// with mobile + code, as before.
+// guest-checkout edge function moves it into the account with this email
+// (else this mobile number, else a new account; email first since 17 Dec
+// 2026) and saves the address there, without signing anyone in. The guest
+// session then ends. My Orders opens with the email + a code.
 
 // The checkout's mobile number and email must be real: the account is found
 // by them. null when both are fine.
