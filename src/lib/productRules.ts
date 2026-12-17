@@ -16,18 +16,20 @@ export function parseNetQuantity(raw: string): { value: string; count: number } 
 export const NET_QTY_WARN_ABOVE = 10;
 
 // Before saving a product (Part 8, 1/26): Ready to Ship needs every
-// variant's stock typed in; Made to order may leave it blank. Stock 0 saves
-// (client, 7 Dec 2026): a product can be added or updated while sold out -
-// the shop shows it as sold out until stock is added.
-// Returns the variants with any untyped stock set to 0, or the problem.
+// variant's stock typed in. Stock 0 saves (client, 7 Dec 2026): a product
+// can be added or updated while sold out - the shop shows it as sold out
+// until stock is added. Made to Order has no stock at all (client, 17 Dec
+// 2026): it is made after the order, so every size is saved at 0.
+// Returns the variants as saved (and the product's total), or the problem.
 export function checkStock(
   variants: ProductVariant[],
   productStock: string,
   madeToOrder: boolean,
 ): { variants: ProductVariant[]; stock: number } | { error: string } {
+  if (madeToOrder) return { variants: variants.map((v) => ({ ...v, stock: 0 })), stock: 0 };
   if (variants.length > 0) {
     const untyped = variants.filter((v) => Number.isNaN(v.stock));
-    if (untyped.length && !madeToOrder) {
+    if (untyped.length) {
       return {
         error:
           untyped.length === 1
@@ -35,13 +37,9 @@ export function checkStock(
             : `Enter the stock for all ${untyped.length} variants without one`,
       };
     }
-    const filled = variants.map((v) => (Number.isNaN(v.stock) ? { ...v, stock: 0 } : v));
-    return { variants: filled, stock: filled.reduce((sum, v) => sum + v.stock, 0) };
+    return { variants, stock: variants.reduce((sum, v) => sum + v.stock, 0) };
   }
-  if (productStock.trim() === "") {
-    if (!madeToOrder) return { error: "Enter how many pieces you have ready (Stock)" };
-    return { variants, stock: 0 };
-  }
+  if (productStock.trim() === "") return { error: "Enter how many pieces you have ready (Stock)" };
   const stock = Math.floor(Number(productStock));
   if (!Number.isFinite(stock) || stock < 0) return { error: "Stock must be 0 or more" };
   return { variants, stock };

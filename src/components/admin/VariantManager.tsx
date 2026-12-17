@@ -27,6 +27,9 @@ interface VariantManagerProps {
   // can only write under "vendor-uploads" - the bucket's RLS rejects
   // anything else from a non-admin, so this must match the caller's role.
   uploadFolder?: "products" | "vendor-uploads";
+  // False for a Made to Order product: it is made after the order, so it
+  // has no stock - no Stock column and no "Set all stock".
+  withStock?: boolean;
 }
 
 const COMMON_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL", "Free Size"];
@@ -35,7 +38,14 @@ const COMMON_COLORS = ["Black", "White", "Red", "Blue", "Green", "Yellow", "Oran
 const sizeOf = (v: ProductVariant) => v.options?.size || v.options?.Size || null;
 const colourOf = (v: ProductVariant) => v.options?.color || v.options?.Color || null;
 
-export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFolder = "products" }: VariantManagerProps) {
+export function VariantManager({
+  variants,
+  onChange,
+  basePrice,
+  mrpFor,
+  uploadFolder = "products",
+  withStock = true,
+}: VariantManagerProps) {
   // Derived fresh from `variants` every render, not seeded once at mount -
   // a one-time useState initializer here previously left these stuck on
   // whatever product first mounted this component.
@@ -287,15 +297,17 @@ export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFo
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label className="text-sm font-medium">Variants ({variants.length})</Label>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => openBulk("stock")}>
-                Set all stock
-              </Button>
+              {withStock && (
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => openBulk("stock")}>
+                  Set all stock
+                </Button>
+              )}
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => openBulk("value")}>
                 Set all values
               </Button>
             </div>
           </div>
-          {bulk && (
+          {bulk && (withStock || bulk === "value") && (
             <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-background p-3">
               <div className="space-y-1">
                 <Label htmlFor="variant-bulk" className="text-xs">
@@ -327,7 +339,7 @@ export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFo
                   <th className="px-2 py-2 text-left font-medium">Variant</th>
                   <th className="px-2 py-2 text-left font-medium">SKU *</th>
                   <th className="px-2 py-2 text-left font-medium">Value excl. GST (₹)</th>
-                  <th className="px-2 py-2 text-left font-medium">Stock</th>
+                  {withStock && <th className="px-2 py-2 text-left font-medium">Stock</th>}
                   <th className="px-2 py-2 text-left font-medium whitespace-nowrap">{CREATED_LABEL}</th>
                   <th className="px-2 py-2 text-left font-medium whitespace-nowrap">{UPDATED_LABEL}</th>
                   <th className="w-9" />
@@ -380,19 +392,21 @@ export function VariantManager({ variants, onChange, basePrice, mrpFor, uploadFo
                           {mrp != null && <span className="whitespace-nowrap text-xs text-muted-foreground">MRP {formatINR(mrp)}</span>}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          type="number"
-                          min="0"
-                          aria-label={`Stock for ${variant.name}`}
-                          placeholder="—"
-                          value={Number.isNaN(variant.stock) ? "" : variant.stock}
-                          onChange={(e) =>
-                            updateVariant(variant.id, "stock", e.target.value === "" ? Number.NaN : Math.max(0, parseInt(e.target.value) || 0))
-                          }
-                          className="h-8 w-20 text-xs"
-                        />
-                      </td>
+                      {withStock && (
+                        <td className="px-2 py-1.5">
+                          <Input
+                            type="number"
+                            min="0"
+                            aria-label={`Stock for ${variant.name}`}
+                            placeholder="—"
+                            value={Number.isNaN(variant.stock) ? "" : variant.stock}
+                            onChange={(e) =>
+                              updateVariant(variant.id, "stock", e.target.value === "" ? Number.NaN : Math.max(0, parseInt(e.target.value) || 0))
+                            }
+                            className="h-8 w-20 text-xs"
+                          />
+                        </td>
+                      )}
                       <td className="px-2 py-1.5">
                         <RecordStamp value={variant.created_at} />
                       </td>
