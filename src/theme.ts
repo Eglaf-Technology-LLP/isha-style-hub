@@ -11,6 +11,9 @@ export const colors = {
   maroonDeep: '#4E1D13', // --maroon-deep 10 60% 19%
   gold: '#B58A4A', // --gold 36 42% 50%
   goldSoft: 'rgba(181,138,74,0.35)',
+  // Lighter gold for buttons on the maroon bands (= the jaal pattern's line
+  // colour, website --gold-light 39 66% 74%). Maroon text on it reads clearly.
+  goldLight: '#E8C98F',
   ink: '#1B1613', // --ink 24 18% 9%
   muted: '#EBE7E0', // --muted 40 20% 90%
   mutedForeground: '#6B6157', // --muted-foreground 30 10% 38%

@@ -13,6 +13,11 @@ export const COMPANY = {
   callHours: '12 PM – 8 PM',
   whatsapp: '+91 78019 40567',
   whatsappUrl: 'https://wa.me/917801940567',
+  social: {
+    instagram: 'https://www.instagram.com/allboutiqs/',
+    facebook: 'https://www.facebook.com/share/1AFWvYLCWD/',
+    pinterest: 'https://pin.it/wOP2FpjRr',
+  },
   callPhone: '+91 98987 13126',
   location: 'Deesa, Gujarat, India',
   officeAddress:

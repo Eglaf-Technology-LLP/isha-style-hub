@@ -89,6 +89,13 @@ export interface Boutique {
 export const boutiqueBanner = (b: Boutique) =>
   b.mobile_banner_url || b.banner_url || null;
 
+// A boutique card's picture (boutique boards on Home, All boutiques): the
+// phone banner, else a product photo. Never the wide banner: the portrait
+// card crops it badly (website a94e33f, client 10 Dec 2026). The store page
+// itself still shows boutiqueBanner.
+export const boutiqueCardPicture = (b: Boutique, cover: string | null) =>
+  b.mobile_banner_url || cover || null;
+
 const STALE = 5 * 60 * 1000;
 const PAGE = 1000;
 

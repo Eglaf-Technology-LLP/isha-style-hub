@@ -26,6 +26,8 @@ export default function CategoryScreen() {
     : slug === 'all'
     ? initial.sale
       ? 'Sale'
+      : initial.availability === 'ready'
+      ? 'Ready to Ship'
       : 'Shop all'
     : category?.name ?? '';
 

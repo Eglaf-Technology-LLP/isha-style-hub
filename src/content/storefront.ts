@@ -67,7 +67,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     subtitle:
       'Pieces made the moment you order them - and checked at our quality centre before they reach you.',
     cta: {
-      label: 'Shop made to order',
+      label: 'Shop Made to Order',
       href: '/category/all?availability=made-to-order',
     },
     align: 'center',

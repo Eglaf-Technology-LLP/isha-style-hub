@@ -1,6 +1,12 @@
-import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react-native';
+import { Mail, MapPin, Phone } from 'lucide-react-native';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { COMPANY, telHref } from '@/content/company';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  PinterestIcon,
+  WhatsAppIcon,
+} from './BrandIcons';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 import { Button, Eyebrow, Touch } from './ui';
@@ -18,10 +24,22 @@ const PAYMENT_METHODS = [
   'Cash on Delivery',
 ];
 
+// AllBoutiqs' own pages, as small icons (website 8bb8c9a, client 15 Dec
+// 2026). WhatsApp is a button of its own under Customer care.
+const SOCIAL_LINKS = [
+  {
+    label: 'Instagram',
+    href: COMPANY.social.instagram,
+    Icon: InstagramIcon,
+  },
+  { label: 'Facebook', href: COMPANY.social.facebook, Icon: FacebookIcon },
+  { label: 'Pinterest', href: COMPANY.social.pinterest, Icon: PinterestIcon },
+];
+
 // The website footer's company details (src/components/Footer.tsx), at the
-// bottom of the Profile tab: complaints, customer care (WhatsApp only on the
-// WhatsApp number), the registered office, Grievance Officer and ISO line,
-// and its bottom row (ways to pay, company name).
+// bottom of the Profile tab: complaints, customer care (call, email, office,
+// then a "WhatsApp us" button), the tagline with the social icons, Grievance
+// Officer and ISO line, and its bottom row (ways to pay, company name).
 export function CompanyFooter() {
   const go = useGo();
   const g = COMPANY.grievanceOfficer;
@@ -31,11 +49,6 @@ export function CompanyFooter() {
       // With the hours the line is answered, as the website's footer.
       text: `Call ${COMPANY.supportPhone} (${COMPANY.callHours})`,
       href: telHref(COMPANY.supportPhone),
-    },
-    {
-      icon: MessageCircle,
-      text: `WhatsApp ${COMPANY.whatsapp} (WhatsApp only)`,
-      href: COMPANY.whatsappUrl,
     },
     {
       icon: Mail,
@@ -76,12 +89,38 @@ export function CompanyFooter() {
         <MapPin size={16} color={colors.gold} strokeWidth={1.7} />
         <Text style={styles.rowText}>{COMPANY.officeAddress}</Text>
       </View>
+      {/* WhatsApp as a button of its own (website 8bb8c9a). */}
+      <Touch
+        style={styles.whatsApp}
+        onPress={() => Linking.openURL(COMPANY.whatsappUrl)}
+        accessibilityRole="link"
+        accessibilityLabel={`WhatsApp us on ${COMPANY.whatsapp}`}
+      >
+        <WhatsAppIcon size={16} color={colors.gold} />
+        <Text style={styles.whatsAppText}>WhatsApp us</Text>
+      </Touch>
+      <Text style={styles.whatsAppNumber}>
+        {COMPANY.whatsapp} (WhatsApp only)
+      </Text>
 
       <View style={styles.rule} />
       <Text style={styles.text}>
         India's Premium Boutique Marketplace – women's designer fashion from
         boutiques and designer brands.
       </Text>
+      <View style={styles.social}>
+        {SOCIAL_LINKS.map(({ label, href, Icon }) => (
+          <Touch
+            key={label}
+            style={styles.socialIcon}
+            onPress={() => Linking.openURL(href)}
+            accessibilityRole="link"
+            accessibilityLabel={`AllBoutiqs on ${label}`}
+          >
+            <Icon size={16} color="rgba(252,251,248,0.75)" />
+          </Touch>
+        ))}
+      </View>
       <Text style={styles.small}>
         Grievance Officer: {g.name} ·{' '}
         <Text
@@ -146,6 +185,39 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: 'rgba(252,251,248,0.8)',
+  },
+  whatsApp: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: colors.gold,
+  },
+  whatsAppText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
+    color: colors.ivory,
+  },
+  whatsAppNumber: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    marginTop: 8,
+    color: 'rgba(252,251,248,0.55)',
+  },
+  social: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  socialIcon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(252,251,248,0.25)',
   },
   small: {
     fontFamily: fonts.sans,

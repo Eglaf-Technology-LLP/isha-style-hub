@@ -453,7 +453,7 @@ function FilterScreen({
             {current === 'availability' ? (
               <>
                 <CheckRow
-                  label="Ready to ship"
+                  label="Ready to Ship"
                   count={facets.ready}
                   checked={draft.availability === 'ready'}
                   onPress={() =>
@@ -464,7 +464,7 @@ function FilterScreen({
                   }
                 />
                 <CheckRow
-                  label="Made to order"
+                  label="Made to Order"
                   count={facets.madeToOrder}
                   checked={draft.availability === 'made-to-order'}
                   onPress={() =>

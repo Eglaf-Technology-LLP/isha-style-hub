@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRoute } from '@react-navigation/native';
 import {
   Check,
@@ -44,8 +43,10 @@ import { colors, fonts } from '@/theme';
 
 // The website's sign-in form (src/components/auth/InlineSignInForm.tsx on
 // Live-Vendor), for customers:
-// - Sign in: email or mobile, then a one-time code or the password (the
-//   last choice is remembered). "Forgot password?" sets a new one after a code.
+// - Sign in: email or mobile, then a one-time code or the password. It
+//   always opens on One-time code; Password only when the person picks it
+//   (website fb3bf89, client 11 Dec 2026: the last method is no longer
+//   remembered). "Forgot password?" sets a new one after a code.
 // - Sign up: email or mobile, an optional password, the Privacy
 //   Policy + Terms; a code confirms it, then the password is saved. An
 //   email/number that already has an account is sent to Sign in (one-time
@@ -54,7 +55,6 @@ import { colors, fonts } from '@/theme';
 
 export const CODE_LENGTH = 6;
 const PHONE_RESEND_SECONDS = 60;
-const METHOD_KEY = 'allboutiqs:signin-method';
 
 type Tab = 'signin' | 'signup';
 type Method = 'code' | 'password';
@@ -102,15 +102,6 @@ export default function SignInScreen() {
   const [marketing, setMarketing] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
   const codeInput = useRef<ComponentRef<typeof TextInput>>(null);
-
-  // Remembered sign-in method (code / password), as on the website.
-  useEffect(() => {
-    AsyncStorage.getItem(METHOD_KEY)
-      .then(v => v === 'password' && setMethod('password'))
-      .catch(() => undefined);
-  }, []);
-  const rememberMethod = (m: Method) =>
-    AsyncStorage.setItem(METHOD_KEY, m).catch(() => undefined);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -225,7 +216,6 @@ export default function SignInScreen() {
       const r = await signInWithPassword(parsed, password);
       setBusy(false);
       if (r.error) return setError(r.error);
-      rememberMethod('password');
       pendingMsg.current = { text: "You're signed in" };
       return;
     }
@@ -271,7 +261,6 @@ export default function SignInScreen() {
     let passwordError: string | null = null;
     if (pendingPassword)
       passwordError = (await setOwnPassword(pendingPassword)).error;
-    rememberMethod(pendingPassword && !passwordError ? 'password' : 'code');
     if (passwordError) {
       Alert.alert(
         "You're signed in, but your password wasn't saved",

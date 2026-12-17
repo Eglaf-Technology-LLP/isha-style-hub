@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useGo } from '@/navigation';
+import { ArrowRight } from 'lucide-react-native';
 import {
   RefreshControl,
   ScrollView,
@@ -25,6 +26,7 @@ import {
 import { ProductRail } from '@/components/ProductLists';
 import {
   Eyebrow,
+  JaalPattern,
   Placeholder,
   Sans,
   Serif,
@@ -217,11 +219,15 @@ export default function Home() {
           />
         ) : null}
 
-        {/* Budget tiles */}
+        {/* Budget tiles (website 4028024, client 15 Dec 2026): the promise
+            band's maroon with its jaal, a thin gold border and a second gold
+            frame inside, gold label over a short gold line, cream price on
+            one line and a "Shop now" button, so the whole box reads as
+            something to tap. One per row, as the website on phones. */}
         <View style={{ paddingVertical: 10 }}>
           <SectionHeader
             eyebrowText="Shop by budget"
-            title="Great finds,"
+            title="Something for"
             accent="every budget"
           />
           <View style={styles.budgets}>
@@ -230,15 +236,30 @@ export default function Home() {
                 key={b.label}
                 style={styles.budget}
                 onPress={() => go(budgetHref(b))}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.note}: ${b.label}. Shop now`}
               >
-                <Eyebrow style={{ color: colors.gold, fontSize: 10 }}>
+                <JaalPattern />
+                <View style={styles.budgetFrame} pointerEvents="none" />
+                <Eyebrow style={styles.budgetNote} numberOfLines={1}>
                   {b.note}
                 </Eyebrow>
+                <View style={styles.budgetRule} />
                 <Serif
-                  style={{ color: colors.ivory, fontSize: 19, marginTop: 6 }}
+                  style={styles.budgetLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {b.label}
                 </Serif>
+                <View style={styles.budgetButton}>
+                  <Text style={styles.budgetButtonText}>Shop now</Text>
+                  <ArrowRight
+                    size={14}
+                    color={colors.maroonDeep}
+                    strokeWidth={1.8}
+                  />
+                </View>
               </Touch>
             ))}
           </View>
@@ -286,21 +307,61 @@ const styles = StyleSheet.create({
     color: colors.foreground,
     maxWidth: 70,
   },
-  // The website's four budget buckets, two per row.
-  budgets: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    paddingHorizontal: 16,
-  },
+  // The website's four budget buckets, one per row as on its phone view.
+  budgets: { gap: 14, paddingHorizontal: 16 },
   budget: {
-    width: '48%',
-    flexGrow: 1,
-    height: 92,
-    paddingHorizontal: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    alignItems: 'flex-start',
     backgroundColor: colors.maroonDeep,
+    borderWidth: 1,
+    borderColor: 'rgba(181,138,74,0.7)', // gold/70
+    overflow: 'hidden',
+    shadowColor: colors.maroonDeep,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 4,
+  },
+  // The second, inner gold frame.
+  budgetFrame: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    bottom: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(181,138,74,0.5)', // gold/50
+  },
+  budgetNote: { color: colors.gold, fontSize: 11, letterSpacing: 2.6 },
+  budgetRule: {
+    width: 40,
+    height: 1,
+    marginTop: 12,
+    backgroundColor: 'rgba(181,138,74,0.8)',
+  },
+  budgetLabel: {
+    alignSelf: 'stretch',
+    color: colors.ivory,
+    fontSize: 28,
+    lineHeight: 36,
+    marginTop: 14,
+  },
+  budgetButton: {
+    marginTop: 24,
+    height: 40,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.goldLight,
+  },
+  budgetButtonText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase',
+    color: colors.maroonDeep,
   },
   error: { textAlign: 'center', color: colors.destructive, padding: 16 },
 });

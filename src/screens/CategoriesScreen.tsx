@@ -23,9 +23,11 @@ import { colors, fonts } from '@/theme';
 const QUICK = [
   // The first budget ("Up to ₹5,999", website 92ed264).
   { href: budgetHref(BUDGETS[0]), label: BUDGETS[0].label, icon: Package },
+  // A filter, not a category: pieces not made to order and in stock, from
+  // every category (website c6ae9eb / 8a15345, client 8 Dec 2026).
   {
-    href: '/category/all?availability=ready',
-    label: 'Ready to ship',
+    href: '/category/all?availability=ready&stock=1',
+    label: 'Ready to Ship',
     icon: Truck,
   },
 ];

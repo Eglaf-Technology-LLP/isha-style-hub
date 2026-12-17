@@ -155,10 +155,10 @@ export const TERMS: LegalDoc = {
         {
           ul: [
             [
-              'You can cancel an order from My Orders within 24 hours of placing it, unless the courier has already picked it up. After that, report a problem or ask for a return once it is delivered.',
+              'You can cancel an order from My Orders within 24 hours of placing it, unless the courier has already picked it up. After that, ask for a return and refund once it is delivered.',
             ],
             [
-              'Returns and exchanges follow the return policy shown on each product page. Request them from My Orders with photos of the piece; it must be unused, with its tags.',
+              'Returns follow the return policy shown on each product page; there are no exchanges. Request a Return & Refund from My Orders with photos of the piece; it must be unused, with its tags.',
             ],
             [
               'A customised piece can be returned only if it arrives damaged or is the wrong item, within 24 hours of delivery.',
@@ -502,7 +502,7 @@ export const SHIPPING: LegalDoc = {
               'Each product page shows, for your PIN code, when the piece should reach you; a piece made for you also shows the estimated days until it ships.',
             ],
             [
-              'A customised or made-to-order piece takes longer to make; the estimated days and the delivery date shown before you pay include this.',
+              'A customised piece, a Made to Order piece or a Make to order size takes longer to make; the estimated days and the delivery date shown before you pay include this.',
             ],
             [
               'Checkout shows an estimated delivery date for your PIN code. It is an estimate; we keep you updated in ',

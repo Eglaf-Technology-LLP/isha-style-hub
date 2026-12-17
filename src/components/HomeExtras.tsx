@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Boutique, boutiqueBanner, LiveBoutique } from '@/lib/catalog';
+import { Boutique, boutiqueCardPicture, LiveBoutique } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
@@ -120,7 +120,7 @@ export function BoutiqueBoards({
                 key={b.id}
                 boutique={b}
                 pieces={pieces}
-                cover={boutiqueBanner(b) || cover}
+                cover={boutiqueCardPicture(b, cover)}
                 width={cardWidth}
                 onPress={() => go(`/store/${b.slug}`)}
               />
@@ -128,13 +128,15 @@ export function BoutiqueBoards({
           </ScrollView>
         ))}
       </View>
-      {/* Under the two rows: the way to every boutique (user, 3 Dec 2026). */}
+      {/* Under the two rows: the way to every boutique (user, 3 Dec 2026),
+          named "More brands" as the website's button right after the last
+          boutique (website cbaa879, client 15 Dec 2026). */}
       <Touch
         haptic
         style={styles.viewAll}
         onPress={() => go('/boutiques')}
         accessibilityRole="button"
-        accessibilityLabel={`View all ${total} boutiques`}
+        accessibilityLabel={`More brands: all ${total} boutiques`}
       >
         <View style={styles.viewAllFrame} pointerEvents="none" />
         <View style={styles.viewAllIcon}>
@@ -145,8 +147,7 @@ export function BoutiqueBoards({
             {total} {total === 1 ? 'boutique' : 'boutiques'} · one address
           </Text>
           <Serif style={styles.viewAllTitle}>
-            View all{' '}
-            <Text style={styles.viewAllAccent}>boutiques</Text>
+            More <Text style={styles.viewAllAccent}>brands</Text>
           </Serif>
         </View>
         <View style={styles.viewAllArrow}>
