@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import { isGuestUser } from "@/hooks/useAuth";
 import {
   Accordion,
   AccordionContent,
@@ -327,7 +328,9 @@ export default function OrderHistory() {
   const checkAuthAndFetchOrders = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
 
-    if (!session) {
+    // A checkout-without-sign-in session is not an account (sign in with a
+    // code to see orders placed that way).
+    if (!session || isGuestUser(session.user)) {
       setIsAuthenticated(false);
       setLoading(false);
       return;
@@ -457,7 +460,7 @@ export default function OrderHistory() {
       if (event === "SIGNED_OUT") {
         setIsAuthenticated(false);
         setOrders([]);
-      } else if (session) {
+      } else if (session && !isGuestUser(session.user)) {
         checkAuthAndFetchOrders();
       }
     });

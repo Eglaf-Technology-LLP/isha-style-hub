@@ -40,6 +40,11 @@ import { SignInSecurityDialog } from "@/components/auth/SignInSecurity";
 import { cn } from "@/lib/utils";
 import { BUDGETS } from "@/content/storefront";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { isGuestUser } from "@/hooks/useAuth";
+
+// A checkout-without-sign-in session is not an account: the header shows
+// Sign in, not My account.
+const signedInUser = (u: SupabaseUser | null | undefined) => (u && !isGuestUser(u) ? u : null);
 
 type MenuKey = string | null;
 
@@ -74,8 +79,8 @@ export function Header({ variant = "store" }: { variant?: "store" | "seller" }) 
   const { data: summary } = useStoreSummary();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setUser(session?.user ?? null));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user ?? null));
+    supabase.auth.getSession().then(({ data: { session } }) => setUser(signedInUser(session?.user)));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => setUser(signedInUser(session?.user)));
     return () => subscription.unsubscribe();
   }, []);
 
