@@ -228,13 +228,13 @@ function soldOutPayload(f: typeof empty): { value: SoldOutFields } | { error: st
   if (f.sold_out_extra_kind === "pct") {
     const pct = Number(f.sold_out_extra_pct);
     if (!(SOLD_OUT_EXTRA_PCTS as readonly number[]).includes(pct)) {
-      return { error: "Choose the extra % for a sold-out size made to order" };
+      return { error: "Make to order: choose the extra % for a sold-out size" };
     }
     return { value: { sold_out_action: "made_to_order", sold_out_extra_amount: null, sold_out_extra_pct: pct, sold_out_extra_days: days } };
   }
   const amount = Number(f.sold_out_extra_amount || 0);
   if (!Number.isFinite(amount) || amount < 0 || amount > 50000) {
-    return { error: "Choose the extra ₹ for a sold-out size made to order" };
+    return { error: "Make to order: choose the extra ₹ for a sold-out size" };
   }
   return { value: { sold_out_action: "made_to_order", sold_out_extra_amount: amount, sold_out_extra_pct: null, sold_out_extra_days: days } };
 }

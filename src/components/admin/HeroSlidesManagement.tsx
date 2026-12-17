@@ -362,7 +362,7 @@ function SlideEditor({
       { href: "/category/all", label: "All products" },
       { href: "/category/all?sort=newest", label: "New arrivals" },
       { href: "/category/all?sale=1", label: "On sale" },
-      { href: "/category/all?availability=made-to-order", label: "Made to order" },
+      { href: "/category/all?availability=made-to-order", label: "Made to Order" },
       { href: "/boutiques", label: "All boutiques" },
       { href: "/sell-with-us", label: "Sell with us" },
       ...categories.map((c) => ({ href: `/category/${c.slug}`, label: c.name })),

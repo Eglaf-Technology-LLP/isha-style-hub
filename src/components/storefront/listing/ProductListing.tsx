@@ -63,8 +63,8 @@ export function ProductListing({
       : []),
     ...filters.sizes.map((s) => ({ label: `Size ${s}`, clear: () => toggle("sizes", s) })),
     ...filters.colors.map((c) => ({ label: c, clear: () => toggle("colors", c) })),
-    ...(filters.availability === "ready" ? [{ label: "Ready to ship", clear: () => setFilters({ availability: "all" }) }] : []),
-    ...(filters.availability === "made-to-order" ? [{ label: "Made to order", clear: () => setFilters({ availability: "all" }) }] : []),
+    ...(filters.availability === "ready" ? [{ label: "Ready to Ship", clear: () => setFilters({ availability: "all" }) }] : []),
+    ...(filters.availability === "made-to-order" ? [{ label: "Made to Order", clear: () => setFilters({ availability: "all" }) }] : []),
     ...(filters.inStock ? [{ label: "In stock", clear: () => setFilters({ inStock: false }) }] : []),
     ...(filters.sale ? [{ label: "On sale", clear: () => setFilters({ sale: false }) }] : []),
   ];

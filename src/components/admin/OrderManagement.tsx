@@ -3,6 +3,7 @@ import { MINUS_AMOUNT } from "@/lib/amountTone";
 import { itemOptionsLabel } from "@/lib/itemOptions";
 import { CustomisationDetails } from "@/components/CustomisationDetails";
 import { MadeToOrderBadge } from "@/components/MadeToOrderNote";
+import { readSoldOutTerms } from "@/lib/soldOutMadeToOrder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -75,16 +76,21 @@ interface OrderPartRow {
 // date columns (client corrections Part 2, A13.1). Listing type is how its
 // pieces were ordered (order_items.made_to_order, set at order time);
 // Ship-by is the day the boutique must hand the parcel to the courier
-// (vendor_orders.ready_by - the "Hand to courier by" it sees).
+// (vendor_orders.ready_by - the "Hand to courier by" it sees). A line made
+// after the order with sold_out_terms is a Ready to Ship sold-out size the
+// boutique makes: "Make to order", not "Made to Order" (user, 17 Dec 2026).
 function orderParts(order: Order): OrderPartRow[] {
   const all = (order.vendor_orders ?? []).map((vo) => {
     const items = (order.order_items ?? []).filter((i) => i.vendor_order_id === vo.id);
-    const mto = items.some((i) => i.made_to_order);
-    const rts = items.some((i) => !i.made_to_order);
+    const kinds = [
+      items.some((i) => i.made_to_order && !readSoldOutTerms(i.sold_out_terms)) && "Made to Order",
+      items.some((i) => !i.made_to_order) && "Ready to Ship",
+      items.some((i) => i.made_to_order && readSoldOutTerms(i.sold_out_terms)) && "Make to order",
+    ].filter(Boolean);
     return {
       id: vo.id,
       boutique: vo.vendor?.name ?? "—",
-      listingType: mto && rts ? "Made to Order + Ready to Ship" : mto ? "Made to Order" : "Ready to Ship",
+      listingType: kinds.length ? kinds.join(" + ") : "Ready to Ship",
       shipBy: vo.ready_by,
       cancelled: vo.status === "cancelled",
     };

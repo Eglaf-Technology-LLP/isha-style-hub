@@ -545,8 +545,8 @@ function CategoryMega({
         <MegaLink to={`${base}?sort=newest`}>New arrivals</MegaLink>
         <MegaLink to={`${base}?max=${BUDGETS[0].max}`}>{BUDGETS[0].label}</MegaLink>
         <MegaLink to={`${base}?sale=1`}>On sale</MegaLink>
-        <MegaLink to={`${base}?availability=ready`}>Ready to ship</MegaLink>
-        <MegaLink to={`${base}?availability=made-to-order`}>Made to order</MegaLink>
+        <MegaLink to={`${base}?availability=ready`}>Ready to Ship</MegaLink>
+        <MegaLink to={`${base}?availability=made-to-order`}>Made to Order</MegaLink>
       </MegaColumn>
       <MegaColumn title="By boutique">
         {boutiques.length === 0 ? (

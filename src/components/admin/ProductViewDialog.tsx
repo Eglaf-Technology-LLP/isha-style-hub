@@ -220,7 +220,7 @@ export function ProductViewDialog({ productId, vendorName, onOpenChange }: Props
               <section>
                 <h4 className="mb-3 font-medium">Stock &amp; listing</h4>
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                  <Field label="Listing" value={p.made_to_order ? "Made to order" : "Ready to Ship"} />
+                  <Field label="Listing" value={p.made_to_order ? "Made to Order" : "Ready to Ship"} />
                   <Field label="Ready to ship in" value={p.prep_days != null ? `${p.prep_days} days` : "Boutique default"} />
                   <Field label="Stock" value={p.variants.length ? `${variantStock} (all variants)` : p.stock_quantity} />
                   {!p.made_to_order && <Field label="Low-stock alert at" value={p.low_stock_threshold ?? null} />}

@@ -490,7 +490,7 @@ export default function ProductDetail() {
     if (selectedSize) details.push(`Size: ${selectedSize}`);
     if (selectedColor) details.push(`Colour: ${selectedColor}`);
     if ("choice" in customised && customised.choice) details.push(`Customised: ${customisationSummary(customised.choice)}`);
-    if (result.madeToOrder > 0) details.push(`${result.madeToOrder} made to order`);
+    if (result.madeToOrder > 0) details.push(`${result.madeToOrder} make to order`);
     details.push(`Qty: ${result.added}`);
 
     toast.success(result.added < quantity ? `Added ${result.added} to cart - the most you can order` : "Added to cart", {
@@ -735,7 +735,7 @@ export default function ProductDetail() {
               </div>
               {sizeMadeToOrder && soldOutTerms && madeToOrderExtra > 0 && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  + {inr(madeToOrderExtra)} made-to-order charge{soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
+                  + {inr(madeToOrderExtra)} Make to order charge{soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
                   <strong className="text-foreground">{inr(piecePrice)}</strong>
                 </p>
               )}
@@ -814,17 +814,17 @@ export default function ProductDetail() {
                     <ul className="mt-2.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
                       {fromStockQty > 0 && (
                         <li>
-                          {fromStockQty} × {inr(currentPrice)} from stock + {madeToOrderQty} × {inr(piecePrice)} made to order ={" "}
+                          {fromStockQty} × {inr(currentPrice)} from stock + {madeToOrderQty} × {inr(piecePrice)} make to order ={" "}
                           <strong className="text-foreground">
                             {inr(fromStockQty * currentPrice + madeToOrderQty * piecePrice)}
                           </strong>
-                          , GST included. Only the made-to-order pieces have the extra charge.
+                          , GST included. Only the Make to order pieces have the extra charge.
                         </li>
                       )}
                       <li>
                         {madeToOrderExtra > 0 ? (
                           <>
-                            Price: {inr(currentPrice)} + {inr(madeToOrderExtra)} made-to-order charge
+                            Price: {inr(currentPrice)} + {inr(madeToOrderExtra)} Make to order charge
                             {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
                             <strong className="text-foreground">{inr(piecePrice)}</strong> per piece, GST included.
                           </>
@@ -839,7 +839,7 @@ export default function ProductDetail() {
                         {fromStockQty > 0 && "The pieces from stock ship with them. "}
                         The delivery date below includes this.
                       </li>
-                      <li>Pay online - Cash on Delivery isn't available for made-to-order pieces.</li>
+                      <li>Pay online - Cash on Delivery isn't available for Make to order pieces.</li>
                       <li>
                         You can cancel within 24 hours of ordering.{" "}
                         {isRefundable ? "Returns as usual for this piece." : "This piece isn't returnable."}
@@ -1036,7 +1036,7 @@ export default function ProductDetail() {
                                 [selectedSize, selectedColor].some(Boolean)
                                   ? ` in ${[selectedSize, selectedColor].filter(Boolean).join(" / ")}`
                                   : ""
-                              })${makesToOrder ? " - more can be made to order" : ""}`
+                              })${makesToOrder ? " - more as Make to order" : ""}`
                             : "Out of stock"}
                         </dd>
                       </div>
@@ -1052,7 +1052,7 @@ export default function ProductDetail() {
                         <div>
                           <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Payment</dt>
                           <dd className="mt-0.5 text-sm">
-                            {sizeMadeToOrder ? "Online only for made-to-order sizes" : "Cash on Delivery available"}
+                            {sizeMadeToOrder ? "Online only for Make to order sizes" : "Cash on Delivery available"}
                           </dd>
                         </div>
                       )}

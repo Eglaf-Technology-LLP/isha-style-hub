@@ -46,7 +46,7 @@ export default function ShippingPolicy() {
             Each product page shows, for your PIN code, when the piece should reach you; a piece made for you also shows the
             estimated days until it ships.
           </li>
-          <li>A customised or made-to-order piece takes longer to make; the estimated days and the delivery date shown before you pay include this.</li>
+          <li>A customised piece, a Made to Order piece or a Make to order size takes longer to make; the estimated days and the delivery date shown before you pay include this.</li>
           <li>
             Checkout shows an estimated delivery date for your PIN code. It is an estimate; we keep you updated in{" "}
             <Link to="/orders" className={link}>

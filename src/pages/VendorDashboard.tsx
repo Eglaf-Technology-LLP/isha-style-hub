@@ -1137,7 +1137,7 @@ export default function VendorDashboard() {
                                       <div className="mt-1 flex flex-wrap gap-1">
                                         {/* The product's type at a glance (Part 8, 48). */}
                                         <Badge variant="outline" className="text-[10px] font-normal">
-                                          {p.made_to_order ? "Made after order" : "Ready to Ship"}
+                                          {p.made_to_order ? "Made to Order" : "Ready to Ship"}
                                         </Badge>
                                         {!p.cod_available && (
                                           <Badge variant="outline" className="text-[10px] font-normal" title="Cash on Delivery is off for this product">
