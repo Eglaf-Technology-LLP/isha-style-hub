@@ -9,6 +9,7 @@ import {
   AI_MADE_ROW,
   COLOUR_SR_RE,
   EMPTY,
+  EXAMPLE_SR_RE,
   FREE_SIZE,
   MAIN_SR_RE,
   SIZE_ORDER,
@@ -458,11 +459,14 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
   const products: ListingProduct[] = [];
 
   // --- Read the rows: a row is used once it has a Sr or a SKU (the sheet's rule) ---
+  // A Sr starting with "Ex" (EX 1, Ex 1A) is an example row: skipped
+  // wherever it is, even copied below the START line (client, 17 Dec 2026).
   const rows: Row[] = [];
   for (let r = firstDataRow; r <= lastRow; r++) {
     const cells = new Map<Col, CellValue>();
     for (const [col, c] of Object.entries(columns.cols) as [Col, number][]) cells.set(col, readCell(ws, r, c));
     const row: Row = { rowNumber: r + 1, cells, sizes: columns.sizes.map((s) => ({ size: s.size, cell: readCell(ws, r, s.col) })) };
+    if (EXAMPLE_SR_RE.test(txt(row, "sr"))) continue;
     if (txt(row, "sr") || txt(row, "sku")) {
       rows.push(row);
       continue;

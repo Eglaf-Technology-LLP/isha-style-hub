@@ -137,6 +137,10 @@ const NOT_NEEDED_RE = /^[—–-]+\s*not needed$/i;
 const OTHER_RE = /^other(\s*[–—-].*)?$/i;
 export const MAIN_SR_RE = /^\d+$/;
 export const COLOUR_SR_RE = /^(\d+)\s*-?\s*([A-Za-z]{1,2})$/;
+// A Sr that starts with "Ex" (EX 1, Ex 1A, Example...) is one of the sheet's
+// example rows, or a boutique's copy of one: it is never uploaded, wherever
+// it is in the sheet, and is not checked (client, 17 Dec 2026).
+export const EXAMPLE_SR_RE = /^ex/i;
 
 export interface ListingRowError {
   rowNumber: number; // the Excel row number; 0 = the whole file
@@ -439,6 +443,7 @@ function readRows(layout: SheetLayout): SheetRow[] {
       sizes: sizes.map((s) => ({ size: s.size, cell: readCell(ws, r, s.col) })),
       details: details.map((d) => ({ key: d.key, label: d.label, cell: readCell(ws, r, d.col) })),
     };
+    if (EXAMPLE_SR_RE.test(oneLine(row.field("sr").text))) continue; // an example row
     const filled =
       [...fieldCells.values()].some((v) => v.text) ||
       row.sizes.some((s) => s.cell.text) ||
