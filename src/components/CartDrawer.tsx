@@ -44,8 +44,8 @@ export function CartDrawer() {
     items.map((i) => i.productId),
     isOpen,
   );
-  // Which products make a sold-out size to order.
-  const { data: soldOutSetups } = useCartSoldOutSetups(
+  // Which products make a sold-out size to order, and which are Made to Order.
+  const { data: soldOutInfo } = useCartSoldOutSetups(
     items.map((i) => i.productId),
     isOpen,
   );
@@ -55,7 +55,9 @@ export function CartDrawer() {
   const changeSize = (group: CartGroup, item: CartItem, size: string, choices: SizeChoice[]) => {
     const choice = choices.find((c) => c.size === size);
     if (!choice || (choice.soldOut && !choice.madeToOrder) || size === lineSize(item)) return;
-    const setup = soldOutSetups?.get(item.productId) ?? NO_SOLD_OUT_SETUP;
+    const setup = soldOutInfo?.setups.get(item.productId) ?? NO_SOLD_OUT_SETUP;
+    // A Made to Order listing: one line, up to 10, no stock.
+    const listing = !!soldOutInfo?.listings.has(item.productId);
     // A customised piece keeps its own id; a plain one is keyed by its size.
     const customised = group.key !== item.variantId;
     const newKey = customised ? group.key : choice.variant.id;
@@ -67,10 +69,11 @@ export function CartDrawer() {
     const joining = !customised ? groupQuantity(items, newKey) : 0;
     const stock = Math.max(0, choice.variant.stock ?? 0);
     const wanted = group.quantity + joining;
-    const quantity = terms
-      ? Math.min(wanted, groupLimit({ available: stock, takesMadeToOrder: true, listingMadeToOrder: false }))
-      : Math.max(1, Math.min(wanted, stock));
-    const lines = groupLines(moved, quantity, { available: stock, terms, listingMadeToOrder: false });
+    const quantity =
+      listing || terms
+        ? Math.min(wanted, groupLimit({ available: stock, takesMadeToOrder: !!terms, listingMadeToOrder: listing }))
+        : Math.max(1, Math.min(wanted, stock));
+    const lines = groupLines(moved, quantity, { available: stock, terms, listingMadeToOrder: listing });
     const without = joining ? items.filter((i) => groupKeyOf(i) !== newKey) : items;
     replaceItems(replaceGroupLines(without, group.key, lines));
     const made = lines.find((l) => l.soldOutTerms)?.quantity ?? 0;
@@ -147,7 +150,12 @@ export function CartDrawer() {
                 {groups.map((group) => {
                   // The piece's line from stock (or its made-to-order line, when none is in stock).
                   const item = group.lines.find((l) => !l.soldOutTerms) ?? group.lines[0];
-                  const choices = sizeChoices(item, variantsByProduct?.get(item.productId), soldOutSetups?.get(item.productId));
+                  const choices = sizeChoices(
+                    item,
+                    variantsByProduct?.get(item.productId),
+                    soldOutInfo?.setups.get(item.productId),
+                    soldOutInfo?.listings.has(item.productId),
+                  );
                   const limit = limitFor(item);
                   const atLimit = limit != null && group.quantity >= limit.max;
                   const problem = group.lines.map(stockProblem).find((p) => p) ?? null;
