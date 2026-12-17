@@ -1317,7 +1317,7 @@ export default function Checkout() {
                 quantity: row.quantity,
                 productName: items.find((i) => i.productId === row.product_id)?.productName ?? "This piece",
               }))
-          : items.filter((item) => !item.soldOutTerms);
+          : items.filter((item) => !item.soldOutTerms && !productRules[item.productId]?.made_to_order);
       for (const item of stockLines) {
         // Cart items without a real matched variant (product has no
         // variants, or came from a quick-add that never selected one) carry

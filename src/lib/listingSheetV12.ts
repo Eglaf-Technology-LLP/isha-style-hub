@@ -9,13 +9,13 @@ import {
   AI_MADE_ROW,
   COLOUR_SR_RE,
   EMPTY,
+  EXAMPLE_SR_RE,
   FREE_SIZE,
   MAIN_SR_RE,
   SIZE_ORDER,
   expandSizeRange,
   findListingSheet,
   headerKey,
-  madeToOrderStock,
   nameKey,
   oneLine,
   parseAi,
@@ -45,6 +45,12 @@ import {
 //     refund / COD / AI in photos / I confirm can be set once in row 1;
 //   * a colour row (2A, 2B) finds its product by its number, anywhere in the
 //     sheet, and copies every empty box from it.
+// FINAL v22 (17 Dec 2026) reads the same way: Made to Order is a real Made to
+// Order listing (no stock, no When sold out), and a bigger-size range may
+// hold a size with no stock. Ready to Ship with When sold out = Make to
+// order: a size box with 0 typed in is a size the boutique makes but has
+// none of now - it is listed at stock 0, so the customer can order it made
+// to order.
 // A row goes in when the sheet's own Status would show ✓ and it is
 // confirmed - the checks below are the sheet's (its hidden Calc tab, column
 // "miss"), plus what the database needs (a real AllBoutiqs category, a price
@@ -377,6 +383,19 @@ function parsePercent(cell: CellValue): Parsed<number> {
 
 const parsedValue = <T,>(p: Parsed<T>): T | null => ("value" in p ? p.value : null);
 
+// Customisation charge %: only the sheet's ▼ list (client, 17 Dec 2026) -
+// any other number, or text, stops the row with this message.
+const PCT_CHOICES = `${CUSTOMISATION_PCTS.slice(0, -1).join(", ")} or ${CUSTOMISATION_PCTS[CUSTOMISATION_PCTS.length - 1]}`;
+function customisationPctOf(cell: CellValue): { value: number | null } | { error: string } {
+  if (!cell.text) return { value: null };
+  const parsed = parsePercent(cell);
+  const value = parsedValue(parsed);
+  if ("error" in parsed || value === null || !(CUSTOMISATION_PCTS as readonly number[]).includes(value)) {
+    return { error: `Customisation charge % "${oneLine(cell.text)}" is not allowed - use only ${PCT_CHOICES} (pick from the ▼ list)` };
+  }
+  return { value };
+}
+
 function sizeIndex(text: string): number {
   const t = text.trim().toUpperCase().replace(/\s+/g, "");
   return SIZE_ORDER.indexOf(t === "2XL" ? "XXL" : t === "XXXL" ? "3XL" : t);
@@ -453,11 +472,14 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
   const products: ListingProduct[] = [];
 
   // --- Read the rows: a row is used once it has a Sr or a SKU (the sheet's rule) ---
+  // A Sr starting with "Ex" (EX 1, Ex 1A) is an example row: skipped
+  // wherever it is, even copied below the START line (client, 17 Dec 2026).
   const rows: Row[] = [];
   for (let r = firstDataRow; r <= lastRow; r++) {
     const cells = new Map<Col, CellValue>();
     for (const [col, c] of Object.entries(columns.cols) as [Col, number][]) cells.set(col, readCell(ws, r, c));
     const row: Row = { rowNumber: r + 1, cells, sizes: columns.sizes.map((s) => ({ size: s.size, cell: readCell(ws, r, s.col) })) };
+    if (EXAMPLE_SR_RE.test(txt(row, "sr"))) continue;
     if (txt(row, "sr") || txt(row, "sku")) {
       rows.push(row);
       continue;
@@ -563,6 +585,8 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
     else if (days.value === null) problem(main, "Dispatch days is empty - the days until it is ready for courier pickup");
     else if (!Number.isInteger(days.value) || days.value < 0 || days.value > 90) {
       problem(main, `Dispatch days must be a whole number of days from 0 to 90 (found "${txt(main, "dispatchDays")}")`);
+    } else if (listingType === "mto" && days.value < 1) {
+      problem(main, "Dispatch days for Made to Order must be 1 to 90 - the days to make and pack it");
     } else prepDays = days.value;
 
     const mrpParsed = parseNumber(get(main, "mrp"));
@@ -597,13 +621,22 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       if (yes === undefined) problem(main, `Customisation must be Yes or empty (found "${customText}")`);
       else customisable = yes;
     }
+    // Customisation charge % on any row of the product: a number not on
+    // the list is stopped, Customisation Yes or not.
+    const pctNotAllowed = new Set<Row>();
+    for (const row of block) {
+      const pct = customisationPctOf(get(row, "customisationPct"));
+      if ("error" in pct) {
+        pctNotAllowed.add(row);
+        problem(row, pct.error);
+      }
+    }
     if (customisable) {
-      const pct = parsePercent(get(main, "customisationPct"));
-      const pctValue = parsedValue(pct);
-      if ("error" in pct || pctValue === null) problem(main, "Customisation charge % is empty (Customisation is Yes)");
-      else if (!(CUSTOMISATION_PCTS as readonly number[]).includes(pctValue)) {
-        problem(main, `Customisation charge % must be ${CUSTOMISATION_PCTS.join(", ")} (found "${txt(main, "customisationPct")}") - or leave Customisation empty`);
-      } else customisationPct = pctValue;
+      const pct = customisationPctOf(get(main, "customisationPct"));
+      if ("value" in pct) {
+        if (pct.value === null) problem(main, "Customisation charge % is empty (Customisation is Yes)");
+        else customisationPct = pct.value;
+      }
       const extra = parseNumber(get(main, "customisationDays"));
       const extraValue = parsedValue(extra);
       if ("error" in extra || extraValue === null) problem(main, "Customisation extra days is empty (Customisation is Yes)");
@@ -612,25 +645,22 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       } else customisationDays = extraValue;
     }
 
-    // When a size sells out (Ready to Ship): Make to order or Hide that size.
-    // Listing type "Made to Order" (client, 11 Dec 2026): the product form's
-    // Made to order switch is hidden, so the sheet never makes a Made to
-    // Order listing (made_to_order). Such a row goes in as Ready to Ship with
-    // When sold out = Make to order: its stock ships first, and a size with
-    // none left is made to order with the Extra ₹ and Extra days.
+    // When a size sells out (Ready to Ship only): Make to order or Hide that
+    // size; empty = the size shows as sold out. Made to Order (client, 17 Dec
+    // 2026) is made after the order, so it never sells out: its When sold
+    // out, Extra ₹ and Extra days boxes are grey in the sheet and not read -
+    // the customer's days are its Dispatch days only.
     let soldOut: Pick<ProductFormData, "sold_out_action" | "sold_out_extra_amount" | "sold_out_extra_pct" | "sold_out_extra_days"> = {
       sold_out_action: null,
       sold_out_extra_amount: null,
       sold_out_extra_pct: null,
       sold_out_extra_days: null,
     };
-    if (listingType) {
+    if (listingType === "rts") {
       const when = txt(main, "soldOut");
       const makes = /make|made|order/i.test(when);
-      if (listingType === "mto" && when && !makes) {
-        problem(main, `Made to Order: When sold out must be Make to order or empty (found "${when}") - or pick Ready to Ship`);
-      } else if (listingType === "rts" && /hide/i.test(when)) soldOut = { ...soldOut, sold_out_action: "hide" };
-      else if (makes || listingType === "mto") {
+      if (/hide/i.test(when)) soldOut = { ...soldOut, sold_out_action: "hide" };
+      else if (makes) {
         const amount = parseNumber(get(main, "soldOutRs"));
         const amountValue = parsedValue(amount) ?? 0;
         const extraDays = parseNumber(get(main, "soldOutDays"));
@@ -639,12 +669,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
           problem(main, `Extra ₹ when made to order must be whole rupees from 0 to 50,000 (found "${txt(main, "soldOutRs")}")`);
         }
         if ("error" in extraDays || extraDaysValue === null) {
-          problem(
-            main,
-            listingType === "mto"
-              ? "Extra days when made to order is empty - Made to Order goes in as When sold out = Make to order: fill the days to make a piece after the stock ends"
-              : "Extra days when made to order is empty (When sold out is Make to order)",
-          );
+          problem(main, "Extra days when made to order is empty (When sold out is Make to order)");
         } else if (!Number.isInteger(extraDaysValue) || extraDaysValue < 1 || extraDaysValue > 90) {
           problem(main, `Extra days when made to order must be a whole number from 1 to 90 (found "${txt(main, "soldOutDays")}")`);
         }
@@ -732,6 +757,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
         else if (rowAi.value === "fully_ai") problem(row, AI_MADE_ROW);
         for (const col of PRODUCT_LEVEL) {
           if (READY_TO_SHIP_ONLY.has(col) && listingType !== "rts") continue;
+          if (col === "customisationPct" && pctNotAllowed.has(row)) continue; // its own message above
           if (col === "ai" && "value" in rowAi && rowAi.value === "fully_ai") continue;
           const mine = txt(row, col);
           if (mine && mine.toLowerCase() !== mainEffective(col).toLowerCase()) {
@@ -763,7 +789,9 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       const photos = txt(row, "photos");
       if (!photos) problem(row, "Photos & video is empty - pick where the photos are");
       else if (/own drive/i.test(photos) && !top.ownDrive) problem(row, 'Photos are in your own Drive, but "My own Drive link" at the top is empty');
-      else if (/another way/i.test(photos) && !txt(row, "note")) problem(row, "Photos were sent another way - write how in Note to AllBoutiqs");
+      else if (/another way/i.test(photos)) {
+        problem(row, 'Photos "Sent another way" is no longer an option - upload them to your AllBoutiqs folder or your own Drive and pick that');
+      }
 
       if (!get(row, "confirm").text && !top.confirmAll) {
         problem(row, '"I confirm" is not picked - pick it on the row, or "I confirm all products" at the top');
@@ -808,6 +836,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       const sizes: { size: string; stock: number }[] = [];
       if (listingType === "rts") {
         let badStock = false;
+        const zeroSizes: string[] = []; // a 0 typed in the size box
         for (const s of row.sizes) {
           if (!s.cell.text) continue;
           const n = parseNumber(s.cell);
@@ -815,24 +844,36 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
             problem(row, `Stock for size ${s.size} must be a whole number, 0 or more (found "${oneLine(s.cell.text)}")`);
             badStock = true;
           } else if (n.value > 0) sizes.push({ size: s.size, stock: n.value });
+          else zeroSizes.push(s.size);
         }
         if (!sizes.length && !badStock) problem(row, "Ready to Ship needs stock in at least one size");
         if (sizes.some((s) => s.size === FREE_SIZE) && sizes.length > 1) problem(row, "Free Size and other sizes can't both have stock in one row");
-        if (big && SIZE_ORDER.slice(big.from, big.to + 1).some((size) => !sizes.some((s) => s.size === size))) {
-          problem(row, "Extra charge size has no stock - add stock or change Extra charge for sizes");
+        // FINAL v22 (client, 17 Dec 2026): the range may hold a size with no
+        // stock (XXL to 4XL with 3XL at 0) - that size is simply not listed
+        // and the others in the range cost more. Only a range with no stock
+        // in any of its sizes is a mistake.
+        if (big && !SIZE_ORDER.slice(big.from, big.to + 1).some((size) => sizes.some((s) => s.size === size))) {
+          problem(row, "Extra charge for sizes: none of these sizes has stock - add stock or change Extra charge for sizes");
+        }
+        // When sold out = Make to order (client, 17 Dec 2026): a size typed
+        // as 0 is listed at stock 0, so the customer can order it made to
+        // order (its extra ₹ and days; inside an Extra charge range it costs
+        // more too). An empty box, Hide that size or an empty When sold out:
+        // the size is not listed, as before. Free Size never mixes with the
+        // other sizes.
+        if (soldOut.sold_out_action === "made_to_order" && sizes.length && !sizes.some((s) => s.size === FREE_SIZE)) {
+          for (const size of zeroSizes) if (size !== FREE_SIZE) sizes.push({ size, stock: 0 });
         }
       } else if (listingType === "mto") {
         // Size range: the row's own, else the product's, else the category's.
         const rangeText = txt(row, "sizeRange") || txt(main, "sizeRange") || categoryDefaults?.sizeRange || "";
+        // No stock (client, 17 Dec 2026): the size boxes are grey for Made
+        // to Order and are not read.
         if (rangeText && !OTHER_PICK_RE.test(rangeText) && !/^custom fit/i.test(rangeText)) {
           const expanded = expandSizeRange(rangeText);
           if (!expanded) problem(row, `Size range "${rangeText}" is not understood - use e.g. "XS to XXL" or "Free Size"`);
           else sizes.push(...expanded.map((size) => ({ size, stock: 0 })));
         }
-        // Pieces already made (client, 11 Dec 2026): the size boxes go on
-        // those sizes, and a size with stock outside the Size range is added.
-        // A size at 0 stays: it is made to order (When sold out, above).
-        madeToOrderStock(row, sizes, problem);
         if (big && SIZE_ORDER.slice(big.from, big.to + 1).some((size) => !sizes.some((s) => s.size === size))) {
           problem(row, "Extra charge size is not in your Size range - change Size range or Extra charge for sizes");
         }
@@ -981,9 +1022,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       is_returnable: returnable,
       cod_available: cod,
       prep_days: prepDays,
-      // Never a Made to Order listing: "Made to Order" rows are Make to order
-      // when sold out (soldOut, above).
-      made_to_order: false,
+      made_to_order: listingType === "mto",
       ...soldOut,
       // "No AI" is saved. The two AI options need an original photo, which
       // a sheet can't carry (products_ai_original_photo_required): left

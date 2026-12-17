@@ -1158,10 +1158,15 @@ export default function VendorDashboard() {
                                   <div className="text-xs text-muted-foreground">MRP {formatMoney(Number(p.price))}</div>
                                 </TableCell>
                                 <TableCell>
-                                  <div className="flex items-center gap-2">
-                                    <span className={stockAlert(p) === "out" ? "font-medium text-destructive" : undefined}>{p.stock_quantity}</span>
-                                    <VariantStockDialog productName={p.name} variants={p.variants} />
-                                  </div>
+                                  {/* Made to Order has no stock: it is made after the order. */}
+                                  {p.made_to_order ? (
+                                    <span className="text-xs text-muted-foreground">No stock needed</span>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <span className={stockAlert(p) === "out" ? "font-medium text-destructive" : undefined}>{p.stock_quantity}</span>
+                                      <VariantStockDialog productName={p.name} variants={p.variants} />
+                                    </div>
+                                  )}
                                   {stockAlert(p) === "out" ? (
                                     <div className="text-xs text-destructive">Out of stock</div>
                                   ) : stockAlert(p) === "low" ? (
