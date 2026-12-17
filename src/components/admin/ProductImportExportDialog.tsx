@@ -24,6 +24,8 @@ import { addListingHelperTabs, downloadFilledListing, downloadListingTemplate, f
 import { listingExportRows, readListingLayout, type ListingExportProduct } from "@/lib/listingSheetExport";
 import { VENDOR_PRODUCT_COLUMNS } from "@/lib/vendorProduct";
 import { loadCategoryGstRules } from "@/lib/gst";
+import { PRODUCT_EXPORT_BUTTONS_ENABLED } from "@/lib/hiddenFeatures";
+import { useShown } from "@/hooks/useSuperAdmin";
 
 interface Props {
   products: ImportExportProduct[];
@@ -83,6 +85,9 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
   const [downloading, setDownloading] = useState<"sample" | "export" | null>(null);
   const [results, setResults] = useState<ImportResults | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Export Current and Table export (hiddenFeatures): off for now, the code
+  // below stays.
+  const showExport = useShown(PRODUCT_EXPORT_BUTTONS_ENABLED);
 
   useEffect(() => {
     if (!open || vendorId) return; // vendor mode never needs the full vendor list
@@ -333,17 +338,17 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)} className="gap-2">
-        <FileSpreadsheet className="h-4 w-4" /> Import / Export
+        <FileSpreadsheet className="h-4 w-4" /> {showExport ? "Import / Export" : "Import"}
       </Button>
 
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setResults(null); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Import / Export Products</DialogTitle>
+            <DialogTitle>{showExport ? "Import / Export Products" : "Import Products"}</DialogTitle>
             <DialogDescription>
               Download the AllBoutiqs listing sheet, fill one row per product (other colours as 1A, 1B...) and
-              upload it to add new products. Export Current gives your products in the same sheet; a Table
-              export file adds and updates them by SKU.
+              upload it to add new products.
+              {showExport && " Export Current gives your products in the same sheet; a Table export file adds and updates them by SKU."}
             </DialogDescription>
           </DialogHeader>
 
@@ -368,21 +373,25 @@ export function ProductImportExportDialog({ products, categories, vendorId, isVe
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className={showExport ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
               <Button variant="outline" onClick={downloadSample} disabled={downloading !== null} className="gap-2">
                 {downloading === "sample" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Listing Sheet
               </Button>
-              <Button variant="outline" onClick={exportListing} disabled={downloading !== null} className="gap-2">
-                {downloading === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export Current
-              </Button>
+              {showExport && (
+                <Button variant="outline" onClick={exportListing} disabled={downloading !== null} className="gap-2">
+                  {downloading === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export Current
+                </Button>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={downloadCurrent}
-              className="-mt-2 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            >
-              Table export (one row per size) - to update products by SKU
-            </button>
+            {showExport && (
+              <button
+                type="button"
+                onClick={downloadCurrent}
+                className="-mt-2 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Table export (one row per size) - to update products by SKU
+              </button>
+            )}
 
             <div>
               <input
