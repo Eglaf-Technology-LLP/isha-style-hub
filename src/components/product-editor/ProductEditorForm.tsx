@@ -142,10 +142,11 @@ const empty = {
   cod_available: false,
   // Empty = the boutique's own "ready to ship in" days.
   prep_days: "",
-  // Picked first on the page (client, 17 Dec 2026): "rts" Ready to Ship
+  // First choice on the page (client, 17 Dec 2026): "rts" Ready to Ship
   // (stock, When a size sells out) or "mto" Made to Order (made after the
-  // order: no stock, no When sold out). A new product starts with neither.
-  listing_type: "" as ListingType | "",
+  // order: no stock, no When sold out). A new product starts as Ready to
+  // Ship so the form is open at once.
+  listing_type: "rts" as ListingType,
   // "When a size sells out" (Ready to Ship): "" = show it as sold out.
   sold_out_action: "" as "" | "made_to_order" | "hide",
   sold_out_extra_kind: "amount" as "amount" | "pct",
@@ -194,7 +195,7 @@ const formFrom = (product: VendorProductRow | null): typeof empty =>
         is_returnable: product.is_returnable ?? true,
         cod_available: product.cod_available ?? true,
         prep_days: product.prep_days != null ? String(product.prep_days) : "",
-        listing_type: (product.made_to_order ? "mto" : "rts") as ListingType | "",
+        listing_type: (product.made_to_order ? "mto" : "rts") as ListingType,
         sold_out_action:
           product.sold_out_action === "made_to_order" || product.sold_out_action === "hide" ? product.sold_out_action : "",
         sold_out_extra_kind: product.sold_out_extra_pct != null ? "pct" : "amount",
@@ -285,14 +286,17 @@ function ListingTypePicker({
   onChange,
   savedType,
 }: {
-  value: ListingType | "";
+  value: ListingType;
   onChange: (v: ListingType) => void;
   // The saved product's type (null for a new product).
   savedType: ListingType | null;
 }) {
-  const changed = savedType !== null && value !== "" && value !== savedType;
+  const changed = savedType !== null && value !== savedType;
   return (
-    <Section title="Listing type *" description={savedType ? undefined : "Choose this first - the form below follows it."}>
+    <Section
+      title="Listing type *"
+      description={savedType ? undefined : "Ready to Ship is picked. Choose Made to Order if you make it after the order."}
+    >
       <RadioGroup
         value={value}
         onValueChange={(v) => onChange(v as ListingType)}
@@ -519,7 +523,6 @@ export function ProductEditorForm({
   };
 
   const handleSave = async () => {
-    if (!form.listing_type) return toast.error("Choose the listing type - Ready to Ship or Made to Order");
     if (isAdmin && !vendorId) return toast.error("Select the boutique this product belongs to");
     const name = titleCase(form.name);
     if (!name) return toast.error("Product name is required");
@@ -678,7 +681,6 @@ export function ProductEditorForm({
       <div className="mb-5">
         <ListingTypePicker value={form.listing_type} onChange={chooseType} savedType={savedType} />
       </div>
-      {form.listing_type && (
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* The product */}
         <div className="space-y-5">
@@ -979,13 +981,12 @@ export function ProductEditorForm({
           )}
         </div>
       </div>
-      )}
 
       <div className="sticky bottom-0 z-10 mt-6 flex items-center justify-end gap-2 border-t border-border bg-background/95 py-3 backdrop-blur">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={saving || !form.listing_type}>
+        <Button onClick={handleSave} disabled={saving}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {product ? "Save changes" : "Create product"}
         </Button>
