@@ -79,7 +79,7 @@ export function CartDrawer() {
     const made = lines.find((l) => l.soldOutTerms)?.quantity ?? 0;
     toast.success(
       made > 0
-        ? `Size changed to ${size} - ${quantity - made > 0 ? `${quantity - made} from stock, ${made} made to order` : "made to order"}. Check the extra charge and delivery time below.`
+        ? `Size changed to ${size} - ${quantity - made > 0 ? `${quantity - made} from stock, ${made} make to order` : "make to order"}. Check the extra charge and delivery time below.`
         : wanted > quantity
           ? `Size changed to ${size}. Only ${quantity} left in this size, so the quantity is now ${quantity}.`
           : joining
@@ -215,7 +215,7 @@ export function CartDrawer() {
                                   className="text-xs"
                                 >
                                   {c.size}
-                                  {c.madeToOrder ? " (made to order)" : c.soldOut ? " (sold out)" : ""}
+                                  {c.madeToOrder ? " (make to order)" : c.soldOut ? " (sold out)" : ""}
                                 </SelectItem>
                               ))}
                             </SelectContent>
