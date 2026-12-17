@@ -1,5 +1,6 @@
 // The AllBoutiqs product listing sheet a boutique fills in (client's
-// "Listing excel V43 - FINAL v12", 27 Nov 2026), kept as the client made it:
+// "AllBoutiqs V43 Product Listing Excel - FINAL v22", 17 Dec 2026; FINAL v12
+// before it), kept as the client made it:
 // its ▼ lists, colours, Status column and hidden helper tabs only survive in
 // the original file - SheetJS can't write them, so boxes are filled by
 // editing the sheet's XML inside the file. Read back by listingSheetV12.ts;
@@ -7,7 +8,7 @@
 import type { WorkBook } from "xlsx";
 import { findListingSheet } from "@/lib/listingSheetImport";
 
-export const LISTING_TEMPLATE_URL = "/templates/allboutiqs-product-listing-v12.xlsx";
+export const LISTING_TEMPLATE_URL = "/templates/allboutiqs-product-listing-v22.xlsx";
 
 // "Product Listing" is the template's first sheet.
 const LISTING_SHEET_XML = "/xl/worksheets/sheet1.xml";
