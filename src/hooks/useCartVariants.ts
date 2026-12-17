@@ -33,20 +33,24 @@ export function useCartVariants(productIds: string[], enabled: boolean) {
 }
 
 // Each cart product's "When a size sells out" set-up, by product id - a
-// sold-out size of a product made to order can still be picked in the cart.
+// sold-out size of a product made to order can still be picked in the cart -
+// and the Made to Order listings, whose every size can be (no stock).
 export function useCartSoldOutSetups(productIds: string[], enabled: boolean) {
   const key = [...new Set(productIds)].sort().join(",");
   return useQuery({
     queryKey: ["cart-sold-out-setups", key],
     enabled: enabled && key.length > 0,
     staleTime: 60_000,
-    queryFn: async (): Promise<Map<string, SoldOutSetup>> => {
+    queryFn: async (): Promise<{ setups: Map<string, SoldOutSetup>; listings: Set<string> }> => {
       const { data, error } = await supabase
         .from("products")
         .select("id, made_to_order, sold_out_action, sold_out_extra_amount, sold_out_extra_pct, sold_out_extra_days")
         .in("id", key.split(","));
       if (error) throw error;
-      return new Map((data ?? []).map((p) => [p.id, readSoldOutSetup(p)]));
+      return {
+        setups: new Map((data ?? []).map((p) => [p.id, readSoldOutSetup(p)])),
+        listings: new Set((data ?? []).filter((p) => p.made_to_order).map((p) => p.id)),
+      };
     },
   });
 }
@@ -70,11 +74,13 @@ export interface SizeChoice {
 
 // The sizes a cart line can switch to: every size of the same piece in the
 // same colour, in size order. null when there's nothing to choose (one size,
-// or a piece without real variants).
+// or a piece without real variants). A Made to Order listing has no stock:
+// none of its sizes is sold out.
 export function sizeChoices(
   item: CartItem,
   variants: ProductVariant[] | undefined,
   setup: SoldOutSetup = NO_SOLD_OUT_SETUP,
+  listingMadeToOrder = false,
 ): SizeChoice[] | null {
   if (!variants?.length || !lineSize(item)) return null;
   const colour = lineColour(item);
@@ -86,7 +92,7 @@ export function sizeChoices(
   if (bySize.size < 2) return null;
   return sortSizes([...bySize.keys()]).map((size) => {
     const variant = bySize.get(size)!;
-    const soldOut = (variant.stock ?? 0) <= 0;
+    const soldOut = !listingMadeToOrder && (variant.stock ?? 0) <= 0;
     return { size, variant, soldOut, madeToOrder: soldOut && takesSoldOutOrders(setup) };
   });
 }

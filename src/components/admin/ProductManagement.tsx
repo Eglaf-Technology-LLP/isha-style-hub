@@ -71,9 +71,11 @@ export function ProductManagement({ categories }: ProductManagementProps) {
     if (vendorFilter && p.vendor_id !== vendorFilter) return false;
     if (categoryFilter !== "all" && p.category_id !== categoryFilter) return false;
     if (statusFilter !== "all" && p.is_active !== (statusFilter === "active")) return false;
-    if (stockFilter === "out_of_stock" && p.stock_quantity > 0) return false;
-    if (stockFilter === "low_stock" && (p.stock_quantity <= 0 || p.stock_quantity > 5)) return false;
-    if (stockFilter === "in_stock" && p.stock_quantity <= 5) return false;
+    // Made to Order has no stock (made after the order): it can always be
+    // ordered, so it is never out of stock or low.
+    if (stockFilter === "out_of_stock" && (p.made_to_order || p.stock_quantity > 0)) return false;
+    if (stockFilter === "low_stock" && (p.made_to_order || p.stock_quantity <= 0 || p.stock_quantity > 5)) return false;
+    if (stockFilter === "in_stock" && !p.made_to_order && p.stock_quantity <= 5) return false;
     if (searchQuery.trim() && !productMatchesQuery(p, searchQuery)) return false;
     return true;
   });
@@ -232,12 +234,16 @@ export function ProductManagement({ categories }: ProductManagementProps) {
                         </span>
                       )}
                     </p>
-                    <div className="flex items-center gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        Stock: {product.stock_quantity}
-                      </p>
-                      <VariantStockDialog productName={product.name} variants={product.variants} />
-                    </div>
+                    {product.made_to_order ? (
+                      <p className="text-xs text-muted-foreground">Made to Order - no stock</p>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs text-muted-foreground">
+                          Stock: {product.stock_quantity}
+                        </p>
+                        <VariantStockDialog productName={product.name} variants={product.variants} />
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
