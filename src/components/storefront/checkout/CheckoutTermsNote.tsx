@@ -11,10 +11,16 @@ import { cn } from "@/lib/utils";
 // src/lib/orderCancel.ts). The links
 // open in a new tab so the checkout isn't lost. `compact` (the phone bar)
 // leaves out the cancellation rule; the full note sits above the button in
-// the order summary.
+// the order summary. The links are in the site's link colour, underlined, so
+// they read as links (client, 16 Dec 2026 point 4).
 export function CheckoutTermsNote({ compact = false, className }: { compact?: boolean; className?: string }) {
   const link = (to: string, label: string) => (
-    <Link to={to} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+    <Link
+      to={to}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-primary underline underline-offset-2 hover:text-maroon-deep"
+    >
       {label}
     </Link>
   );

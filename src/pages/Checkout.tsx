@@ -2102,9 +2102,6 @@ export default function Checkout() {
                                 !item.customisation &&
                                 (!item.vendorId || vendorInfo[item.vendorId]?.returns_enabled !== false),
                               returnHours,
-                              codAvailable:
-                                productRules[item.productId].cod_available &&
-                                (!item.vendorId || vendorInfo[item.vendorId]?.cod_enabled !== false),
                             }}
                           />
                         )}
