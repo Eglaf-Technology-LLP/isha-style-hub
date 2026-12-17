@@ -46,7 +46,10 @@ import {
 //     sheet, and copies every empty box from it.
 // FINAL v22 (17 Dec 2026) reads the same way: Made to Order is a real Made to
 // Order listing (no stock, no When sold out), and a bigger-size range may
-// hold a size with no stock.
+// hold a size with no stock. Ready to Ship with When sold out = Make to
+// order: a size box with 0 typed in is a size the boutique makes but has
+// none of now - it is listed at stock 0, so the customer can order it made
+// to order.
 // A row goes in when the sheet's own Status would show ✓ and it is
 // confirmed - the checks below are the sheet's (its hidden Calc tab, column
 // "miss"), plus what the database needs (a real AllBoutiqs category, a price
@@ -806,6 +809,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       const sizes: { size: string; stock: number }[] = [];
       if (listingType === "rts") {
         let badStock = false;
+        const zeroSizes: string[] = []; // a 0 typed in the size box
         for (const s of row.sizes) {
           if (!s.cell.text) continue;
           const n = parseNumber(s.cell);
@@ -813,6 +817,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
             problem(row, `Stock for size ${s.size} must be a whole number, 0 or more (found "${oneLine(s.cell.text)}")`);
             badStock = true;
           } else if (n.value > 0) sizes.push({ size: s.size, stock: n.value });
+          else zeroSizes.push(s.size);
         }
         if (!sizes.length && !badStock) problem(row, "Ready to Ship needs stock in at least one size");
         if (sizes.some((s) => s.size === FREE_SIZE) && sizes.length > 1) problem(row, "Free Size and other sizes can't both have stock in one row");
@@ -822,6 +827,15 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
         // in any of its sizes is a mistake.
         if (big && !SIZE_ORDER.slice(big.from, big.to + 1).some((size) => sizes.some((s) => s.size === size))) {
           problem(row, "Extra charge for sizes: none of these sizes has stock - add stock or change Extra charge for sizes");
+        }
+        // When sold out = Make to order (client, 17 Dec 2026): a size typed
+        // as 0 is listed at stock 0, so the customer can order it made to
+        // order (its extra ₹ and days; inside an Extra charge range it costs
+        // more too). An empty box, Hide that size or an empty When sold out:
+        // the size is not listed, as before. Free Size never mixes with the
+        // other sizes.
+        if (soldOut.sold_out_action === "made_to_order" && sizes.length && !sizes.some((s) => s.size === FREE_SIZE)) {
+          for (const size of zeroSizes) if (size !== FREE_SIZE) sizes.push({ size, stock: 0 });
         }
       } else if (listingType === "mto") {
         // Size range: the row's own, else the product's, else the category's.
