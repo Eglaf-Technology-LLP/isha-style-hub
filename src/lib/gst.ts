@@ -78,6 +78,17 @@ export function valueForCustomerPrice(
   return best;
 }
 
+// Each category's GST rule by name, read fresh (the listing sheet download
+// writes them into the sheet, so its GST boxes match what the upload charges).
+export async function loadCategoryGstByName(): Promise<{ name: string; rule: GstRule | null }[]> {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("name, hsn_codes(gst_rate, price_limit, gst_rate_above_limit)")
+    .order("name");
+  if (error) throw error;
+  return ((data ?? []) as { name: string; hsn_codes: GstRule | null }[]).map((c) => ({ name: c.name, rule: c.hsn_codes ?? null }));
+}
+
 let cached: Promise<Map<string, GstRule | null>> | null = null;
 
 // Each category's GST rule, outside React (the same cached lookup as

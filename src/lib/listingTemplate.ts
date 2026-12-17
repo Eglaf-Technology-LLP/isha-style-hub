@@ -6,6 +6,7 @@
 // editing the sheet's XML inside the file. Read back by listingSheetV12.ts;
 // products are written into it by listingSheetExport.ts.
 import type { WorkBook } from "xlsx";
+import type { GstRule } from "@/lib/gst";
 import { findListingSheet } from "@/lib/listingSheetImport";
 
 export const LISTING_TEMPLATE_URL = "/templates/allboutiqs-product-listing-v22.xlsx";
@@ -13,6 +14,7 @@ export const LISTING_TEMPLATE_URL = "/templates/allboutiqs-product-listing-v22.x
 // "Product Listing" is the template's first sheet.
 const LISTING_SHEET_XML = "/xl/worksheets/sheet1.xml";
 const WORKBOOK_XML = "/xl/workbook.xml";
+const WORKBOOK_RELS = "/xl/_rels/workbook.xml.rels";
 
 export interface ListingBoutique {
   name?: string | null;
@@ -79,10 +81,93 @@ function unshareFormulas(xml: string): string {
   );
 }
 
+// Writes values into a sheet's rows, making the rows that aren't there.
+function writeCells(xml: string, cells: ListingCells): string {
+  const left = new Map(cells);
+  xml = xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (rowXml, r: string) => {
+    const values = left.get(Number(r));
+    if (!values) return rowXml;
+    left.delete(Number(r));
+    // spans only hints which columns a row uses; the new boxes are outside it.
+    const open = rowXml.replace(/ spans="[^"]*"/, "");
+    return fillRow(open.endsWith("/>") ? `${open.slice(0, -2).trimEnd()}></row>` : open, Number(r), values);
+  });
+  for (const [r, values] of [...left.entries()].sort((a, b) => a[0] - b[0])) {
+    const row = fillRow(`<row r="${r}"></row>`, r, values);
+    const next = [...xml.matchAll(/<row r="(\d+)"/g)].find((m) => Number(m[1]) > r);
+    xml = next ? `${xml.slice(0, next.index)}${row}${xml.slice(next.index)}` : xml.replace("</sheetData>", `${row}</sheetData>`);
+  }
+  return xml;
+}
+
+export interface CategoryGst {
+  name: string;
+  rule: GstRule | null;
+}
+
+// GST in the sheet (user, 17 Dec 2026). The client's sheet works GST out in
+// its hidden Calc tab with Sarees always at 5%, but the upload prices every
+// product with its category's HSN rule in the database (gst_rate up to
+// price_limit of value, gst_rate_above_limit above; no HSN = no GST). So a
+// download carries the database's rules, by category name, in the hidden
+// Lists tab (BH:BK), and the Calc boxes read them from there:
+// - AC (GST %): the category's rule; a category not in the table (typed
+//   with "Other") keeps the sheet's 5% / 18% at Rs 2,500, now for Sarees too;
+// - AE and AI (the "MRP Rs 2,626 - 2,950" checks): for every category whose
+//   rule has a price band, not "every category but Sarees".
+// The two help texts that say "Sarees always 5%" lose that sentence.
+const GST_TABLE = "Lists!$BH$2:$BK$500";
+const GST_NAMES = "Lists!$BH$2:$BH$500";
+const GST_HEADERS = { BH: "GST cat", BI: "GST %", BJ: "GST limit", BK: "GST % above" };
+const GST_CELL = /IF\(\$F(\d+)="Sarees",0\.05,IF\(\$AB\1\/1\.05&lt;=2500,0\.05,0\.18\)\)/g;
+const NOT_SAREES = /\$F(\d+)&lt;&gt;"Sarees"/g;
+const SAREES_HELP = [" Sarees always 5%.", " &quot;SAREES: always 5% – this rule is not for Sarees.&quot;"];
+
+export function applyCategoryGst(
+  sheets: { listing: string; lists: string; calc: string },
+  categories: CategoryGst[],
+): { listing: string; lists: string; calc: string } {
+  const look = (r: string, col: number) => `VLOOKUP($F${r},${GST_TABLE},${col},0)`;
+  const listed = (r: string) => `ISNUMBER(MATCH($F${r},${GST_NAMES},0))`;
+  let gstCells = 0;
+  let bandChecks = 0;
+  const calc = sheets.calc
+    .replace(GST_CELL, (_all, r: string) => {
+      gstCells++;
+      const rate = `IF(N(${look(r, 3)})&gt;0,IF($AB${r}/(1+${look(r, 2)}/100)&lt;=${look(r, 3)},${look(r, 2)},${look(r, 4)}),${look(r, 2)})/100`;
+      return `IF(${listed(r)},${rate},IF($AB${r}/1.05&lt;=2500,0.05,0.18))`;
+    })
+    .replace(NOT_SAREES, (_all, r: string) => {
+      bandChecks++;
+      return `IF(${listed(r)},N(${look(r, 3)})&gt;0,TRUE)`;
+    });
+  if (!gstCells || !bandChecks) throw new Error("The listing sheet's GST boxes are not as expected");
+
+  const rows: ListingCells = new Map([[1, { ...GST_HEADERS }]]);
+  categories.forEach((c, i) => {
+    const band = c.rule?.price_limit != null && c.rule.gst_rate_above_limit != null;
+    rows.set(i + 2, {
+      BH: c.name,
+      BI: Number(c.rule?.gst_rate ?? 0),
+      ...(band ? { BJ: Number(c.rule!.price_limit), BK: Number(c.rule!.gst_rate_above_limit) } : {}),
+    });
+  });
+  let lists = writeCells(sheets.lists, rows);
+  lists = lists.replace(/<dimension ref="A1:([A-Z]+)(\d+)"/, (_all, col: string, row: string) => {
+    const lastCol = colNumber(col) < colNumber("BK") ? "BK" : col;
+    return `<dimension ref="A1:${lastCol}${Math.max(Number(row), categories.length + 1)}"`;
+  });
+
+  let listing = sheets.listing;
+  for (const text of SAREES_HELP) listing = listing.split(text).join("");
+  return { listing, lists, calc };
+}
+
 async function buildListingFile(
   bytes: Uint8Array,
   boutique: ListingBoutique | undefined,
   rows: ListingCells | undefined,
+  gst?: CategoryGst[],
 ): Promise<Uint8Array> {
   const { CFB } = await import("xlsx");
   const zip = CFB.read(bytes, { type: "array" });
@@ -96,7 +181,45 @@ async function buildListingFile(
     e.size = encoded.length;
   };
 
+  // The automatic boxes (prices, GST, Status) work themselves out again
+  // when the file is opened.
+  const calcOnLoad = () => {
+    const book = CFB.find(zip, WORKBOOK_XML);
+    if (book?.content) {
+      write(book, read(book.content).replace(/<calcPr(?![^>]*fullCalcOnLoad)/, '<calcPr fullCalcOnLoad="1"'));
+    }
+  };
+  // A tab's file inside the workbook, by the tab's name.
+  const sheetEntry = (name: string) => {
+    const attrs = (tag: string) => Object.fromEntries([...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    const book = CFB.find(zip, WORKBOOK_XML);
+    const rels = CFB.find(zip, WORKBOOK_RELS);
+    if (!book?.content || !rels?.content) return null;
+    const sheet = [...read(book.content).matchAll(/<sheet\b[^>]*>/g)].map((m) => attrs(m[0])).find((a) => a.name === name);
+    const rel = [...read(rels.content).matchAll(/<Relationship\b[^>]*>/g)]
+      .map((m) => attrs(m[0]))
+      .find((a) => sheet && a.Id === sheet["r:id"]);
+    if (!rel?.Target) return null;
+    const found = CFB.find(zip, rel.Target.startsWith("/") ? rel.Target : `/xl/${rel.Target}`);
+    return found?.content ? found : null;
+  };
+
   let xml = read(entry.content);
+  if (gst) {
+    try {
+      const lists = sheetEntry("Lists");
+      const calc = sheetEntry("Calc");
+      if (!lists || !calc) throw new Error("The listing sheet's Lists / Calc tabs are not there");
+      const done = applyCategoryGst({ listing: xml, lists: read(lists.content), calc: read(calc.content) }, gst);
+      xml = done.listing;
+      write(lists, done.lists);
+      write(calc, done.calc);
+      calcOnLoad();
+    } catch (e) {
+      // The sheet still works; only its GST boxes show the sheet's own rule.
+      console.warn("Listing sheet: GST rules not written", e);
+    }
+  }
   const top: Record<string, string> = {};
   if (boutique?.name) top.H = boutique.name;
   if (boutique?.code) top.N = boutique.code;
@@ -106,10 +229,7 @@ async function buildListingFile(
       const values = rows.get(Number(r));
       return values ? fillRow(rowXml, Number(r), values) : rowXml;
     });
-    // The automatic boxes (prices, GST, Status) work themselves out again
-    // when the file is opened.
-    const book = CFB.find(zip, WORKBOOK_XML);
-    if (book?.content) write(book, read(book.content).replace(/<calcPr\s*\/>/, '<calcPr fullCalcOnLoad="1"/>'));
+    calcOnLoad();
   }
   if (Object.keys(top).length) {
     xml = xml.replace(/<row r="1"[^>]*>[\s\S]*?<\/row>/, (rowXml) => fillRow(rowXml, 1, top));
@@ -163,16 +283,27 @@ function saveFile(bytes: Uint8Array, filename: string) {
 
 const fileCode = (boutique?: ListingBoutique) => boutique?.code?.trim().replace(/[^\w-]+/g, "") || "";
 
-// The empty sheet, with the boutique's name and code filled in at the top
-// when given (if that ever fails, the plain sheet still downloads).
+// Every category's GST rule from the database, for applyCategoryGst (none if
+// it can't be read: the sheet then keeps its own rule).
+async function categoryGst(): Promise<CategoryGst[] | undefined> {
+  try {
+    const { loadCategoryGstByName } = await import("@/lib/gst");
+    return await loadCategoryGstByName();
+  } catch (e) {
+    console.warn("Listing sheet: category GST rules not read", e);
+    return undefined;
+  }
+}
+
+// The empty sheet, with the database's GST rules and the boutique's name
+// and code filled in at the top when given (if that ever fails, the plain
+// sheet still downloads).
 export async function downloadListingTemplate(boutique?: ListingBoutique): Promise<void> {
   let bytes = await fetchListingTemplate();
-  if (boutique?.name || boutique?.code) {
-    try {
-      bytes = await buildListingFile(bytes, boutique, undefined);
-    } catch (e) {
-      console.warn("Listing sheet: boutique details not filled in", e);
-    }
+  try {
+    bytes = await buildListingFile(bytes, boutique, undefined, await categoryGst());
+  } catch (e) {
+    console.warn("Listing sheet: boutique details not filled in", e);
   }
   const code = fileCode(boutique);
   saveFile(bytes, `AllBoutiqs Product Listing${code ? ` - ${code}` : ""}.xlsx`);
@@ -184,7 +315,7 @@ export async function downloadFilledListing(
   boutique: ListingBoutique | undefined,
   rows: ListingCells,
 ): Promise<void> {
-  const bytes = await buildListingFile(template, boutique, rows);
+  const bytes = await buildListingFile(template, boutique, rows, await categoryGst());
   const code = fileCode(boutique);
   const now = new Date();
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
