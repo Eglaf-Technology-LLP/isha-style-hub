@@ -63,7 +63,6 @@ import { useReturnWindowHours } from "@/hooks/useReturnWindowHours";
 import { useWallet } from "@/hooks/useWallet";
 import { Checkbox } from "@/components/ui/checkbox";
 import { uuid } from "@/lib/uuid";
-import { ConsentFields, CONSENT_REQUIRED_MESSAGE } from "@/components/auth/ConsentFields";
 import { LEGAL_UPDATED } from "@/lib/legal";
 import {
   checkoutSession,
@@ -181,9 +180,6 @@ export default function Checkout() {
   // with this mobile number (else this email, else a new one), without
   // signing them in (src/lib/guestCheckout.ts).
   const guest = !user;
-  const [guestTerms, setGuestTerms] = useState(false);
-  const [guestMarketing, setGuestMarketing] = useState(false);
-  const [guestTermsError, setGuestTermsError] = useState<string | null>(null);
   const [showSignIn, setShowSignIn] = useState(false);
   // Cash on Delivery without signing in: off until the client switches it on
   // (platform_settings.guest_cod_enabled; the database checks it too).
@@ -885,19 +881,12 @@ export default function Checkout() {
       return false;
     }
     // Not signed in: the account is found by this mobile number and email,
-    // so both must be real, and the Terms box is ticked here.
+    // so both must be real.
     if (guest) {
       const problem = guestContactProblem(customerInfo.email, customerInfo.phone);
       if (problem) {
         toast.error(problem);
         document.getElementById(problem.includes("mobile") ? "phone" : "email")?.focus();
-        return false;
-      }
-      if (!guestTerms) {
-        const message = CONSENT_REQUIRED_MESSAGE("customer");
-        setGuestTermsError(message);
-        toast.error(message);
-        document.getElementById("consent-terms")?.scrollIntoView({ behavior: "smooth", block: "center" });
         return false;
       }
     }
@@ -1166,9 +1155,11 @@ export default function Checkout() {
           // back here, not to the stage site (orders.site_url, 2 Dec 2026).
           // Never sent by the stage / live websites (production builds).
           ...(import.meta.env.DEV ? { site_url: window.location.origin } : {}),
-          // Not signed in: the Terms ticked here, kept on the order (and on
-          // the account if it is new), and the offers-by-email choice.
-          ...(guest ? { terms_version: LEGAL_UPDATED, marketing_opt_in: guestMarketing } : {}),
+          // Not signed in: placing the order accepts the Terms, as the note
+          // above the button says (no tick box: client, 17 Dec 2026). Kept on
+          // the order (and on the account if it is new); no offers by email,
+          // since nobody ticked a box for them.
+          ...(guest ? { terms_version: LEGAL_UPDATED, marketing_opt_in: false } : {}),
         });
 
       if (orderError) throw orderError;
@@ -1713,26 +1704,6 @@ export default function Checkout() {
                     />
                   </Field>
                 </div>
-                {guest && (
-                  <div className="space-y-4 border-t border-border pt-5">
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      No sign-in needed. Your order goes to the AllBoutiqs account with this mobile number (or
-                      this email), and we make one for you if there isn't one. To see your orders later, sign in
-                      with this mobile number and a one-time code.
-                    </p>
-                    <ConsentFields
-                      kind="customer"
-                      accepted={guestTerms}
-                      onAccepted={(v) => {
-                        setGuestTerms(v);
-                        if (v) setGuestTermsError(null);
-                      }}
-                      marketing={guestMarketing}
-                      onMarketing={setGuestMarketing}
-                      error={guestTermsError}
-                    />
-                  </div>
-                )}
               </div>
             </CheckoutSection>
 
@@ -2267,24 +2238,6 @@ export default function Checkout() {
                   </p>
                 )}
 
-                {guest && (
-                  // The account and every order update go by these two, and
-                  // a typo can't be put right later without support.
-                  <div className="border border-gold/40 bg-background p-4 text-sm">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                      Please check your details
-                    </p>
-                    <p className="mt-2 break-all text-base font-medium">
-                      {customerInfo.phone.trim() || <span className="text-destructive">Mobile number missing</span>}
-                    </p>
-                    <p className="break-all text-base font-medium">
-                      {customerInfo.email.trim() || <span className="text-destructive">Email missing</span>}
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      Your order updates come here, and you sign in with this mobile number to see your orders.
-                    </p>
-                  </div>
-                )}
                 <CheckoutTermsNote />
                 <button
                   type="button"
