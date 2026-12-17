@@ -55,7 +55,10 @@ import {
 import { OrderTimeline } from '@/lib/orderStatus';
 import { summariseRefunds, useOrderRefunds } from '@/lib/orderRefunds';
 import { orderPaymentLine, paymentPill } from '@/lib/paymentMode';
-import { madeToOrderOrderNote } from '@/lib/soldOutMadeToOrder';
+import {
+  madeToOrderOrderNote,
+  readSoldOutTerms,
+} from '@/lib/soldOutMadeToOrder';
 import { useGo, useParams } from '@/navigation';
 import { colors, fonts } from '@/theme';
 import { TONE } from './OrdersScreen';
@@ -415,8 +418,10 @@ function ItemRow({
 }
 
 // An order line made after the order (the website's MadeToOrderBadge, for
-// the customer): a Made to Order listing, or a sold-out size made to order
-// with its charge and estimated extra days.
+// the customer): a Made to Order listing, or a sold-out size taken as Make
+// to order with its charge and estimated extra days. The badge names which
+// one (website 6b7fab6, user 17 Dec 2026: "Made to Order" is the listing
+// type, "Make to order" the Ready to Ship "When sold out" choice).
 function MadeToOrderBadge({ item }: { item: OrderItem }) {
   const note = madeToOrderOrderNote(item.made_to_order, item.sold_out_terms);
   if (!note) return null;
@@ -424,7 +429,11 @@ function MadeToOrderBadge({ item }: { item: OrderItem }) {
     <View style={styles.mto}>
       <View style={styles.mtoBadge}>
         <Scissors size={11} color={colors.foreground} strokeWidth={1.8} />
-        <Text style={styles.mtoBadgeText}>Made to order</Text>
+        <Text style={styles.mtoBadgeText}>
+          {readSoldOutTerms(item.sold_out_terms)
+            ? 'Make to order'
+            : 'Made to Order'}
+        </Text>
       </View>
       <Text style={styles.mtoText}>{note}</Text>
     </View>

@@ -15,7 +15,8 @@ import { supabase } from './supabase';
 // the website's src/hooks/useCartVariants.ts. Also each piece's SKU, for the
 // bag line, and its "When a size sells out" set-up (the website's
 // useCartSoldOutSetups): a sold-out size of a product made to order can
-// still be picked in the bag.
+// still be picked in the bag, and every size of a Made to Order listing
+// (no stock; website 2cb9f55).
 
 export interface CartVariant {
   id: string;
@@ -87,7 +88,11 @@ export function useCartVariants(productIds: string[]) {
       const soldOutSetups = new Map<string, SoldOutSetup>(
         productRows.map(p => [p.id, readSoldOutSetup(p)]),
       );
-      return { variants: byProduct, skus, soldOutSetups };
+      // The Made to Order listings: made after the order, never from stock.
+      const listings = new Set(
+        productRows.filter(p => p.made_to_order).map(p => p.id),
+      );
+      return { variants: byProduct, skus, soldOutSetups, listings };
     },
   });
 }
@@ -115,11 +120,13 @@ export interface SizeChoice {
 
 // The sizes a bag line can switch to: every size of the same piece in the
 // same colour, in size order. null when there's nothing to choose (one
-// size, or a piece without real variants).
+// size, or a piece without real variants). A Made to Order listing has no
+// stock: none of its sizes is sold out (website 2cb9f55).
 export function sizeChoices(
   item: CartItem,
   variants: CartVariant[] | undefined,
   setup: SoldOutSetup = NO_SOLD_OUT_SETUP,
+  listingMadeToOrder = false,
 ): SizeChoice[] | null {
   if (!variants?.length || !lineSize(item)) return null;
   const colour = lineColour(item);
@@ -132,7 +139,7 @@ export function sizeChoices(
   if (bySize.size < 2) return null;
   return sortSizes([...bySize.keys()]).map(size => {
     const variant = bySize.get(size)!;
-    const soldOut = variant.stock <= 0;
+    const soldOut = !listingMadeToOrder && variant.stock <= 0;
     return {
       size,
       variant,

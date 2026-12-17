@@ -4,7 +4,9 @@ import { madeToOrderLineNote, SoldOutTerms } from '@/lib/soldOutMadeToOrder';
 import { colors, fonts } from '@/theme';
 
 // A bag / checkout line for a sold-out size the boutique makes to order
-// (the website's MadeToOrderLineNote): a "Made to order" tag, then "This
+// (the website's MadeToOrderLineNote): a "Make to order" tag (website
+// 6008382: the Ready to Ship "When sold out" choice, not the Made to Order
+// listing type), then "This
 // size is sold out, so the boutique makes it for you · +₹210 (10%) per
 // made piece · estimated 5 extra days · no Cash on Delivery". fromStock /
 // madeToOrder: part of the piece is in stock ("Only 2 in stock, so the
@@ -23,7 +25,7 @@ export function MadeToOrderLineNote({
     <View style={styles.wrap}>
       <View style={styles.badge}>
         <Scissors size={11} color={colors.foreground} strokeWidth={1.8} />
-        <Text style={styles.badgeText}>Made to order</Text>
+        <Text style={styles.badgeText}>Make to order</Text>
       </View>
       <Text style={styles.text}>
         {madeToOrderLineNote(terms, fromStock, madeToOrder)}

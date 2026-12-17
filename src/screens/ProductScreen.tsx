@@ -453,8 +453,8 @@ export default function ProductScreen() {
       <Bullet>
         {madeToOrderExtra > 0 ? (
           <>
-            Price: {formatINR(price)} + {formatINR(madeToOrderExtra)}{' '}
-            made-to-order charge
+            Price: {formatINR(price)} + {formatINR(madeToOrderExtra)} Make to
+            order charge
             {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ''} ={' '}
             <Text style={styles.mtoStrong}>{formatINR(piecePrice)}</Text> per
             piece, GST included.
@@ -472,7 +472,7 @@ export default function ProductScreen() {
         The delivery date below includes this.
       </Bullet>
       <Bullet>
-        Pay online - Cash on Delivery isn't available for made-to-order pieces.
+        Pay online - Cash on Delivery isn't available for Make to order pieces.
       </Bullet>
       <Bullet>
         You can cancel within 24 hours of ordering.{' '}
@@ -526,7 +526,7 @@ export default function ProductScreen() {
     // one is made to order.
     if (!sizeMadeToOrder && madeAfter > madeBefore)
       toast(
-        `Added to bag - made to order. All ${stockLeft} in stock${
+        `Added to bag - make to order. All ${stockLeft} in stock${
           size ? ` in size ${size}` : ''
         } ${
           stockLeft === 1 ? 'is' : 'are'
@@ -647,7 +647,7 @@ export default function ProductScreen() {
           </View>
           {soldOutTerms && madeToOrderExtra > 0 ? (
             <Sans style={styles.tax}>
-              + {formatINR(madeToOrderExtra)} made-to-order charge
+              + {formatINR(madeToOrderExtra)} Make to order charge
               {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ''} ={' '}
               <Text style={styles.customTotal}>{formatINR(piecePrice)}</Text>
             </Sans>
@@ -822,21 +822,18 @@ export default function ProductScreen() {
               onPress: () => go(LEGAL_PATHS.returns),
             }}
           />
-          <Info
-            icon={<Banknote size={18} color={colors.gold} strokeWidth={1.6} />}
-            text={
-              codAvailable && !sizeMadeToOrder
-                ? 'Cash on Delivery available'
-                : 'Cash on Delivery'
-            }
-            sub={
-              sizeMadeToOrder
-                ? 'Not available for made-to-order sizes - pay online'
-                : codAvailable
-                ? '+ COD fee 3% + GST'
-                : 'Not available'
-            }
-          />
+          {/* Cash on Delivery shows only when it's on (website 4448ae0, client
+              16 Dec 2026): no "Not available" box. A size made to order is
+              online only, which its own note above already says. */}
+          {codAvailable && !sizeMadeToOrder ? (
+            <Info
+              icon={
+                <Banknote size={18} color={colors.gold} strokeWidth={1.6} />
+              }
+              text="Cash on Delivery available"
+              sub="+ COD fee 3% + GST"
+            />
+          ) : null}
           <Info
             icon={<Earth size={18} color={colors.gold} strokeWidth={1.6} />}
             text="Country of origin"
@@ -912,7 +909,7 @@ export default function ProductScreen() {
                     [size, color].some(Boolean)
                       ? ` in ${[size, color].filter(Boolean).join(' / ')}`
                       : ''
-                  })${makesToOrder ? ' - more can be made to order' : ''}`
+                  })${makesToOrder ? ' - more as Make to order' : ''}`
                 : 'Out of stock'}
             </Text>
           </View>

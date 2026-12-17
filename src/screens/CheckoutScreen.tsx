@@ -410,8 +410,6 @@ export default function CheckoutScreen() {
             !i.customisation &&
             vendor?.returns_enabled !== false,
           returnHours,
-          codAvailable:
-            product.cod_available !== false && vendor?.cod_enabled !== false,
         }}
       />
     );

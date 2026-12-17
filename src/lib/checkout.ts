@@ -461,7 +461,14 @@ export interface PlaceInput {
     payNow: number;
   };
   deliveryEta: string | null;
-  products: Map<string, { is_returnable: boolean | null; sku: string | null }>;
+  products: Map<
+    string,
+    {
+      is_returnable: boolean | null;
+      sku: string | null;
+      made_to_order?: boolean | null;
+    }
+  >;
   // Cash on Delivery can be chosen for this bag (for the wording only).
   codAvailable: boolean;
 }
@@ -701,7 +708,13 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
                 items.find(i => i.productId === row.product_id)?.productName ??
                 'This piece',
             }))
-        : items.filter(i => !i.soldOutTerms);
+        : // Fallback when the saved lines can't be read back: a Made to
+          // Order listing takes no stock either (website 2cb9f55).
+          items.filter(
+            i =>
+              !i.soldOutTerms &&
+              !input.products.get(i.productId)?.made_to_order,
+          );
     for (const i of stockLines) {
       const { error: stockError } = await supabase.rpc('adjust_stock', {
         _product_id: i.productId,

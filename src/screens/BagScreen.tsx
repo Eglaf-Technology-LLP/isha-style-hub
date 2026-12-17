@@ -92,6 +92,8 @@ export default function Bag() {
       return;
     const setup =
       pieces?.soldOutSetups.get(item.productId) ?? NO_SOLD_OUT_SETUP;
+    // A Made to Order listing: one line, up to 10, no stock (website 2cb9f55).
+    const listing = !!pieces?.listings.has(item.productId);
     // A customised piece keeps its own id; a plain one is keyed by its size.
     const customised = group.key !== item.variantId;
     const newKey = customised ? group.key : choice.variant.id;
@@ -111,20 +113,21 @@ export default function Bag() {
     const joining = !customised ? groupQuantity(items, newKey) : 0;
     const stock = Math.max(0, choice.variant.stock);
     const wanted = group.quantity + joining;
-    const quantity = terms
-      ? Math.min(
-          wanted,
-          groupLimit({
-            available: stock,
-            takesMadeToOrder: true,
-            listingMadeToOrder: false,
-          }),
-        )
-      : Math.max(1, Math.min(wanted, stock));
+    const quantity =
+      listing || terms
+        ? Math.min(
+            wanted,
+            groupLimit({
+              available: stock,
+              takesMadeToOrder: !!terms,
+              listingMadeToOrder: listing,
+            }),
+          )
+        : Math.max(1, Math.min(wanted, stock));
     const lines = groupLines(moved, quantity, {
       available: stock,
       terms,
-      listingMadeToOrder: false,
+      listingMadeToOrder: listing,
     });
     const without = joining
       ? items.filter(i => groupKeyOf(i) !== newKey)
@@ -135,8 +138,8 @@ export default function Bag() {
       made > 0
         ? `Size changed to ${size} - ${
             quantity - made > 0
-              ? `${quantity - made} from stock, ${made} made to order`
-              : 'made to order'
+              ? `${quantity - made} from stock, ${made} make to order`
+              : 'make to order'
           }. Check the extra charge and delivery time below.`
         : wanted > quantity
         ? `Size changed to ${size}. Only ${quantity} left in this size, so the quantity is now ${quantity}.`
@@ -227,6 +230,7 @@ export default function Bag() {
                 item,
                 pieces?.variants.get(item.productId),
                 pieces?.soldOutSetups.get(item.productId),
+                pieces?.listings.has(item.productId),
               );
               const sku = item.sku || pieces?.skus.get(item.productId);
               // Size (a picker when the piece comes in other sizes in this
@@ -373,7 +377,7 @@ export default function Bag() {
                   <Text style={[styles.sizeOptionText, on && styles.sizeOn]}>
                     {c.size}
                     {c.madeToOrder
-                      ? ' (made to order)'
+                      ? ' (make to order)'
                       : c.soldOut
                       ? ' (sold out)'
                       : ''}

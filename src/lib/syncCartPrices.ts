@@ -368,13 +368,13 @@ export function useSyncCartPrices(enabled = true) {
                   s.fromStock === 1 ? 'is' : 'are'
                 } left in stock - the other ${s.madeToOrder} ${
                   s.madeToOrder === 1 ? 'is' : 'are'
-                } now made to order`
-              : `${lineName(s.item)} has sold out - it's now made to order`) +
+                } now Make to order`
+              : `${lineName(s.item)} has sold out - it's now Make to order`) +
             `\n${madeNote}`,
         ),
         r.backInStock.length > 0 &&
           `${r.backInStock.map(lineName).join(', ')} is back in stock\n` +
-            'Those pieces now ship from stock, without the made-to-order charge.',
+            'Those pieces now ship from stock, without the Make to order charge.',
         ...r.lowered.map(
           l =>
             `${lineName(l.item)}: the quantity is now ${l.quantity}\n` +

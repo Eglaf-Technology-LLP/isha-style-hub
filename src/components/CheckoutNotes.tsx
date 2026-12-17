@@ -14,16 +14,18 @@ import { colors, fonts } from '@/theme';
 
 // Under each piece in checkout's order summary, before paying: its rules
 // (the website's CheckoutLineRules, client corrections Part 2, A23.2) -
-// "Made to Order · ships by …", "Not returnable" or "24-hour returns", and
-// "COD not available". A sold-out size made to order already has its own
-// note (made to order, no Cash on Delivery) just above, so only its ship-by
-// date and returns are added here.
+// "Made to Order · ships by …" for a Made to Order listing and "24-hour
+// returns". "Not returnable" and "COD not available" are not shown here
+// (website 4448ae0, client 16 Dec 2026 point 4): the product page says it,
+// and payment only offers Cash on Delivery when every piece allows it. A
+// sold-out size made to order already has its own note ("Make to order",
+// no Cash on Delivery) just above, so only its ship-by date and returns are
+// added here.
 export interface LineRules {
   madeToOrder: boolean;
   soldOutMadeToOrder: boolean;
   returnable: boolean;
   returnHours: number;
-  codAvailable: boolean;
 }
 
 export function CheckoutLineRules({
@@ -49,11 +51,9 @@ export function CheckoutLineRules({
       ? shipsBy && `${shipsBy[0].toUpperCase()}${shipsBy.slice(1)}`
       : rules.madeToOrder &&
         ['Made to Order', shipsBy].filter(Boolean).join(' · '),
-    rules.returnable
-      ? `${returnWindowAdjective(rules.returnHours)} returns`
-      : 'Not returnable',
-    !rules.codAvailable && !rules.soldOutMadeToOrder && 'COD not available',
+    rules.returnable && `${returnWindowAdjective(rules.returnHours)} returns`,
   ].filter((p): p is string => !!p);
+  if (!parts.length) return null;
 
   return <Text style={styles.rules}>{parts.join(' · ')}</Text>;
 }
@@ -63,7 +63,9 @@ export function CheckoutLineRules({
 // links, and the cancellation rule - full refund to the wallet, 5%
 // cancellation fee (GST included) back to the original payment (website
 // 964895b, client 14 Dec 2026). The policies open over checkout, so it isn't
-// lost. `compact` (the bottom bar) leaves out the cancellation rule.
+// lost. `compact` (the bottom bar) leaves out the cancellation rule. The
+// links are in the link colour, medium weight and underlined, so they read
+// as links (website 4448ae0, client 16 Dec 2026).
 export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
   const go = useGo();
   const link = (path: string, label: string) => (
@@ -121,5 +123,9 @@ const styles = StyleSheet.create({
   },
   compact: { fontSize: 10, lineHeight: 14 },
   unboxing: { fontFamily: fonts.sansMedium, color: colors.foreground },
-  link: { textDecorationLine: 'underline', color: colors.mutedForeground },
+  link: {
+    fontFamily: fonts.sansMedium,
+    textDecorationLine: 'underline',
+    color: colors.primary,
+  },
 });
