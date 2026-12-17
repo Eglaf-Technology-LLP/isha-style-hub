@@ -5,6 +5,7 @@ import { WeightInput } from "@/components/WeightInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -113,9 +114,6 @@ interface ProductEditorFormProps {
   // The "Returnable" switch; when hidden the product keeps what it has
   // (new products: not returnable).
   showReturnable?: boolean;
-  // The "Made to order" switch; when hidden new products are Ready to Ship
-  // and edits keep what the product has.
-  showMadeToOrder?: boolean;
 }
 
 const empty = {
@@ -144,7 +142,10 @@ const empty = {
   cod_available: false,
   // Empty = the boutique's own "ready to ship in" days.
   prep_days: "",
-  made_to_order: false,
+  // Picked first on the page (client, 17 Dec 2026): "rts" Ready to Ship
+  // (stock, When a size sells out) or "mto" Made to Order (made after the
+  // order: no stock, no When sold out). A new product starts with neither.
+  listing_type: "" as ListingType | "",
   // "When a size sells out" (Ready to Ship): "" = show it as sold out.
   sold_out_action: "" as "" | "made_to_order" | "hide",
   sold_out_extra_kind: "amount" as "amount" | "pct",
@@ -152,6 +153,21 @@ const empty = {
   sold_out_extra_pct: "",
   sold_out_extra_days: "",
 };
+
+type ListingType = "rts" | "mto";
+
+const LISTING_TYPES: { value: ListingType; title: string; text: string }[] = [
+  {
+    value: "rts",
+    title: "Ready to Ship",
+    text: "The piece is ready. You enter the stock of each size and choose what happens when a size sells out.",
+  },
+  {
+    value: "mto",
+    title: "Made to Order",
+    text: "You make it after the customer orders. No stock - only the sizes you make and the days to make it.",
+  },
+];
 
 // Form fields from a product being edited (empty for a new one).
 const formFrom = (product: VendorProductRow | null): typeof empty =>
@@ -178,7 +194,7 @@ const formFrom = (product: VendorProductRow | null): typeof empty =>
         is_returnable: product.is_returnable ?? true,
         cod_available: product.cod_available ?? true,
         prep_days: product.prep_days != null ? String(product.prep_days) : "",
-        made_to_order: product.made_to_order ?? false,
+        listing_type: (product.made_to_order ? "mto" : "rts") as ListingType | "",
         sold_out_action:
           product.sold_out_action === "made_to_order" || product.sold_out_action === "hide" ? product.sold_out_action : "",
         sold_out_extra_kind: product.sold_out_extra_pct != null ? "pct" : "amount",
@@ -202,7 +218,7 @@ const NO_SOLD_OUT: SoldOutFields = {
 // "When a size sells out" as saved (client corrections 15 Nov 2026, 3.2.4).
 // Only Ready to Ship pieces have stock to run out of.
 function soldOutPayload(f: typeof empty): { value: SoldOutFields } | { error: string } {
-  if (f.made_to_order || !f.sold_out_action) return { value: NO_SOLD_OUT };
+  if (f.listing_type !== "rts" || !f.sold_out_action) return { value: NO_SOLD_OUT };
   if (f.sold_out_action === "hide") return { value: { ...NO_SOLD_OUT, sold_out_action: "hide" } };
   const days = Number(f.sold_out_extra_days);
   if (!f.sold_out_extra_days || !Number.isInteger(days) || days < 1 || days > 90) {
@@ -259,6 +275,55 @@ function ToggleRow({
       </div>
       <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} className="mt-0.5 shrink-0" />
     </div>
+  );
+}
+
+// Ready to Ship or Made to Order - the first choice on the page; the rest of
+// the form follows it.
+function ListingTypePicker({
+  value,
+  onChange,
+  savedType,
+}: {
+  value: ListingType | "";
+  onChange: (v: ListingType) => void;
+  // The saved product's type (null for a new product).
+  savedType: ListingType | null;
+}) {
+  const changed = savedType !== null && value !== "" && value !== savedType;
+  return (
+    <Section title="Listing type *" description={savedType ? undefined : "Choose this first - the form below follows it."}>
+      <RadioGroup
+        value={value}
+        onValueChange={(v) => onChange(v as ListingType)}
+        aria-label="Listing type"
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {LISTING_TYPES.map((t) => (
+          <Label
+            key={t.value}
+            htmlFor={`pe-type-${t.value}`}
+            className={cn(
+              "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal transition-colors",
+              value === t.value ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+            )}
+          >
+            <RadioGroupItem id={`pe-type-${t.value}`} value={t.value} className="mt-0.5" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{t.title}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t.text}</span>
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
+      {changed && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {value === "mto"
+            ? "On saving it becomes Made to Order: its stock goes to 0 and When a size sells out is removed. Returnable and Cash on Delivery are off."
+            : "On saving it becomes Ready to Ship: enter the stock of each size below."}
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -403,7 +468,6 @@ export function ProductEditorForm({
   onSaved,
   onCancel,
   showReturnable = true,
-  showMadeToOrder = true,
 }: ProductEditorFormProps) {
   const isAdmin = mode === "admin";
   const { categories } = useCategories();
@@ -437,7 +501,25 @@ export function ProductEditorForm({
 
   const set = (k: keyof typeof empty, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
+  const isMto = form.listing_type === "mto";
+  const savedType: ListingType | null = product ? (product.made_to_order ? "mto" : "rts") : null;
+  const chooseType = (t: ListingType) => {
+    if (t === form.listing_type) return;
+    setForm((f) => ({
+      ...f,
+      listing_type: t,
+      // Made to Order is never returnable or Cash on Delivery (A5 #2); going
+      // back to Ready to Ship leaves them off for the boutique to switch on.
+      ...(t === "mto" ? { is_returnable: false, cod_available: false } : {}),
+      // A saved Made to Order product has no real stock: Ready to Ship asks
+      // for it again.
+      ...(t === "rts" && savedType === "mto" ? { stock_quantity: "" } : {}),
+    }));
+    if (t === "rts" && savedType === "mto") setVariants((vs) => vs.map((v) => ({ ...v, stock: Number.NaN })));
+  };
+
   const handleSave = async () => {
+    if (!form.listing_type) return toast.error("Choose the listing type - Ready to Ship or Made to Order");
     if (isAdmin && !vendorId) return toast.error("Select the boutique this product belongs to");
     const name = titleCase(form.name);
     if (!name) return toast.error("Product name is required");
@@ -453,17 +535,21 @@ export function ProductEditorForm({
     if (!form.description.trim()) return toast.error("Add a description");
     const productValue = Number(form.product_value);
     if (!productValue || productValue <= 0) return toast.error("Enter a valid Product Value (excl. GST)");
-    const stockCheck = checkStock(variants, form.stock_quantity, form.made_to_order);
+    const stockCheck = checkStock(variants, form.stock_quantity, isMto);
     if ("error" in stockCheck) return toast.error(stockCheck.error);
     // Made to Order has no stock alerts: its saved value is left as it is.
-    const lowStockAt = form.made_to_order ? undefined : Number(form.low_stock_threshold);
+    const lowStockAt = isMto ? undefined : Number(form.low_stock_threshold);
     if (lowStockAt !== undefined && (!Number.isInteger(lowStockAt) || lowStockAt < 1)) {
       return toast.error("Low-stock alert: enter a whole number of pieces, 1 or more");
     }
-    // A Made to Order piece needs its own making days: left empty it fell back
-    // to the 2-day default, so the customer's delivery date came far too early.
-    if (form.made_to_order && form.prep_days.trim() === "") {
-      return toast.error("Made to Order: enter Ready to ship in (days) - the working days to make it");
+    // A Made to Order piece needs its own days to make it: left empty it fell
+    // back to the 2-day default, so the customer's delivery date came far too
+    // early. These are the only days added for it (no sold-out extra days).
+    if (isMto) {
+      const makeDays = Number(form.prep_days);
+      if (form.prep_days.trim() === "" || !Number.isInteger(makeDays) || makeDays < 1 || makeDays > 90) {
+        return toast.error("Made to Order: enter Dispatch days - the working days to make and pack it, 1 to 90");
+      }
     }
     const soldOut = soldOutPayload(form);
     if ("error" in soldOut) return toast.error(soldOut.error);
@@ -539,11 +625,11 @@ export function ProductEditorForm({
         country_of_origin: form.country_of_origin.trim() || "India",
         net_quantity: netQuantity.value,
         // Made to Order: never returnable, never Cash on Delivery (A5 #2).
-        is_returnable: form.made_to_order ? false : form.is_returnable,
-        cod_available: form.made_to_order ? false : form.cod_available,
+        is_returnable: isMto ? false : form.is_returnable,
+        cod_available: isMto ? false : form.cod_available,
         prep_days:
           form.prep_days.trim() === "" ? null : Math.min(90, Math.max(0, Math.round(Number(form.prep_days) || 0))),
-        made_to_order: form.made_to_order,
+        made_to_order: isMto,
         ...soldOut.value,
         ...custom.value,
         ai_content_status: aiContentStatus,
@@ -589,6 +675,10 @@ export function ProductEditorForm({
 
   return (
     <>
+      <div className="mb-5">
+        <ListingTypePicker value={form.listing_type} onChange={chooseType} savedType={savedType} />
+      </div>
+      {form.listing_type && (
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* The product */}
         <div className="space-y-5">
@@ -644,7 +734,7 @@ export function ProductEditorForm({
             </div>
           </Section>
 
-          <Section title="Price & stock">
+          <Section title={isMto ? "Price" : "Price & stock"}>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="pe-price">Product Value (excl. GST) (₹) *</Label>
@@ -663,27 +753,25 @@ export function ProductEditorForm({
                 />
                 <CustomerPriceHint value={form.compare_at_value} categoryId={form.category_id} label="Crossed-out MRP" showCourierNote={false} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pe-stock">Stock {variants.length === 0 && !form.made_to_order && "*"}</Label>
-                <Input
-                  id="pe-stock"
-                  type="number"
-                  min="0"
-                  placeholder="Pieces ready"
-                  value={form.stock_quantity}
-                  onChange={(e) => set("stock_quantity", e.target.value)}
-                  disabled={variants.length > 0}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {variants.length > 0
-                    ? "Set per variant below."
-                    : form.made_to_order
-                      ? "The real number you have ready."
-                      : "The real number you have ready. 0 saves it as sold out."}
-                </p>
-              </div>
-              {/* Made to Order has no stock to run out of: no alert. */}
-              {!form.made_to_order && (
+              {/* Made to Order has no stock: no Stock box and no alert. */}
+              {!isMto && (
+                <div className="space-y-2">
+                  <Label htmlFor="pe-stock">Stock {variants.length === 0 && "*"}</Label>
+                  <Input
+                    id="pe-stock"
+                    type="number"
+                    min="0"
+                    placeholder="Pieces ready"
+                    value={form.stock_quantity}
+                    onChange={(e) => set("stock_quantity", e.target.value)}
+                    disabled={variants.length > 0}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {variants.length > 0 ? "Set per variant below." : "The real number you have ready. 0 saves it as sold out."}
+                  </p>
+                </div>
+              )}
+              {!isMto && (
                 <div className="space-y-2">
                   <Label htmlFor="pe-low-stock">Low-stock alert at</Label>
                   <Input
@@ -714,10 +802,18 @@ export function ProductEditorForm({
             )}
           </Section>
 
-          <Section title="Sizes & colours" description="Pick the sizes and colours you make - one variant is made for each pair.">
+          <Section
+            title="Sizes & colours"
+            description={
+              isMto
+                ? "Pick the sizes and colours you make - one variant is made for each pair. No stock: each piece is made after the order."
+                : "Pick the sizes and colours you make - one variant is made for each pair."
+            }
+          >
             <VariantManager
               variants={variants}
               onChange={setVariants}
+              withStock={!isMto}
               basePrice={Number(form.product_value) || 0}
               mrpFor={(v) => (form.category_id ? gstBreakdown(gstRules.ruleFor(form.category_id), v)?.price ?? null : null)}
               uploadFolder={folder}
@@ -760,12 +856,12 @@ export function ProductEditorForm({
                   id="pe-returnable"
                   label="Returnable"
                   description={
-                    form.made_to_order
-                      ? "Always off for Made to order pieces."
+                    isMto
+                      ? "Always off for Made to Order pieces."
                       : "Off for hygiene / opened-item products (innerwear, cosmetics) - the customer can't return it."
                   }
-                  checked={form.made_to_order ? false : form.is_returnable}
-                  disabled={form.made_to_order}
+                  checked={isMto ? false : form.is_returnable}
+                  disabled={isMto}
                   onChange={(v) => set("is_returnable", v)}
                 />
               </div>
@@ -775,51 +871,38 @@ export function ProductEditorForm({
                 id="pe-cod"
                 label="Cash on Delivery"
                 description={
-                  form.made_to_order
-                    ? "Always off for Made to order pieces - customers pay online."
+                  isMto
+                    ? "Always off for Made to Order pieces - customers pay online."
                     : `Off for high-value or custom-made pieces - customers then pay online. ${overrideNote}`
                 }
-                checked={form.made_to_order ? false : form.cod_available}
-                disabled={form.made_to_order}
+                checked={isMto ? false : form.cod_available}
+                disabled={isMto}
                 onChange={(v) => set("cod_available", v)}
               />
             </div>
             <div className="space-y-3 border-t border-border pt-4">
-              {showMadeToOrder && (
-                <ToggleRow
-                  id="pe-mto"
-                  label="Made to order"
-                  description='Shows "Estimated N days" (to ship) on the product page.'
-                  checked={form.made_to_order}
-                  // Turning it on switches Returnable and Cash on Delivery
-                  // off (they stay off, locked, while it is on).
-                  onChange={(v) =>
-                    setForm((f) => ({ ...f, made_to_order: v, ...(v ? { is_returnable: false, cod_available: false } : {}) }))
-                  }
-                />
-              )}
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="pe-prep" className="text-sm">
-                  Ready to ship in (days){form.made_to_order ? " *" : ""}
+                  Dispatch days{isMto ? " *" : ""}
                 </Label>
                 <Input
                   id="pe-prep"
                   type="number"
-                  min={0}
+                  min={isMto ? 1 : 0}
                   max={90}
-                  placeholder={form.made_to_order ? "Days to make" : isAdmin ? "Boutique default" : "Store default"}
+                  placeholder={isMto ? "Days to make" : isAdmin ? "Boutique default" : "Store default"}
                   value={form.prep_days}
                   onChange={(e) => set("prep_days", e.target.value)}
                   className="h-9 w-36"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                {form.made_to_order
-                  ? "Working days to make it before the courier collects. Required for Made to Order."
+                {isMto
+                  ? "Working days to make and pack it before the courier collects (1 to 90). Customers see an estimate from these days only."
                   : "Working days to pack it before the courier collects. Empty = the store's default."}
               </p>
             </div>
-            {!form.made_to_order && (
+            {!isMto && (
               <SoldOutSettings
                 form={form}
                 set={set}
@@ -896,12 +979,13 @@ export function ProductEditorForm({
           )}
         </div>
       </div>
+      )}
 
       <div className="sticky bottom-0 z-10 mt-6 flex items-center justify-end gap-2 border-t border-border bg-background/95 py-3 backdrop-blur">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={saving}>
+        <Button onClick={handleSave} disabled={saving || !form.listing_type}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {product ? "Save changes" : "Create product"}
         </Button>
