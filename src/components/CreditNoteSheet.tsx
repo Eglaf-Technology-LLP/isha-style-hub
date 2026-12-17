@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { FileMinus } from 'lucide-react-native';
+import { FileMinus, FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COMPANY } from '@/content/company';
@@ -18,7 +18,8 @@ import { Eyebrow, Sans, Serif, Touch } from './ui';
 // (credit_note_on_part_cancelled / credit_note_on_return_completed); a
 // customer reads the ones on their own orders. Shown in the tax invoice's
 // layout, with the same closing line. The link shows only when the part
-// has one.
+// has one. Beside it, AllBoutiqs' own invoice for the customer's 5%
+// cancellation fee, when one was kept (website 964895b, 14 Dec 2026).
 
 interface CreditNoteLine {
   line_no: number;
@@ -84,17 +85,88 @@ export function useCreditNotes(vendorOrderId: string, enabled = true) {
   });
 }
 
-// "Credit note" next to the tax invoice; nothing while the part has none.
+// AllBoutiqs' tax invoice for a customer's cancellation fee (GST included):
+// a platform_invoices row with order_cancellation_id, issued by the database
+// when the cancellation is recorded (migration 20261214140000). SAC 998599.
+interface FeeInvoice {
+  invoice_number: string;
+  issued_at: string;
+  billing_name: string | null;
+  billing_address: {
+    address_line1?: string;
+    address_line2?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  } | null;
+  billing_state: string | null;
+  place_of_supply_code: string | null;
+  supply_type: 'intra_state' | 'inter_state';
+  sac_code: string;
+  gst_rate: number;
+  cancellation_fee_amount: number | null;
+  taxable_value: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  total: number;
+}
+
+export function useFeeInvoices(vendorOrderId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['fee-invoices', vendorOrderId],
+    enabled,
+    queryFn: async (): Promise<FeeInvoice[]> => {
+      const { data, error } = await supabase
+        .from('platform_invoices')
+        .select('*')
+        .eq('vendor_order_id', vendorOrderId)
+        .not('order_cancellation_id', 'is', null)
+        .order('issued_at');
+      // A database without the fee (no such column) simply has none.
+      if (error) return [];
+      return (data ?? []) as unknown as FeeInvoice[];
+    },
+  });
+}
+
+// "Cancellation fee invoice" and "Credit note" next to the tax invoice;
+// each only when the part has one.
 export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
   const { data: notes = [] } = useCreditNotes(vendorOrderId);
+  const { data: feeInvoices = [] } = useFeeInvoices(vendorOrderId);
   const [open, setOpen] = useState(false);
-  if (!notes.length) return null;
+  const [feeOpen, setFeeOpen] = useState(false);
+  if (!notes.length && !feeInvoices.length) return null;
   return (
     <>
-      <Touch style={styles.link} onPress={() => setOpen(true)}>
-        <FileMinus size={15} color={colors.primary} />
-        <Text style={styles.linkText}>Credit note</Text>
-      </Touch>
+      {feeInvoices.length ? (
+        <>
+          <Touch style={styles.link} onPress={() => setFeeOpen(true)}>
+            <FileText size={15} color={colors.primary} />
+            <Text style={styles.linkText}>Cancellation fee invoice</Text>
+          </Touch>
+          <Sheet
+            visible={feeOpen}
+            title="Cancellation fee invoice"
+            onClose={() => setFeeOpen(false)}
+            scroll
+          >
+            {feeInvoices.map(f => (
+              <FeeInvoiceView key={f.invoice_number} invoice={f} />
+            ))}
+            <Sans style={styles.foot}>
+              To print or save as PDF, open My orders on the AllBoutiqs website.
+            </Sans>
+          </Sheet>
+        </>
+      ) : null}
+      {notes.length ? (
+        <Touch style={styles.link} onPress={() => setOpen(true)}>
+          <FileMinus size={15} color={colors.primary} />
+          <Text style={styles.linkText}>Credit note</Text>
+        </Touch>
+      ) : null}
       <Sheet
         visible={open}
         title="Credit Note"
@@ -233,6 +305,98 @@ function CreditNoteView({ note }: { note: CreditNote }) {
           This is a computer-generated credit note issued electronically on
           behalf of the seller by AllBoutiqs Private Limited (e-commerce
           operator). No signature is required.
+        </Sans>
+      </View>
+    </View>
+  );
+}
+
+// The website's PlatformInvoiceView for a cancellation fee: AllBoutiqs as
+// the supplier, the customer billed, one line with the SAC, the GST split.
+function FeeInvoiceView({ invoice }: { invoice: FeeInvoice }) {
+  const intra = invoice.supply_type === 'intra_state';
+  const rate = Number(invoice.gst_rate);
+  const a = invoice.billing_address;
+  const address = a
+    ? [
+        a.address_line1,
+        a.address_line2,
+        [a.city, a.state, a.pincode].filter(Boolean).join(', '),
+      ].filter(Boolean)
+    : [];
+  return (
+    <View style={styles.note}>
+      <Serif style={styles.title}>Tax Invoice</Serif>
+      <Sans style={styles.text}>
+        AllBoutiqs services · Original for recipient
+      </Sans>
+      <View style={styles.gap}>
+        <Row label="Invoice No" value={invoice.invoice_number} />
+        <Row
+          label="Invoice Date"
+          value={formatDateInWords(invoice.issued_at)}
+        />
+      </View>
+
+      <Eyebrow style={[styles.head, styles.gapTop]}>Supplier</Eyebrow>
+      <Text style={styles.strong}>{COMPANY.legalName}</Text>
+      <Sans style={styles.text}>{COMPANY.officeAddress}</Sans>
+      <Sans style={styles.text}>State: {COMPANY.state} (24)</Sans>
+      <Sans style={styles.text}>GSTIN: {COMPANY.gstin}</Sans>
+      <Sans style={styles.text}>CIN: {COMPANY.cin}</Sans>
+      <Eyebrow style={[styles.head, styles.gapTop]}>Bill to</Eyebrow>
+      <Text style={styles.strong}>{invoice.billing_name ?? '—'}</Text>
+      {address.map(l => (
+        <Sans key={l} style={styles.text}>
+          {l}
+        </Sans>
+      ))}
+      <Sans style={styles.text}>
+        Place of supply: {invoice.billing_state ?? '—'}
+        {invoice.place_of_supply_code
+          ? ` (${invoice.place_of_supply_code})`
+          : ''}
+      </Sans>
+      <Sans style={styles.text}>Tax payable on reverse charge: No</Sans>
+
+      <View style={[styles.line, styles.gapTop]}>
+        <Text style={styles.strong}>
+          Cancellation fee - order cancelled by you, refunded to your original
+          payment
+        </Text>
+        <Sans style={styles.text}>SAC {invoice.sac_code}</Sans>
+        <Row
+          label="Amount (incl. GST)"
+          value={money(
+            Number(invoice.cancellation_fee_amount ?? invoice.total),
+          )}
+        />
+      </View>
+
+      <View style={styles.gapTop}>
+        <Row label="Taxable value" value={money(invoice.taxable_value)} />
+        {intra ? (
+          <>
+            <Row
+              label={`CGST ${rate / 2}%`}
+              value={money(invoice.cgst_amount)}
+            />
+            <Row
+              label={`SGST ${rate / 2}%`}
+              value={money(invoice.sgst_amount)}
+            />
+          </>
+        ) : (
+          <Row label={`IGST ${rate}%`} value={money(invoice.igst_amount)} />
+        )}
+        <View style={styles.rule} />
+        <Row label="Total (incl. GST)" value={money(invoice.total)} strong />
+        <Sans style={styles.words}>{amountInWords(Number(invoice.total))}</Sans>
+      </View>
+
+      <View style={styles.footer}>
+        <Sans style={styles.footText}>
+          This is a computer-generated invoice and does not need a signature.
         </Sans>
       </View>
     </View>

@@ -1,7 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LEGAL_PATHS } from '@/content/legal';
 import { formatDateInWordsWithDay } from '@/lib/dates';
-import { CUSTOMER_CANCEL_WINDOW_HOURS } from '@/lib/orders';
+import {
+  CANCELLATION_FEE_PCT,
+  CUSTOMER_CANCEL_WINDOW_HOURS,
+} from '@/lib/orders';
 import { UNBOXING_RULE } from '@/lib/unboxing';
 import { returnWindowAdjective } from '@/lib/settings';
 import { useShipsBy } from '@/lib/shipsBy';
@@ -57,9 +60,10 @@ export function CheckoutLineRules({
 
 // Above the Pay / Place order button (the website's CheckoutTermsNote,
 // client corrections Part 2, A23.1): what the customer agrees to, with
-// links, and the cancellation rule - no cancellation fee (decided 24 Nov
-// 2026). The policies open over checkout, so it isn't lost. `compact` (the
-// bottom bar) leaves out the cancellation rule.
+// links, and the cancellation rule - full refund to the wallet, 5%
+// cancellation fee (GST included) back to the original payment (website
+// 964895b, client 14 Dec 2026). The policies open over checkout, so it isn't
+// lost. `compact` (the bottom bar) leaves out the cancellation rule.
 export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
   const go = useGo();
   const link = (path: string, label: string) => (
@@ -84,9 +88,10 @@ export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
         <>
           <Text style={styles.termsText}>
             You can cancel within {CUSTOMER_CANCEL_WINDOW_HOURS} hours of
-            placing the order, until the courier picks it up - no cancellation
-            fee, full refund. If the boutique or AllBoutiqs cancels it, you get
-            a full refund too.
+            placing the order, until the courier picks it up - full refund to
+            your AllBoutiqs Wallet, or to your original payment less a{' '}
+            {CANCELLATION_FEE_PCT}% cancellation fee (GST included). If the
+            boutique or AllBoutiqs cancels it, you get a full refund.
           </Text>
           {/* The 24-hour unboxing rule (client, 27 Nov 2026), also in the
               Delivered email / bell and on the order. */}

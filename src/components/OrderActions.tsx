@@ -15,6 +15,8 @@ import {
   BANK_DETAILS_FIELDS,
   BANK_REFUND_DAYS,
   CANCEL_REASONS,
+  CANCELLATION_FEE_PCT,
+  cancellationFeeOn,
   cancellableParts,
   cancelParts,
   checkReorder,
@@ -62,19 +64,31 @@ export function RefundPicker({
   context: 'return' | 'cancel';
   orderId: string;
   charge: RefundCharge | null;
-  // A cancel: what the selected items refund, shown on every option -
-  // "Refund ₹X (no cancellation fee)" (client, 24 Nov 2026).
+  // A cancel: what the selected items refund before any cancellation fee,
+  // shown on every option with what that option gives back.
   refundAmount?: number | null;
 }) {
   const when =
     context === 'return'
       ? 'as soon as your items pass our quality check'
       : 'as soon as you cancel';
-  // A cancel never has a fee: the same amount whichever way it goes.
-  const cancelRefund =
+  // A cancel (website 964895b, client 14 Dec 2026): the wallet gets it all;
+  // the original payment keeps a 5% cancellation fee, GST included.
+  const cancelFee =
     context === 'cancel' && refundAmount != null
-      ? `Refund ${formatINR(refundAmount)} (no cancellation fee)`
-      : null;
+      ? cancellationFeeOn(refundAmount)
+      : 0;
+  const cancelRefundFor = (m: RefundMethod): string | null => {
+    if (context !== 'cancel' || refundAmount == null) return null;
+    if (m !== 'original')
+      return `Refund ${formatINR(refundAmount)} - the full amount, no fee`;
+    return `Refund ${formatINR(
+      refundAmount - cancelFee,
+    )} - a ${CANCELLATION_FEE_PCT}% cancellation fee of ${formatINR(
+      cancelFee,
+    )} (GST included) is kept`;
+  };
+  const cancelRefund = cancelRefundFor('wallet');
   if (options.length === 1 && options[0] === 'wallet') {
     return (
       <View style={styles.note}>
@@ -100,14 +114,13 @@ export function RefundPicker({
     wallet: cancelRefund
       ? `Added to your wallet ${when}. Spend it on your next order.`
       : `Instant and free - added to your wallet ${when}. Use the full amount on your next order.`,
-    // "The full amount - no refund charge" is not said on a cancel: only the
-    // customer cancels here, and a full refund is only when the boutique or
-    // AllBoutiqs cancels (client corrections Part 2, A11.2).
+    // A cancel: the fee is only on what goes back to the card / UPI.
     original:
       context === 'return'
         ? 'Back to the card, UPI or netbanking you paid with, after the quality check. Banks usually take 5-7 working days.' +
           ' The full amount - no refund charge.'
-        : 'Back to the card, UPI or netbanking you paid with. Banks usually take 5-7 working days.',
+        : 'Back to the card, UPI or netbanking you paid with. Banks usually take 5-7 working days.' +
+          ' Any part you paid from your AllBoutiqs wallet goes back to the wallet in full.',
     bank: `Email us your bank details. We transfer the refund within ${BANK_REFUND_DAYS} working days after the quality check.${chargeText}`,
   };
   const icon = { wallet: Wallet, original: RotateCcw, bank: Landmark };
@@ -133,8 +146,8 @@ export function RefundPicker({
                 <Icon size={15} color={colors.foreground} />
                 <Text style={styles.methodTitle}>{REFUND_METHOD_LABEL[m]}</Text>
               </View>
-              {cancelRefund ? (
-                <Sans style={styles.refundLine}>{cancelRefund}</Sans>
+              {cancelRefundFor(m) ? (
+                <Sans style={styles.refundLine}>{cancelRefundFor(m)}</Sans>
               ) : null}
               <Sans style={styles.small}>{text[m]}</Sans>
             </View>
@@ -205,8 +218,9 @@ export function CancelSheet({
   const chosen = parts
     .filter(p => !p.blocked && picked[p.part.id])
     .map(p => p.part.id);
-  // The refund for what's ticked - no cancellation fee (24 Nov 2026): each
-  // part's items and delivery charge less its coupon share, as the server.
+  // The refund for what's ticked, before any cancellation fee (the picker
+  // shows what each refund method gives back): each part's items and
+  // delivery charge less its coupon share, as the server.
   const selectedRefund = parts
     .filter(p => chosen.includes(p.part.id))
     .reduce((sum, p) => sum + partCancelRefund(p.part, p.items), 0);

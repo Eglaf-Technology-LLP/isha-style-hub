@@ -507,12 +507,27 @@ function PartPapers({
   // note cancels it, and the boutique's GST return needs both (client, 27
   // Nov 2026; website 5b30979). Only one cancelled before invoicing has none.
   const cancelled = part.status === 'cancelled' || part.status === 'qc_failed';
-  const { data: issued } = useIssuedInvoice(part.id, cancelled);
+  // So does a refunded or partly refunded order (a return, or another part
+  // cancelled): the invoice issued when it was paid; nothing if it was
+  // refunded before any invoice (website 315df30, 15 Dec 2026).
+  const refunded =
+    order.payment_status === 'refunded' ||
+    order.payment_status === 'partially_refunded';
+  const { data: issued } = useIssuedInvoice(part.id, cancelled || refunded);
+  const state = invoiceState(
+    order.payment_status,
+    order.payment_method,
+    part.status,
+  );
   const inv = cancelled
     ? issued
       ? 'ready'
       : 'none'
-    : invoiceState(order.payment_status, order.payment_method, part.status);
+    : refunded && state === 'later'
+    ? issued
+      ? 'ready'
+      : 'none'
+    : state;
   return (
     <>
       {inv !== 'none' ? (

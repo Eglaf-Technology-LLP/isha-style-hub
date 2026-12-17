@@ -372,10 +372,25 @@ const FINISHED_STATUSES = ['delivered', 'cancelled', 'returned'];
 export const openParts = (o: Order) =>
   o.shipments.filter(s => !FINISHED_STATUSES.includes(s.status) && !s.inParcel);
 
-// What cancelling one boutique part refunds - the same sum cancel-order-items
-// refunds (supabase/functions/_shared/cancellation.ts): its items and
-// delivery charge, less their share of any coupon. There is no cancellation
-// fee (24 Nov 2026; website src/lib/orderCancel.ts partCancelRefund).
+// A customer's own cancel refunded to the original payment keeps 5% as a
+// cancellation fee, GST included - 95% goes back (website 964895b, client 14
+// Dec 2026, as the FAQ says). To the AllBoutiqs wallet, or cancelled by the
+// boutique or AllBoutiqs: no fee. cancel-order-items charges it; the
+// database issues AllBoutiqs' invoice for it.
+export const CANCELLATION_FEE_PCT = 5;
+
+// The fee on what goes back to the original payment, GST included.
+export function cancellationFeeOn(amount: number): number {
+  return amount > 0
+    ? Math.round(((amount * CANCELLATION_FEE_PCT) / 100) * 100) / 100
+    : 0;
+}
+
+// What cancelling one boutique part refunds before any cancellation fee -
+// the same sum cancel-order-items refunds
+// (supabase/functions/_shared/cancellation.ts): its items and delivery
+// charge, less their share of any coupon (website src/lib/orderCancel.ts
+// partCancelRefund).
 export function partCancelRefund(
   part: { subtotal?: number | null; shipping_cost?: number | null },
   items: { discount_amount?: number | null }[],
@@ -449,7 +464,7 @@ export async function cancelParts(
     wallet > 0 ? ` ${money(wallet)} has been added to your wallet.` : '';
   const chargeNote =
     charge > 0
-      ? ` A refund charge of ${money(charge)} (incl. GST) was deducted.`
+      ? ` A cancellation fee of ${money(charge)} (GST included) was kept.`
       : '';
   if (cancelled.length === 0)
     return {
