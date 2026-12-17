@@ -5,13 +5,14 @@ import type { ListingCells } from "@/lib/listingTemplate";
 // A boutique's products -> rows of the AllBoutiqs listing sheet v12 (the
 // sheet listingSheetV12.ts reads), so the export looks like what the
 // boutique filled in: one row per colour (1, then 1A, 1B... under it), stock
-// per size for Ready to Ship, Size range (+ any stock) for Made to Order, MRP + Discount %,
-// the extra charge for bigger sizes, and the product's details in their own
-// boxes. Boxes the sheet works out itself (HSN, GST, selling price, Status)
-// are left to its formulas.
+// per size for Ready to Ship, Size range for Made to Order (no stock), MRP +
+// Discount %, the extra charge for bigger sizes, and the product's details in
+// their own boxes. Boxes the sheet works out itself (HSN, GST, selling price,
+// Status) are left to its formulas.
 // What a box can't hold (a price per size that isn't one extra charge, a
 // size the sheet has no box for, other product details, review status,
-// photos already on the site) goes in "Note to AllBoutiqs".
+// photos already on the site) goes in "Note to AllBoutiqs" - FINAL v22 has
+// no such box (client, 16 Dec 2026), so there it is left out.
 
 export interface ListingExportVariant {
   sku: string | null;
@@ -77,7 +78,9 @@ export async function readListingLayout(template: Uint8Array): Promise<ListingLa
 
 // The sheet's ▼ list texts.
 const LISTING_TYPE = { mto: "Made to Order", rts: "Ready to Ship" };
-const PHOTOS_SENT = "✓ Sent another way (write how in Note)";
+// The photos are already with AllBoutiqs (v22 has only the folder and the
+// boutique's own Drive).
+const PHOTOS_SENT = "✓ Uploaded in my AllBoutiqs folder";
 const AI_TEXT: Record<string, string> = {
   none: "No AI – real photos only",
   ai_enhanced: "AI only for background / light / crop",
@@ -152,8 +155,10 @@ interface ColourGroup {
 }
 
 // One colour's sizes, stock and price: the base price, and the sizes that
-// cost more as one "Extra charge for sizes" when they can be.
-function priceGroup(group: ColourGroup, fallbackPrice: number) {
+// cost more as one "Extra charge for sizes" when they can be. Ready to Ship
+// (FINAL v22, client 17 Dec 2026): the range may skip a size the product
+// doesn't have (XXL to 4XL without 3XL); Made to Order's range has no gaps.
+function priceGroup(group: ColourGroup, fallbackPrice: number, mto: boolean) {
   const sized = group.variants.map((v) => {
     const raw = optionValue(v.options, /^sizes?$/i);
     return { v, raw, size: raw ? sheetSize(raw) : null, price: rupees(Number(v.price ?? fallbackPrice)) };
@@ -172,7 +177,7 @@ function priceGroup(group: ColourGroup, fallbackPrice: number) {
       diffs.size === 1 &&
       from >= 0 &&
       idx.every((i) => i >= 0) &&
-      new Set(idx).size === to - from + 1 &&
+      (!mto || new Set(idx).size === to - from + 1) &&
       [...groupIdx].every((i) => i < from || i > to || idx.includes(i));
     if (oneCharge) {
       big = { text: from === to ? `${SIZE_ORDER[from]} only` : `${SIZE_ORDER[from]} to ${SIZE_ORDER[to]}`, rs: [...diffs][0] };
@@ -251,7 +256,7 @@ export function listingExportRows(
             ? "Hidden from the store"
             : "";
 
-    const priced = groups.map((g) => priceGroup(g, Number(p.price)));
+    const priced = groups.map((g) => priceGroup(g, Number(p.price), mto));
     const main = priced[0];
 
     groups.forEach((group, gi) => {
@@ -301,11 +306,7 @@ export function listingExportRows(
         if (isMain || sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))) !== sizeRangeText(main.sized.flatMap((s) => (s.size ? [s.size] : [])))) {
           set("sizeRange", sizeRangeText(sized.flatMap((s) => (s.size ? [s.size] : []))));
         }
-        // Pieces already made (client, 11 Dec 2026): only sizes that have some.
-        for (const s of sized) {
-          const n = Math.max(0, Number(s.v.stock ?? 0));
-          if (s.size && n > 0 && sizeCols[s.size]) row[sizeCols[s.size]] = (Number(row[sizeCols[s.size]]) || 0) + n;
-        }
+        // No stock: the size boxes are grey for Made to Order (client, 17 Dec 2026).
       }
 
       // Price: the main row's MRP + Discount %; a colour at another price has its own.
