@@ -626,9 +626,11 @@ export default function ProductDetail() {
         ? `${formatINR(vendorInfo.shipping_flat_rate)} flat rate`
         : "Calculated at checkout";
 
-  // The return line follows the product's Returnable switch; Cash on
-  // Delivery says whether it's available; the country of origin is the
-  // product's own field (client corrections, 15 Nov 2026, 2.4 points 3-4).
+  // The return line follows the product's Returnable switch; the country of
+  // origin is the product's own field (client corrections, 15 Nov 2026, 2.4
+  // points 3-4). Cash on Delivery shows only when it's on (client, 16 Dec
+  // 2026 point 4): no "Cash on Delivery - Not available" box. A size made to
+  // order is online only, which its own note above already says.
   const returnsTitle = isRefundable ? `${returnWindowAdjective(windowHours)} returns` : "Not returnable";
   const returnsText = isRefundable
     ? `Return within ${returnWindowSpan(windowHours)} of delivery`
@@ -643,11 +645,7 @@ export default function ProductDetail() {
       text: returnsText,
       link: { to: LEGAL_PATHS.returns, label: "Return & Refund Policy" },
     },
-    sizeMadeToOrder
-      ? { icon: Banknote, title: "Cash on Delivery", text: "Not available for made-to-order sizes - pay online" }
-      : codAvailable
-        ? { icon: Banknote, title: "Cash on Delivery available", text: "+ COD fee 3% + GST" }
-        : { icon: Banknote, title: "Cash on Delivery", text: "Not available" },
+    ...(codAvailable && !sizeMadeToOrder ? [{ icon: Banknote, title: "Cash on Delivery available", text: "+ COD fee 3% + GST" }] : []),
     { icon: Globe2, title: "Country of origin", text: product.country_of_origin || "India" },
     { icon: ShieldCheck, title: "Quality-checked", text: "Checked by AllBoutiqs before it ships" },
   ];
