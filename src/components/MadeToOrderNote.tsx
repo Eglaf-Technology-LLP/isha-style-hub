@@ -9,7 +9,9 @@ const badge = "mr-1 inline-flex items-center gap-1 bg-gold/15 px-1.5 py-0.5 text
 // fromStock / madeToOrder: the piece is partly in stock - those pieces ship
 // at the normal price and only the rest are made (lib/cartSplit.ts).
 // Customers see the extra days as "estimated" (client, 8 Dec 2026: days
-// shown to customers carry the word "Estimated").
+// shown to customers carry the word "Estimated"). Before the order (cart,
+// checkout) the badge says "Make to order" (user, 17 Dec 2026); order pages
+// keep "Made to order" (MadeToOrderBadge).
 export function MadeToOrderLineNote({
   terms,
   fromStock = 0,
@@ -24,7 +26,7 @@ export function MadeToOrderLineNote({
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
       <span className={badge}>
-        <Scissors className="h-3 w-3" /> Made to order
+        <Scissors className="h-3 w-3" /> Make to order
       </span>
       {fromStock > 0 && madeToOrder
         ? `Only ${fromStock} in stock, so the boutique makes the other ${madeToOrder} for you`
