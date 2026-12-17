@@ -177,7 +177,7 @@ export default function Checkout() {
   const { user, sessionUser, loading: authLoading } = useAuth();
   // Not signed in: no Sign-in page any more (client, 15 Dec 2026, point 1).
   // The shopper checks out as a guest; the placed order goes to the account
-  // with this mobile number (else this email, else a new one), without
+  // with this email (else this mobile number, else a new one), without
   // signing them in (src/lib/guestCheckout.ts).
   const guest = !user;
   const [showSignIn, setShowSignIn] = useState(false);
@@ -882,7 +882,7 @@ export default function Checkout() {
       toast.error("Please enter a valid phone number");
       return false;
     }
-    // Not signed in: the account is found by this mobile number and email,
+    // Not signed in: the account is found by this email and mobile number,
     // so both must be real.
     if (guest) {
       const problem = guestContactProblem(customerInfo.email, customerInfo.phone);
