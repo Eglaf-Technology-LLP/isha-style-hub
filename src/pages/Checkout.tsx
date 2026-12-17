@@ -181,9 +181,10 @@ export default function Checkout() {
   // signing them in (src/lib/guestCheckout.ts).
   const guest = !user;
   const [showSignIn, setShowSignIn] = useState(false);
-  // Cash on Delivery without signing in: off until the client switches it on
-  // (platform_settings.guest_cod_enabled; the database checks it too).
-  const [guestCodEnabled, setGuestCodEnabled] = useState(false);
+  // Cash on Delivery without signing in: on, as for signed-in customers
+  // (17 Dec 2026). Admins can switch it off (platform_settings.
+  // guest_cod_enabled; the database checks it too).
+  const [guestCodEnabled, setGuestCodEnabled] = useState(true);
   useEffect(() => {
     if (!guest) return;
     supabase
@@ -686,8 +687,9 @@ export default function Checkout() {
   const codOffMadeToOrder = [...new Set(items.filter((i) => i.soldOutTerms).map((i) => i.productName))];
   const codOffForOrder =
     codOffVendors.length > 0 || codOffProducts.length > 0 || codOffMadeToOrder.length > 0 || codOffAtPin;
-  // Not signed in: Cash on Delivery needs a one-time code sign-in (unless the
-  // client has switched it on for guests). Shown as a greyed-out option.
+  // Not signed in: Cash on Delivery as for signed-in customers, unless an
+  // admin has switched it off for guests - then it needs a one-time code
+  // sign-in, shown as a greyed-out option.
   const guestCodOff = guest && !guestCodEnabled;
   const codDisabled = codOffForOrder || guestCodOff;
   // A product whose listing has Cash on Delivery off, and a made-to-order
