@@ -383,6 +383,19 @@ function parsePercent(cell: CellValue): Parsed<number> {
 
 const parsedValue = <T,>(p: Parsed<T>): T | null => ("value" in p ? p.value : null);
 
+// Customisation charge %: only the sheet's ▼ list (client, 17 Dec 2026) -
+// any other number, or text, stops the row with this message.
+const PCT_CHOICES = `${CUSTOMISATION_PCTS.slice(0, -1).join(", ")} or ${CUSTOMISATION_PCTS[CUSTOMISATION_PCTS.length - 1]}`;
+function customisationPctOf(cell: CellValue): { value: number | null } | { error: string } {
+  if (!cell.text) return { value: null };
+  const parsed = parsePercent(cell);
+  const value = parsedValue(parsed);
+  if ("error" in parsed || value === null || !(CUSTOMISATION_PCTS as readonly number[]).includes(value)) {
+    return { error: `Customisation charge % "${oneLine(cell.text)}" is not allowed - use only ${PCT_CHOICES} (pick from the ▼ list)` };
+  }
+  return { value };
+}
+
 function sizeIndex(text: string): number {
   const t = text.trim().toUpperCase().replace(/\s+/g, "");
   return SIZE_ORDER.indexOf(t === "2XL" ? "XXL" : t === "XXXL" ? "3XL" : t);
@@ -608,13 +621,22 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
       if (yes === undefined) problem(main, `Customisation must be Yes or empty (found "${customText}")`);
       else customisable = yes;
     }
+    // Customisation charge % on any row of the product: a number not on
+    // the list is stopped, Customisation Yes or not.
+    const pctNotAllowed = new Set<Row>();
+    for (const row of block) {
+      const pct = customisationPctOf(get(row, "customisationPct"));
+      if ("error" in pct) {
+        pctNotAllowed.add(row);
+        problem(row, pct.error);
+      }
+    }
     if (customisable) {
-      const pct = parsePercent(get(main, "customisationPct"));
-      const pctValue = parsedValue(pct);
-      if ("error" in pct || pctValue === null) problem(main, "Customisation charge % is empty (Customisation is Yes)");
-      else if (!(CUSTOMISATION_PCTS as readonly number[]).includes(pctValue)) {
-        problem(main, `Customisation charge % must be ${CUSTOMISATION_PCTS.join(", ")} (found "${txt(main, "customisationPct")}") - or leave Customisation empty`);
-      } else customisationPct = pctValue;
+      const pct = customisationPctOf(get(main, "customisationPct"));
+      if ("value" in pct) {
+        if (pct.value === null) problem(main, "Customisation charge % is empty (Customisation is Yes)");
+        else customisationPct = pct.value;
+      }
       const extra = parseNumber(get(main, "customisationDays"));
       const extraValue = parsedValue(extra);
       if ("error" in extra || extraValue === null) problem(main, "Customisation extra days is empty (Customisation is Yes)");
@@ -735,6 +757,7 @@ export function parseListingV12(workbook: WorkBook, ctx: ListingV12Context): Lis
         else if (rowAi.value === "fully_ai") problem(row, AI_MADE_ROW);
         for (const col of PRODUCT_LEVEL) {
           if (READY_TO_SHIP_ONLY.has(col) && listingType !== "rts") continue;
+          if (col === "customisationPct" && pctNotAllowed.has(row)) continue; // its own message above
           if (col === "ai" && "value" in rowAi && rowAi.value === "fully_ai") continue;
           const mine = txt(row, col);
           if (mine && mine.toLowerCase() !== mainEffective(col).toLowerCase()) {
