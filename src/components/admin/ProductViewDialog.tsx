@@ -11,13 +11,25 @@ import { readSetup } from "@/lib/customisation";
 import { readSoldOutSetup, soldOutChargeLabel, soldOutTermsFor } from "@/lib/soldOutMadeToOrder";
 import { formatDateTime } from "@/lib/dates";
 import { formatINR } from "@/lib/format";
+import { gstRateForInclusive, gstRateForValue, type GstRule } from "@/lib/gst";
+import { describeGst } from "@/hooks/useHsnCodes";
 
 // Columns the shared Product type leaves out but "*" brings back.
 type ViewedProduct = Product & { low_stock_threshold?: number | null; tags?: string[] | null };
 
 interface CategoryInfo {
   name: string;
-  hsn_codes: { code: string; gst_rate: number } | null;
+  hsn_codes: ({ code: string } & GstRule) | null;
+}
+
+// The GST rate(s) this product is priced at. An apparel HSN has a price band
+// (5% up to Rs 2,500, 18% above), so the rate comes from each piece's value,
+// as in the product form - not the HSN's base rate.
+function gstRatesFor(p: ViewedProduct, rule: GstRule): number[] {
+  const rates = p.variants.length
+    ? p.variants.map((v) => gstRateForValue(rule, Number(v.product_value) || 0))
+    : [p.product_value != null ? gstRateForValue(rule, Number(p.product_value)) : gstRateForInclusive(rule, Number(p.price) || 0)];
+  return [...new Set(rates)].sort((a, b) => a - b);
 }
 
 interface Props {
@@ -61,7 +73,7 @@ export function ProductViewDialog({ productId, vendorName, onOpenChange }: Props
         if (p.category_id) {
           const { data } = await supabase
             .from("categories")
-            .select("name, hsn_codes(code, gst_rate)")
+            .select("name, hsn_codes(code, gst_rate, price_limit, gst_rate_above_limit)")
             .eq("id", p.category_id)
             .maybeSingle();
           cat = (data as unknown as CategoryInfo) ?? null;
@@ -84,6 +96,9 @@ export function ProductViewDialog({ productId, vendorName, onOpenChange }: Props
   const soldOut = readSoldOutSetup(p);
   const soldOutTerms = p ? soldOutTermsFor(soldOut, Number(p.price) || 0) : null;
   const custom = readSetup(p);
+  const hsn = category?.hsn_codes ?? null;
+  const gstRates = p && hsn ? gstRatesFor(p, hsn) : [];
+  const hasBand = !!hsn && hsn.price_limit != null && hsn.gst_rate_above_limit != null;
   const variantStock = p?.variants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0) ?? 0;
   const dims = p && [p.length_cm, p.breadth_cm, p.height_cm].some((d) => d != null)
     ? `${p.length_cm ?? "?"} × ${p.breadth_cm ?? "?"} × ${p.height_cm ?? "?"} cm`
@@ -165,7 +180,17 @@ export function ProductViewDialog({ productId, vendorName, onOpenChange }: Props
                   <Field label="Category" value={category?.name ?? (p.category_id ? "—" : "None")} />
                   <Field
                     label="HSN / GST"
-                    value={category?.hsn_codes ? `${category.hsn_codes.code} · ${category.hsn_codes.gst_rate}%` : null}
+                    value={
+                      hsn ? (
+                        <>
+                          {hsn.code} · {gstRates.map((r) => `${r}%`).join(" / ")}
+                          {gstRates.length > 1 && " (by variant)"}
+                          {hasBand && (
+                            <span className="block text-xs font-normal text-muted-foreground">{describeGst(hsn)}</span>
+                          )}
+                        </>
+                      ) : null
+                    }
                   />
                   <Field label="SKU" value={p.sku ? <span className="font-mono">{p.sku}</span> : null} />
                   <Field label="AI declaration" value={aiContentLabel(p.ai_content_status)} />
