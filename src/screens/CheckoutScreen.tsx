@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   CreditCard,
+  LogIn,
   Tag,
   Truck,
   Wallet as WalletIcon,
@@ -28,8 +29,10 @@ import {
 import { CustomisationDetails } from '@/components/Customiser';
 import {
   DeliverTo,
+  GuestDeliverTo,
   useDeliverTo,
   useDeliveryAddress,
+  useGuestAddress,
 } from '@/components/DeliverTo';
 import { MadeToOrderLineNote } from '@/components/MadeToOrderNote';
 import { Button, Eyebrow, Placeholder, Sans, Touch } from '@/components/ui';
@@ -61,6 +64,13 @@ import { customisationPrice } from '@/lib/customisation';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
 import { useCategoryGstRules } from '@/lib/gst';
+import {
+  checkoutSession,
+  endGuestSession,
+  guestContactProblem,
+  keepGuestPlaced,
+  useGuestCheckout,
+} from '@/lib/guestCheckout';
 import { tap } from '@/lib/haptics';
 import { goodsSplitRows, splitGoods } from '@/lib/orderAmounts';
 import { useReturnWindowHours } from '@/lib/settings';
@@ -94,7 +104,17 @@ export default function CheckoutScreen() {
     [buyNowMode, buyNowItems, cartItems],
   );
   const user = useSession(st => st.user);
-  const { address } = useDeliveryAddress();
+  // Not signed in: checkout without signing in, where the server takes it
+  // (website, client 15 Dec 2026 point 1; src/lib/guestCheckout.ts). The
+  // placed order goes to the account with this email (else this mobile
+  // number, else a new one), without signing the shopper in. No saved
+  // addresses and no wallet; the address is typed here.
+  const guest = !user;
+  const guestUserId = useSession(st => st.guestUserId);
+  const { data: guestCheckout } = useGuestCheckout();
+  const { address: savedAddress } = useDeliveryAddress();
+  const guestAddress = useGuestAddress(st => st.address);
+  const address = guest ? guestAddress : savedAddress;
   const openDeliver = useDeliverTo(st => st.open);
   // Locked until the delivery address line 1 is long enough for the courier
   // (an address saved before the rule can be shorter).
@@ -189,11 +209,16 @@ export default function CheckoutScreen() {
   const codOffMadeToOrder = [
     ...new Set(items.filter(i => i.soldOutTerms).map(i => i.productName)),
   ];
-  const codDisabled =
+  const codOffForOrder =
     codOffVendors.length > 0 ||
     codOffProducts.length > 0 ||
     codOffMadeToOrder.length > 0 ||
     cod.status === 'unavailable';
+  // Not signed in: Cash on Delivery as for signed-in customers, unless an
+  // admin has switched it off for guests - then it needs a one-time code
+  // sign-in, shown as a greyed-out option (website ef87773).
+  const guestCodOff = guest && !guestCheckout?.codEnabled;
+  const codDisabled = codOffForOrder || guestCodOff;
   // A product whose listing has Cash on Delivery off, and a made-to-order
   // piece, get no line of their own (client, 7 Dec 2026; website 689763e,
   // 35a928c): the option just isn't there. Only when online payment is out
@@ -206,6 +231,12 @@ export default function CheckoutScreen() {
       `${codOffVendors.map(g => g.vendorName ?? 'A boutique').join(', ')} ${
         codOffVendors.length > 1 ? "don't" : "doesn't"
       } offer Cash on Delivery`,
+    // Only when online payment is out too (otherwise the greyed-out option
+    // says it).
+    guestCodOff &&
+      !codOffForOrder &&
+      onlineUnavailable &&
+      'Cash on Delivery needs you to sign in with a one-time code',
   ].filter(Boolean);
   const codReason = !codDisabled
     ? null
@@ -272,12 +303,21 @@ export default function CheckoutScreen() {
   }, [pin, itemsKey]);
 
   // ---- an online payment left open last time ----
+  // A guest's checkout session stays on the phone while it pays, so this
+  // works for them too.
+  const buyerId = user?.id ?? guestUserId;
   useEffect(() => {
-    if (!user) return;
-    checkPending(user.id).then(r => {
+    // Not while placing: a guest session made on Pay is this payment's own.
+    if (!buyerId || placing) return;
+    checkPending(buyerId).then(r => {
       if (!r) return;
       if (r.status === 'paid')
-        finish(r.orderId, 'Payment successful!', r.buyNow);
+        finish(
+          r.orderId,
+          'Payment successful!',
+          r.buyNow,
+          user ? undefined : { email: r.email, phone: r.phone },
+        );
       else if (r.status === 'processing')
         toast(
           "Your bank is still confirming the last payment. If it goes through, we'll place the order and email you.",
@@ -290,9 +330,27 @@ export default function CheckoutScreen() {
       else toast(PAYMENT_NOT_COMPLETED, { important: true });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [buyerId]);
 
-  const finish = (orderId: string, message: string, wasBuyNow = buyNowMode) => {
+  // Leaving checkout ends a guest session that has no order to hand over
+  // and no payment open (website GuestSessionCleanup).
+  useEffect(
+    () => () => {
+      endGuestSession().catch(() => undefined);
+    },
+    [],
+  );
+
+  // guestContact: placed without signing in - what the order was placed
+  // with, for the order-placed screen (and the guest session is kept until
+  // the order is handed to the account).
+  const finish = (
+    orderId: string,
+    message: string,
+    wasBuyNow = buyNowMode,
+    guestContact?: { email: string; phone: string },
+  ) => {
+    if (guestContact) keepGuestPlaced({ orderId, ...guestContact });
     if (wasBuyNow) clearBuyNow([]);
     else clearCart();
     qc.invalidateQueries({ queryKey: ['orders'] });
@@ -315,19 +373,37 @@ export default function CheckoutScreen() {
   };
 
   const place = async () => {
-    if (!user) return go('/signin');
+    // A server that doesn't take orders without sign-in: sign in first.
+    if (guest && !guestCheckout?.available) return go('/signin');
     if (hasStockProblem) return toast(SOLD_OUT_IN_ORDER, { important: true });
-    if (!address)
-      return toast('Please add a delivery address', { important: true });
+    if (!address) {
+      toast('Please add a delivery address', { important: true });
+      return guest ? openDeliver('add') : undefined;
+    }
     if (line1Locked) {
       toast(ADDRESS_LINE1_LOCKED, { important: true });
       return openDeliver('edit');
     }
-    const mail = email.trim();
+    // Signed in after typing nothing here: the account's email.
+    const mail = (user?.email || email).trim();
     if (!mail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))
       return toast('Please enter a valid email for your order updates', {
         important: true,
       });
+    // Not signed in: the account is found by this email and mobile number,
+    // so both must be real.
+    if (guest) {
+      const problem = guestContactProblem(mail, address.phone);
+      if (problem) {
+        toast(problem, { important: true });
+        return problem.includes('mobile') ? openDeliver('edit') : undefined;
+      }
+      if (method === 'cod' && !paidByWallet && guestCodOff)
+        return toast(
+          'Please sign in with a one-time code to pay by Cash on Delivery, or pay online.',
+          { important: true },
+        );
+    }
     if (method === 'cod' && !paidByWallet && cod.status !== 'ready')
       return toast(
         cod.status === 'loading'
@@ -337,6 +413,21 @@ export default function CheckoutScreen() {
       );
     tap();
     setPlacing(true);
+    // Signed in: their account. Not signed in: a guest checkout session for
+    // this order (made now, or kept from a try a moment ago).
+    const buyer = user
+      ? { userId: user.id, error: null }
+      : await checkoutSession();
+    if (!buyer.userId) {
+      setPlacing(false);
+      return toast(
+        buyer.error ?? "Couldn't start the checkout. Please try again.",
+        { important: true },
+      );
+    }
+    const guestContact = guest
+      ? { email: mail, phone: address.phone }
+      : undefined;
     const r = await placeOrder({
       items,
       address,
@@ -359,20 +450,25 @@ export default function CheckoutScreen() {
         [...(data?.products.entries() ?? [])].map(([id, p]) => [id, p]),
       ),
       codAvailable: !codDisabled,
+      buyerId: buyer.userId,
+      guest,
     });
     if (r.kind === 'error') {
       setPlacing(false);
       return toast(r.message, { important: true });
     }
-    if (r.kind === 'placed') return finish(r.orderId, r.message);
+    if (r.kind === 'placed')
+      return finish(r.orderId, r.message, buyNowMode, guestContact);
     const outcome = await payOnline(
       r.orderId,
       r.razorpay,
       { name: address.full_name, email: mail, contact: address.phone },
       buyNowMode,
+      buyer.userId,
     );
     setPlacing(false);
-    if (outcome === 'paid') return finish(r.orderId, 'Payment successful!');
+    if (outcome === 'paid')
+      return finish(r.orderId, 'Payment successful!', buyNowMode, guestContact);
     if (outcome === 'processing')
       return toast(
         "Your payment is still being confirmed by your bank. We'll place the order as soon as it goes through.",
@@ -462,7 +558,28 @@ export default function CheckoutScreen() {
         contentContainerStyle={{ paddingBottom: 160 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
       >
-        <DeliverTo />
+        {guest ? (
+          <View style={[styles.block, styles.signInRow]}>
+            <LogIn size={16} color={colors.gold} strokeWidth={1.5} />
+            <Text style={styles.signInText}>
+              Have an account?{' '}
+              <Text
+                style={styles.signInLink}
+                onPress={() => go('/signin')}
+                accessibilityRole="link"
+              >
+                Sign in
+              </Text>
+              <Text style={styles.muted}>
+                {' '}
+                for your saved addresses and wallet. Or just fill in your
+                details below.
+              </Text>
+            </Text>
+          </View>
+        ) : null}
+
+        {guest ? <GuestDeliverTo /> : <DeliverTo />}
 
         {!user?.email ? (
           <View style={styles.block}>
@@ -683,6 +800,29 @@ export default function CheckoutScreen() {
               }
             />
           ) : null}
+          {/* Not signed in, Cash on Delivery switched off for guests: shown
+              greyed out, with the way to it (website ef87773). */}
+          {guestCodOff && !codOffForOrder && !onlineUnavailable ? (
+            <PayOption
+              on={false}
+              disabled
+              onPress={() => undefined}
+              icon={
+                <Truck size={18} color={colors.foreground} strokeWidth={1.6} />
+              }
+              title="Cash on Delivery"
+              note="Sign in with a one-time code to pay by Cash on Delivery."
+              extra={
+                <Touch
+                  hitSlop={8}
+                  onPress={() => go('/signin')}
+                  accessibilityRole="link"
+                >
+                  <Text style={styles.signInLink}>Sign in</Text>
+                </Touch>
+              }
+            />
+          ) : null}
           {codReason ? (
             <Sans style={styles.small}>
               {codReason}
@@ -826,6 +966,7 @@ function PayOption({
   icon,
   title,
   note,
+  extra,
 }: {
   on: boolean;
   disabled?: boolean;
@@ -833,27 +974,28 @@ function PayOption({
   icon: React.ReactNode;
   title: string;
   note: string;
+  // At the end of the row, not greyed out with it (a "Sign in" link).
+  extra?: React.ReactNode;
 }) {
   return (
     <Touch
       disabled={disabled}
       onPress={onPress}
-      style={[
-        styles.pay,
-        on && !disabled && styles.payOn,
-        disabled && styles.dim,
-      ]}
+      style={[styles.pay, on && !disabled && styles.payOn]}
       accessibilityRole="radio"
       accessibilityState={{ checked: on, disabled: !!disabled }}
     >
-      <View style={[styles.radio, on && !disabled && styles.radioOn]}>
-        {on && !disabled ? <View style={styles.radioDot} /> : null}
+      <View style={[styles.payInner, disabled && styles.dim]}>
+        <View style={[styles.radio, on && !disabled && styles.radioOn]}>
+          {on && !disabled ? <View style={styles.radioDot} /> : null}
+        </View>
+        {icon}
+        <View style={styles.flex1}>
+          <Text style={styles.payTitle}>{title}</Text>
+          <Sans style={styles.small}>{note}</Sans>
+        </View>
       </View>
-      {icon}
-      <View style={styles.flex1}>
-        <Text style={styles.payTitle}>{title}</Text>
-        <Sans style={styles.small}>{note}</Sans>
-      </View>
+      {extra}
     </Touch>
   );
 }
@@ -1002,6 +1144,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   walletRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  signInRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  signInText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.foreground,
+  },
+  signInLink: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  muted: { color: colors.mutedForeground },
   walletText: {
     flex: 1,
     fontFamily: fonts.sansMedium,
@@ -1027,6 +1184,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   payOn: { borderColor: colors.primary, backgroundColor: colors.accent },
+  payInner: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   dim: { opacity: 0.5 },
   payTitle: {
     fontFamily: fonts.sansMedium,

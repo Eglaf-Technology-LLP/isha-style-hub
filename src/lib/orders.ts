@@ -128,113 +128,126 @@ export function useMyOrders() {
   return useQuery({
     queryKey: ['orders', userId],
     enabled: !!userId,
-    queryFn: async (): Promise<Order[]> => {
-      const { data: orders, error } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('user_id', userId!)
-        .or('payment_method.eq.cod,payment_status.in.(paid,refunded)')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const ids = (orders ?? []).map(o => o.id as string);
-      if (!ids.length) return [];
-      const [{ data: items }, { data: vos }] = await Promise.all([
-        supabase.from('order_items').select('*').in('order_id', ids),
-        supabase
-          .from('vendor_orders')
-          // confirmed_at / out_for_delivery_at: migration 20261124110000.
-          .select(
-            `id, order_id, status, updated_at, delivered_at, tracking_number, carrier, dispatch_id, return_window_ends_on, return_window_ends_at, subtotal, shipping_cost, arrived_at_warehouse_at, confirmed_at, out_for_delivery_at, shipments(${COURIER_FIELDS}, shipment_type, return_request_id)`,
-          )
-          .in('order_id', ids),
-      ]);
-      // Warehouse route: the warehouse's own parcels to the customer.
-      const warehouseIds = (orders ?? [])
-        .filter((o: any) => o.fulfilment_route === 'warehouse')
-        .map((o: any) => o.id as string);
-      const { data: parcels } = warehouseIds.length
-        ? await supabase
-            .from('shipments')
-            .select(`dispatch_id, ${COURIER_FIELDS}`)
-            .in('order_id', warehouseIds)
-            .eq('shipment_type', 'warehouse_to_customer')
-            .neq('status', 'cancelled')
-            .order('created_at', { ascending: true })
-        : { data: [] as any[] };
-      const parcelByDispatch = new Map<string, CourierShipment>();
-      for (const x of (parcels ?? []) as any[])
-        if (x.dispatch_id && !parcelByDispatch.has(x.dispatch_id))
-          parcelByDispatch.set(x.dispatch_id, courier(x));
-      // A boutique can switch returns off for its whole store.
-      const vendorIds = [
-        ...new Set((items ?? []).map((i: any) => i.vendor_id).filter(Boolean)),
-      ];
-      const { data: vendors } = vendorIds.length
-        ? await supabase
-            .from('vendors')
-            .select('id, returns_enabled')
-            .in('id', vendorIds)
-        : { data: [] as any[] };
-      const returnsOn = new Map(
-        (vendors ?? []).map((v: any) => [v.id, v.returns_enabled !== false]),
-      );
-      // A photo for each line: the variant's own, else the product's first.
-      const productIds = [
-        ...new Set((items ?? []).map(i => i.product_id as string)),
-      ];
-      const { data: products } = productIds.length
-        ? await supabase
-            .from('products')
-            .select('id, images, category_id, product_variants(id, image_url)')
-            .in('id', productIds)
-        : { data: [] as any[] };
-      const productById = new Map(
-        (products ?? []).map((p: any) => [p.id as string, p]),
-      );
-      const photo = (productId: string, variantId: string | null) => {
-        const p = productById.get(productId) as any;
-        const v = p?.product_variants?.find((x: any) => x.id === variantId);
-        return (
-          (v?.image_url as string | null) ||
-          (p?.images?.[0] as string | undefined) ||
-          null
-        );
-      };
-      return (orders ?? []).map((o: any) => ({
-        ...o,
-        items: (items ?? [])
-          .filter((i: any) => i.order_id === o.id)
-          .map((i: any) => ({
-            ...i,
-            image: photo(i.product_id, i.variant_id),
-            // Unknown (undefined) when the product can't be read any more.
-            category_id: productById.has(i.product_id)
-              ? (productById.get(i.product_id) as any).category_id ?? null
-              : undefined,
-            is_returnable:
-              !!i.is_returnable &&
-              (i.vendor_id ? returnsOn.get(i.vendor_id) !== false : true),
-          })),
-        shipments: (vos ?? [])
-          .filter((v: any) => v.order_id === o.id)
-          .map((v: any) => {
-            const { shipments, ...part } = v;
-            const forward = (shipments ?? []).find(
-              (x: any) => x.shipment_type === 'forward',
-            );
-            const parcel = v.dispatch_id
-              ? parcelByDispatch.get(v.dispatch_id) ?? null
-              : null;
-            return {
-              ...part,
-              inParcel: !!parcel,
-              forward: forward ? courier(forward) : null,
-              parcel,
-            };
-          }),
-      }));
-    },
+    queryFn: () => loadOrders({ userId: userId! }),
   });
+}
+
+// A placed order read with a checkout-without-sign-in session, before it is
+// handed to the shopper's account (the guest's order-placed screen). null
+// when it can't be read (already handed over) or isn't placed.
+export const loadPlacedOrder = async (orderId: string) =>
+  (await loadOrders({ orderId }))[0] ?? null;
+
+// Placed orders (Cash on Delivery, or paid), newest first, with their
+// lines, boutique parts and courier steps.
+async function loadOrders(
+  by: { userId: string } | { orderId: string },
+): Promise<Order[]> {
+  const all = supabase.from('orders').select('*');
+  const { data: orders, error } = await ('userId' in by
+    ? all.eq('user_id', by.userId)
+    : all.eq('id', by.orderId)
+  )
+    .or('payment_method.eq.cod,payment_status.in.(paid,refunded)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  const ids = (orders ?? []).map(o => o.id as string);
+  if (!ids.length) return [];
+  const [{ data: items }, { data: vos }] = await Promise.all([
+    supabase.from('order_items').select('*').in('order_id', ids),
+    supabase
+      .from('vendor_orders')
+      // confirmed_at / out_for_delivery_at: migration 20261124110000.
+      .select(
+        `id, order_id, status, updated_at, delivered_at, tracking_number, carrier, dispatch_id, return_window_ends_on, return_window_ends_at, subtotal, shipping_cost, arrived_at_warehouse_at, confirmed_at, out_for_delivery_at, shipments(${COURIER_FIELDS}, shipment_type, return_request_id)`,
+      )
+      .in('order_id', ids),
+  ]);
+  // Warehouse route: the warehouse's own parcels to the customer.
+  const warehouseIds = (orders ?? [])
+    .filter((o: any) => o.fulfilment_route === 'warehouse')
+    .map((o: any) => o.id as string);
+  const { data: parcels } = warehouseIds.length
+    ? await supabase
+        .from('shipments')
+        .select(`dispatch_id, ${COURIER_FIELDS}`)
+        .in('order_id', warehouseIds)
+        .eq('shipment_type', 'warehouse_to_customer')
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: true })
+    : { data: [] as any[] };
+  const parcelByDispatch = new Map<string, CourierShipment>();
+  for (const x of (parcels ?? []) as any[])
+    if (x.dispatch_id && !parcelByDispatch.has(x.dispatch_id))
+      parcelByDispatch.set(x.dispatch_id, courier(x));
+  // A boutique can switch returns off for its whole store.
+  const vendorIds = [
+    ...new Set((items ?? []).map((i: any) => i.vendor_id).filter(Boolean)),
+  ];
+  const { data: vendors } = vendorIds.length
+    ? await supabase
+        .from('vendors')
+        .select('id, returns_enabled')
+        .in('id', vendorIds)
+    : { data: [] as any[] };
+  const returnsOn = new Map(
+    (vendors ?? []).map((v: any) => [v.id, v.returns_enabled !== false]),
+  );
+  // A photo for each line: the variant's own, else the product's first.
+  const productIds = [
+    ...new Set((items ?? []).map(i => i.product_id as string)),
+  ];
+  const { data: products } = productIds.length
+    ? await supabase
+        .from('products')
+        .select('id, images, category_id, product_variants(id, image_url)')
+        .in('id', productIds)
+    : { data: [] as any[] };
+  const productById = new Map(
+    (products ?? []).map((p: any) => [p.id as string, p]),
+  );
+  const photo = (productId: string, variantId: string | null) => {
+    const p = productById.get(productId) as any;
+    const v = p?.product_variants?.find((x: any) => x.id === variantId);
+    return (
+      (v?.image_url as string | null) ||
+      (p?.images?.[0] as string | undefined) ||
+      null
+    );
+  };
+  return (orders ?? []).map((o: any) => ({
+    ...o,
+    items: (items ?? [])
+      .filter((i: any) => i.order_id === o.id)
+      .map((i: any) => ({
+        ...i,
+        image: photo(i.product_id, i.variant_id),
+        // Unknown (undefined) when the product can't be read any more.
+        category_id: productById.has(i.product_id)
+          ? (productById.get(i.product_id) as any).category_id ?? null
+          : undefined,
+        is_returnable:
+          !!i.is_returnable &&
+          (i.vendor_id ? returnsOn.get(i.vendor_id) !== false : true),
+      })),
+    shipments: (vos ?? [])
+      .filter((v: any) => v.order_id === o.id)
+      .map((v: any) => {
+        const { shipments, ...part } = v;
+        const forward = (shipments ?? []).find(
+          (x: any) => x.shipment_type === 'forward',
+        );
+        const parcel = v.dispatch_id
+          ? parcelByDispatch.get(v.dispatch_id) ?? null
+          : null;
+        return {
+          ...part,
+          inParcel: !!parcel,
+          forward: forward ? courier(forward) : null,
+          parcel,
+        };
+      }),
+  }));
 }
 
 // ---------- customer-facing status (src/lib/orderStatus.ts) ----------

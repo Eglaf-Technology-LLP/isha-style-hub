@@ -1,4 +1,5 @@
 import { useIsFocused } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
 import { useGo } from '@/navigation';
@@ -25,6 +26,7 @@ import {
   DeliverTo,
   useDeliverTo,
   useDeliveryAddress,
+  useGuestAddress,
 } from '@/components/DeliverTo';
 import {
   lineAsSize,
@@ -46,6 +48,7 @@ import {
 import { cartDeliveryDate } from '@/lib/checkout';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
+import { guestCheckoutQuery, useGuestCheckout } from '@/lib/guestCheckout';
 import {
   NO_SOLD_OUT_SETUP,
   soldOutTermsFor,
@@ -152,10 +155,22 @@ export default function Bag() {
   const signedIn = useSession(st => st.status === 'signed-in');
   const { address, loading: addressLoading } = useDeliveryAddress();
   const openDeliver = useDeliverTo(st => st.open);
-  // Signed out: sign in first. No address: add one right here. Then checkout.
-  const checkout = () => {
+  const qc = useQueryClient();
+  // Checkout without signing in, where the server takes it (website, client
+  // 15 Dec 2026 point 1).
+  const { data: guestCheckout } = useGuestCheckout();
+  const guestAddress = useGuestAddress(st => st.address);
+  // Signed out: checkout without signing in (the address is typed there),
+  // or sign in first on a server without it. Signed in with no address:
+  // add one right here. Then checkout.
+  const checkout = async () => {
     if (hasStockProblem) return;
-    if (!signedIn) return go('/signin');
+    if (!signedIn) {
+      const support =
+        guestCheckout ??
+        (await qc.fetchQuery(guestCheckoutQuery).catch(() => null));
+      return go(support?.available ? '/checkout' : '/signin');
+    }
     if (!address && !addressLoading) return openDeliver('add');
     go('/checkout');
   };
@@ -200,13 +215,19 @@ export default function Bag() {
                     onPress={() => go('/signin')}
                   >
                     <Text style={styles.signinText}>
-                      Sign in to choose where it's delivered
+                      {guestCheckout?.available
+                        ? 'Have an account? Sign in for your saved addresses'
+                        : "Sign in to choose where it's delivered"}
                     </Text>
                   </Touch>
                 )}
                 <DeliveryDate
                   items={items}
-                  pincode={signedIn ? address?.pincode ?? null : null}
+                  pincode={
+                    signedIn
+                      ? address?.pincode ?? null
+                      : guestAddress?.pincode ?? null
+                  }
                 />
               </>
             }

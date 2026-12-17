@@ -138,14 +138,18 @@ export default function AddressesScreen() {
 
 // Add / edit form. A full PIN code fills city and state (India Post), never
 // overwriting what the customer typed themselves.
+// guest: checkout without signing in - the address for this order only
+// (no label, no default, nothing saved here).
 export function AddressSheet({
   editing,
   onClose,
   onSave,
+  guest = false,
 }: {
   editing: Address | 'new' | null;
   onClose: () => void;
   onSave: (form: AddressForm, id?: string) => Promise<string | null>;
+  guest?: boolean;
 }) {
   const [f, setF] = useState<AddressForm>(emptyAddress());
   const [error, setError] = useState<string | null>(null);
@@ -230,14 +234,20 @@ export function AddressSheet({
   return (
     <Sheet
       visible={editing !== null}
-      title={editing === 'new' ? 'Add address' : 'Edit address'}
+      title={
+        guest
+          ? 'Delivery address'
+          : editing === 'new'
+          ? 'Add address'
+          : 'Edit address'
+      }
       onClose={onClose}
       scroll
       footer={
         <View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button
-            label={busy ? 'Saving...' : 'Save address'}
+            label={busy ? 'Saving...' : guest ? 'Deliver here' : 'Save address'}
             onPress={submit}
             // Locked until address line 1 is long enough for the courier.
             disabled={busy || !line1Ok}
@@ -249,12 +259,14 @@ export function AddressSheet({
         </View>
       }
     >
-      <Field
-        label="Address label (e.g. Home, Office)"
-        value={f.label}
-        onChangeText={t => set({ label: t })}
-        placeholder="Home"
-      />
+      {!guest ? (
+        <Field
+          label="Address label (e.g. Home, Office)"
+          value={f.label}
+          onChangeText={t => set({ label: t })}
+          placeholder="Home"
+        />
+      ) : null}
       <Field
         label="Full name"
         required
@@ -301,19 +313,25 @@ export function AddressSheet({
         onChangeText={t => set({ city: t })}
       />
       <StatePicker value={f.state} onChange={s => set({ state: s })} />
-      <Touch
-        style={styles.defaultRow}
-        onPress={() => set({ is_default: !f.is_default })}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: f.is_default }}
-      >
-        <View style={[styles.box, f.is_default && styles.boxOn]}>
-          {f.is_default ? (
-            <Check size={13} color={colors.primaryForeground} strokeWidth={3} />
-          ) : null}
-        </View>
-        <Text style={styles.defaultText}>Set as default address</Text>
-      </Touch>
+      {!guest ? (
+        <Touch
+          style={styles.defaultRow}
+          onPress={() => set({ is_default: !f.is_default })}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: f.is_default }}
+        >
+          <View style={[styles.box, f.is_default && styles.boxOn]}>
+            {f.is_default ? (
+              <Check
+                size={13}
+                color={colors.primaryForeground}
+                strokeWidth={3}
+              />
+            ) : null}
+          </View>
+          <Text style={styles.defaultText}>Set as default address</Text>
+        </Touch>
+      ) : null}
     </Sheet>
   );
 }

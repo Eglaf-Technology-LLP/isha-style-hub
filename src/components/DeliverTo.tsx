@@ -171,6 +171,80 @@ export function DeliverTo() {
   );
 }
 
+// Not signed in (checkout without signing in, src/lib/guestCheckout.ts):
+// the delivery address is typed at checkout for this order and kept on the
+// phone only while the app is open. Nothing is saved to an account here;
+// once the order is placed the server saves it on the shopper's account.
+interface GuestAddressState {
+  address: Address | null;
+  set: (address: Address | null) => void;
+}
+
+export const useGuestAddress = create<GuestAddressState>(set => ({
+  address: null,
+  set: address => set({ address }),
+}));
+
+export function GuestDeliverTo() {
+  const address = useGuestAddress(st => st.address);
+  const setAddress = useGuestAddress(st => st.set);
+  const { sheet, open } = useDeliverTo();
+
+  return (
+    <View style={styles.wrap}>
+      <Touch
+        style={styles.row}
+        onPress={() => open(address ? 'edit' : 'add')}
+        accessibilityRole="button"
+        accessibilityLabel={
+          address
+            ? `Deliver to ${address.full_name}, ${address.pincode}. Change`
+            : 'Add a delivery address'
+        }
+      >
+        <MapPin size={18} color={colors.primary} strokeWidth={1.6} />
+        <View style={styles.flex}>
+          {address ? (
+            <>
+              <Text style={styles.to} numberOfLines={1}>
+                Deliver to:{' '}
+                <Text style={styles.strong}>
+                  {address.full_name}, {address.pincode}
+                </Text>
+              </Text>
+              <Sans style={styles.line} numberOfLines={1}>
+                {[address.address_line_1, address.address_line_2, address.city]
+                  .filter(Boolean)
+                  .join(', ')}
+              </Sans>
+              <Sans style={styles.line}>{address.phone}</Sans>
+            </>
+          ) : (
+            <Text style={styles.selectText}>Add a delivery address</Text>
+          )}
+        </View>
+        <ChevronDown size={18} color={colors.primary} />
+      </Touch>
+
+      <AddressSheet
+        guest
+        editing={
+          sheet === 'add' || (sheet === 'edit' && !address)
+            ? 'new'
+            : sheet === 'edit' && address
+            ? address
+            : null
+        }
+        onClose={() => open(null)}
+        onSave={async form => {
+          setAddress({ ...form, id: 'guest', label: '', is_default: false });
+          return null;
+        }}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   wrap: { backgroundColor: colors.ivory, marginBottom: 8 },

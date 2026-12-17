@@ -1,13 +1,13 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import RazorpayCheckout from 'react-native-razorpay';
 import { create } from 'zustand';
 import { CONFIG } from '@/config';
 import { Address, normalizeState } from './account';
-import { useSession } from './auth';
+import { LEGAL_UPDATED } from './auth';
 import { formatINR } from './format';
 import { customisationForOrder } from './customisation';
 import { orderNumber } from './orders';
+import { clearPending, readPending, savePending } from './pendingPayment';
 import { stockLinesFirst } from './cartSplit';
 import { CartItem, cartLineKey } from './stores';
 import { supabase } from './supabase';
@@ -471,6 +471,10 @@ export interface PlaceInput {
   >;
   // Cash on Delivery can be chosen for this bag (for the wording only).
   codAvailable: boolean;
+  // Who buys: the signed-in account, or a checkout-without-sign-in (guest)
+  // session made for this order (src/lib/guestCheckout.ts).
+  buyerId: string;
+  guest: boolean;
 }
 
 export type PlaceResult =
@@ -515,10 +519,7 @@ const uuid = () =>
   });
 
 export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
-  const user = useSession.getState().user;
-  if (!user)
-    return { kind: 'error', message: 'Please sign in to place your order' };
-  const { items, address, totals } = input;
+  const { items, address, totals, buyerId, guest } = input;
   const orderPaymentMethod =
     totals.walletUse > 0 && totals.payNow <= 0 ? 'wallet' : input.paymentMethod;
   if (
@@ -547,18 +548,20 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
     };
 
   // The name on the address becomes the account's name if it has none yet.
-  void supabase
-    .from('profiles')
-    .update({ full_name: address.full_name.trim() })
-    .eq('user_id', user.id)
-    .or('full_name.is.null,full_name.eq.');
+  // (A guest's goes on their account when the order is handed over.)
+  if (!guest)
+    void supabase
+      .from('profiles')
+      .update({ full_name: address.full_name.trim() })
+      .eq('user_id', buyerId)
+      .or('full_name.is.null,full_name.eq.');
 
   let unpaidOnline: string | null = null;
   const orderId = uuid();
   try {
     const { error: orderError } = await supabase.from('orders').insert({
       id: orderId,
-      user_id: user.id,
+      user_id: buyerId,
       customer_name: address.full_name,
       customer_email: input.email,
       customer_phone: address.phone,
@@ -582,6 +585,13 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
       cod_charge: totals.codFee,
       notes: null,
       estimated_delivery_date: input.deliveryEta,
+      // Not signed in: placing the order accepts the Terms, as the note
+      // above the button says (no tick box: website 3c7ae39, client 17 Dec
+      // 2026). Kept on the order (and on the account if it is new); no
+      // offers by email, since nobody ticked a box for them.
+      ...(guest
+        ? { terms_version: LEGAL_UPDATED, marketing_opt_in: false }
+        : {}),
     });
     if (orderError) throw orderError;
 
@@ -801,10 +811,10 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
     if (unpaidOnline) await releaseUnpaid(unpaidOnline);
     const raw = String(e?.message ?? '');
     // The database's own reasons are written for shoppers (price_order,
-    // price_order_item, sold_out_made_to_order_trigger); anything else gets
-    // a plain sentence.
+    // price_order_item, sold_out_made_to_order_trigger, and for a guest
+    // guard_guest_checkout_order); anything else gets a plain sentence.
     const shopperReason =
-      /no longer available|can't be used any more|isn't for any item|minimum order|Cash on Delivery (charge|fee) has changed|Address line 1 needs at least|choose a quantity|choose again|try again|place the order again|made-to-order pieces/i.test(
+      /no longer available|can't be used any more|isn't for any item|minimum order|Cash on Delivery (charge|fee) has changed|Address line 1 needs at least|choose a quantity|choose again|try again|place the order again|made-to-order pieces|Please sign in|valid 10-digit mobile|valid email address|Terms and Conditions/i.test(
         raw,
       );
     console.warn('[AllBoutiqs] place order', raw);
@@ -817,29 +827,7 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
 
 // ---------- paying online (Razorpay's native checkout) ----------
 
-const PENDING_KEY = 'allboutiqs:pending-payment';
-interface Pending {
-  orderId: string;
-  userId: string;
-  buyNow: boolean;
-  startedAt: number;
-}
-export const savePending = (p: Pending) =>
-  AsyncStorage.setItem(PENDING_KEY, JSON.stringify(p)).catch(() => undefined);
-export const clearPending = () =>
-  AsyncStorage.removeItem(PENDING_KEY).catch(() => undefined);
-export async function readPending(userId: string): Promise<Pending | null> {
-  try {
-    const p = JSON.parse(
-      (await AsyncStorage.getItem(PENDING_KEY)) ?? 'null',
-    ) as Pending | null;
-    return p && p.userId === userId && Date.now() - p.startedAt < 60 * 60_000
-      ? p
-      : null;
-  } catch {
-    return null;
-  }
-}
+// A payment left open is kept in src/lib/pendingPayment.ts.
 
 // refunded: the payment came through after the unpaid checkout had been
 // released - no order; the server refunds it automatically (lateCapture.ts).
@@ -864,11 +852,12 @@ export async function payOnline(
   razorpay: { razorpayOrderId: string; amount: number; keyId: string },
   prefill: { name: string; email: string; contact: string },
   buyNow: boolean,
+  // The buyer: the account, or the guest checkout session.
+  userId: string,
 ): Promise<PayOutcome> {
-  const user = useSession.getState().user!;
   await savePending({
     orderId,
-    userId: user.id,
+    userId,
     buyNow,
     startedAt: Date.now(),
   });
@@ -924,14 +913,20 @@ export async function payOnline(
 }
 
 // An online payment left open when the app was closed: how did it end?
-export async function checkPending(
-  userId: string,
-): Promise<{ orderId: string; buyNow: boolean; status: PayOutcome } | null> {
+// email / phone: what the order was placed with (a guest's order-placed
+// screen names them).
+export async function checkPending(userId: string): Promise<{
+  orderId: string;
+  buyNow: boolean;
+  status: PayOutcome;
+  email: string;
+  phone: string;
+} | null> {
   const pending = await readPending(userId);
   if (!pending) return null;
   const { data: o } = await supabase
     .from('orders')
-    .select('payment_status, order_status')
+    .select('payment_status, order_status, customer_email, customer_phone')
     .eq('id', pending.orderId)
     .maybeSingle();
   // Cancelled first: a checkout released as unpaid and paid after that is
@@ -954,5 +949,11 @@ export async function checkPending(
         : 'released';
   }
   if (status !== 'processing') await clearPending();
-  return { orderId: pending.orderId, buyNow: pending.buyNow, status };
+  return {
+    orderId: pending.orderId,
+    buyNow: pending.buyNow,
+    status,
+    email: (o?.customer_email as string | null) ?? '',
+    phone: (o?.customer_phone as string | null) ?? '',
+  };
 }

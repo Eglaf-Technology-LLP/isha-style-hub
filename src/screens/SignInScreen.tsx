@@ -64,11 +64,13 @@ const shown = (id: Identifier) =>
   id.kind === 'phone' ? formatPhone(id.value) : id.value;
 
 // "Sign up" with an email / number that already has an account (website,
-// client corrections 15 Nov 2026, 1.2.2).
+// client corrections 15 Nov 2026, 1.2.2). An order placed without signing
+// in makes the account too, so the shopper may not know they have one
+// (website c4c0486).
 const alreadyRegistered = (id: Identifier) =>
   `This ${
     id.kind === 'phone' ? 'mobile number' : 'email'
-  } is already registered with AllBoutiqs. Please sign in.`;
+  } is already registered with AllBoutiqs (an order placed with it makes the account). Please sign in with a one-time code.`;
 
 export default function SignInScreen() {
   const back = useBack();

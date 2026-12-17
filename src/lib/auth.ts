@@ -1,5 +1,6 @@
 import type { AuthError, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { readPending } from './pendingPayment';
 import { unregisterPushToken } from './push';
 import { supabase } from './supabase';
 
@@ -253,7 +254,11 @@ type Status = 'loading' | 'signed-out' | 'signed-in';
 
 interface SessionState {
   status: Status;
+  // Signed-in customer only. A checkout-without-sign-in (guest) session is
+  // not an account: status stays 'signed-out', user null (website useAuth,
+  // 16 Dec 2026), and its id is guestUserId.
   user: User | null;
+  guestUserId: string | null;
   // Customer hasn't accepted the current Terms yet (asked once after sign-in).
   needsConsent: boolean;
   // Set when a vendor/admin account was signed out; shown on the sign-in screen.
@@ -268,6 +273,7 @@ interface SessionState {
 export const useSession = create<SessionState>(set => ({
   status: 'loading',
   user: null,
+  guestUserId: null,
   needsConsent: false,
   notice: null,
   pendingConsent: null,
@@ -294,11 +300,17 @@ async function isStaff(userId: string): Promise<boolean> {
   return admin.data === true || !!member.data;
 }
 
+// A Supabase anonymous session: checkout without signing in
+// (src/lib/guestCheckout.ts).
+export const isGuestUser = (user: User | null | undefined) =>
+  !!user && user.is_anonymous === true;
+
 async function onUser(user: User | null) {
-  if (!user) {
+  if (!user || isGuestUser(user)) {
     useSession.setState({
       status: 'signed-out',
       user: null,
+      guestUserId: user?.id ?? null,
       needsConsent: false,
     });
     return;
@@ -327,6 +339,7 @@ async function onUser(user: User | null) {
   useSession.setState({
     status: 'signed-in',
     user,
+    guestUserId: null,
     needsConsent,
     pendingConsent: null,
   });
@@ -337,9 +350,19 @@ let started = false;
 export function startSession() {
   if (started) return;
   started = true;
-  supabase.auth
-    .getSession()
-    .then(({ data }) => onUser(data.session?.user ?? null));
+  supabase.auth.getSession().then(async ({ data }) => {
+    const user = data.session?.user ?? null;
+    // A guest checkout session left from last time (the app was closed
+    // before it ended) has no use any more: ended on this phone, unless an
+    // online payment is still being finished with it (checkout asks the
+    // server how that ended). A placed order it never handed over goes to
+    // the shopper's account by the server's sweep (every 10 minutes).
+    if (isGuestUser(user) && !(await readPending(user!.id))) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      return onUser(null);
+    }
+    return onUser(user);
+  });
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'INITIAL_SESSION') return;
     if (

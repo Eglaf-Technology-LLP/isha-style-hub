@@ -1,11 +1,25 @@
 import { CheckCircle2 } from 'lucide-react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Eyebrow, Sans, Serif } from '@/components/ui';
+import { formatPhone, toE164 } from '@/lib/auth';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
+import {
+  GuestPlaced,
+  GuestVia,
+  handOverGuestOrder,
+  useGuestPlaced,
+} from '@/lib/guestCheckout';
 import { goodsSplitRows, useGoodsSplitter } from '@/lib/orderAmounts';
-import { orderNumber, useMyOrders } from '@/lib/orders';
+import { loadPlacedOrder, Order, orderNumber, useMyOrders } from '@/lib/orders';
 import { paymentModeLine } from '@/lib/paymentMode';
 import { useGo, useParams } from '@/navigation';
 import { colors, fonts } from '@/theme';
@@ -18,9 +32,32 @@ export default function OrderPlacedScreen() {
   const go = useGo();
   const insets = useSafeAreaInsets();
   const { data: orders } = useMyOrders();
+  // Placed without signing in: the order is read while the guest session
+  // still owns it, then handed to the shopper's account and the session
+  // ends (website OrderPlacedSummary, 17 Dec 2026).
+  const guest = useGuestPlaced(st =>
+    st.placed?.orderId === id ? st.placed : null,
+  );
+  const isGuest = !!guest;
+  const [guestOrder, setGuestOrder] = useState<Order | null>(null);
+  // The hand-over's answer; undefined while it runs.
+  const [via, setVia] = useState<GuestVia | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isGuest) return;
+    // Not cancelled on unmount: the hand-over must finish (it ends the
+    // guest session), even after "Continue shopping".
+    loadPlacedOrder(id)
+      .catch(() => null)
+      .then(order => {
+        if (order) setGuestOrder(order);
+        return handOverGuestOrder(id);
+      })
+      .then(v => setVia(v))
+      .catch(() => setVia(null));
+  }, [id, isGuest]);
   // Product value / customisation / GST, as checkout showed them.
   const splitGoods = useGoodsSplitter();
-  const o = orders?.find(x => x.id === id);
+  const o = guest ? guestOrder : orders?.find(x => x.id === id);
   const a = o?.shipping_address ?? {};
   const place = [a.city, a.state].filter(Boolean).join(', ');
   const split = o ? splitGoods(o.items, o) : null;
@@ -38,11 +75,17 @@ export default function OrderPlacedScreen() {
             // How it was paid: "Paid by UPI", or "Pay ₹X in cash when it
             // arrives" for Cash on Delivery (client, 24 Nov 2026).
             <Sans style={styles.note}>
-              {paymentModeLine(o, Number(o.total))}. We've emailed you the
-              details.
+              {paymentModeLine(o, Number(o.total))}.
+              {guest ? '' : " We've emailed you the details."}
             </Sans>
           ) : null}
           <Sans style={styles.text}>Order {orderNumber(id)}</Sans>
+          {guest ? (
+            <GuestAccountNote
+              guest={guest}
+              via={via === undefined ? undefined : via ?? guest.via ?? null}
+            />
+          ) : null}
         </View>
 
         {o ? (
@@ -124,12 +167,81 @@ export default function OrderPlacedScreen() {
       </ScrollView>
       <View style={[styles.actions, { paddingBottom: insets.bottom + 20 }]}>
         <Button
-          label="Track your order"
+          label={guest ? 'Sign in to track' : 'Track your order'}
           variant="outline"
-          onPress={() => go(`/order/${id}`, { replace: true })}
+          // A guest: My orders, which asks them to sign in (website: the
+          // same link, /orders).
+          onPress={() =>
+            go(guest ? '/orders' : `/order/${id}`, { replace: true })
+          }
         />
         <Button label="Continue shopping" onPress={() => go('/')} />
       </View>
+    </View>
+  );
+}
+
+// Where a guest's order went, and how to see it later (website 9085898,
+// user 17 Dec 2026: name the account it went to, by mobile number or by
+// email). The order goes to the account with the typed email, else the
+// typed mobile number, else a new one with both; `via` is which of the two
+// that account has. Only what the shopper typed is shown. via: undefined =
+// the hand-over is still running, null = not known (the server's sweep
+// finishes it within minutes).
+function GuestAccountNote({
+  guest,
+  via,
+}: {
+  guest: GuestPlaced;
+  via: GuestVia | null | undefined;
+}) {
+  const email = <Text style={styles.dark}>{guest.email}</Text>;
+  const mobile = (
+    <Text style={styles.dark}>
+      {formatPhone(toE164(guest.phone)) || guest.phone}
+    </Text>
+  );
+  return (
+    <View style={styles.guestNote}>
+      <Sans style={styles.guestText}>
+        We've emailed the details to{' '}
+        <Text style={styles.dark}>{guest.email}</Text>.
+      </Sans>
+      {via === undefined ? (
+        <View style={styles.guestBusy} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.mutedForeground} />
+          <Sans style={styles.guestMuted}>
+            Adding the order to your AllBoutiqs account...
+          </Sans>
+        </View>
+      ) : (
+        <Sans style={[styles.guestMuted, styles.gapSm]}>
+          {via === 'mobile' ? (
+            <>
+              The order is in your AllBoutiqs account for {mobile}. To track it,
+              sign in with this mobile number and a one-time code, then open My
+              Orders.
+            </>
+          ) : via === 'email' ? (
+            <>
+              The order is in your AllBoutiqs account for {email}. To track it,
+              sign in with this email and a one-time code, then open My Orders.
+            </>
+          ) : via === 'both' ? (
+            <>
+              The order is in your AllBoutiqs account for {email} and {mobile}.
+              To track it, sign in with either and a one-time code, then open My
+              Orders.
+            </>
+          ) : (
+            <>
+              The order is being added to your AllBoutiqs account for this email
+              or mobile number; it can take a few minutes. To track it, sign in
+              with a one-time code, then open My Orders.
+            </>
+          )}
+        </Sans>
+      )}
     </View>
   );
 }
@@ -201,4 +313,21 @@ const styles = StyleSheet.create({
   primary: { color: colors.primary },
   strong: { fontFamily: fonts.sansSemi, fontSize: 16 },
   actions: { gap: 10, paddingHorizontal: 24, paddingTop: 12 },
+  guestNote: {
+    marginTop: 18,
+    alignSelf: 'stretch',
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.background,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  guestText: { fontSize: 13, lineHeight: 20, color: colors.foreground },
+  guestMuted: { fontSize: 13, lineHeight: 20, color: colors.mutedForeground },
+  guestBusy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
 });

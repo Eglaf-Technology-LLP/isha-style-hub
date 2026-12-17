@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Truck,
 } from 'lucide-react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -85,6 +86,7 @@ import {
 } from '@/lib/customisation';
 import { toast } from '@/lib/toast';
 import { useBuyNow } from '@/lib/checkout';
+import { guestCheckoutQuery, useGuestCheckout } from '@/lib/guestCheckout';
 import { useShipsBy } from '@/lib/shipsBy';
 import {
   groupKeyOf,
@@ -119,6 +121,9 @@ export default function ProductScreen() {
   const replaceCartItems = useCart(st => st.replaceItems);
   const setBuyNow = useBuyNow(st => st.set);
   const signedIn = useSession(st => st.status === 'signed-in');
+  // Checkout without signing in, where the server takes it.
+  const { data: guestCheckout } = useGuestCheckout();
+  const qc = useQueryClient();
   const wished = useWishlist(st => (id ? st.ids.includes(id) : false));
   const toggleWish = useWishlist(st => st.toggle);
 
@@ -539,12 +544,16 @@ export default function ProductScreen() {
   };
 
   // Buy now: only this piece goes to checkout; the bag stays as it is.
-  const buyNow = () => {
+  const buyNow = async () => {
     const item = chosenItem('buy');
     if (!item) return;
     setBuyNow(groupLines(item, item.quantity, splitOptions));
     tap();
-    go(signedIn ? '/checkout?buyNow=1' : '/signin');
+    const support = signedIn
+      ? null
+      : guestCheckout ??
+        (await qc.fetchQuery(guestCheckoutQuery).catch(() => null));
+    go(signedIn || support?.available ? '/checkout?buyNow=1' : '/signin');
   };
 
   return (
