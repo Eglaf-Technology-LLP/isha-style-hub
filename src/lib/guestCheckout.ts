@@ -20,12 +20,18 @@ export function guestContactProblem(email: string, phone: string): string | null
   return null;
 }
 
+// Which of the details typed at checkout the account the order went to has
+// (guest-checkout "attach"): the order-placed page names it, so the shopper
+// signs in with the right one (user, 17 Dec 2026).
+export type GuestVia = "email" | "mobile" | "both";
+
 // The order-placed page for a guest, kept for this tab only: once the guest
 // session ends the order can't be read from here, so a refresh shows this.
 export interface GuestPlaced {
   orderId: string;
   email: string;
   phone: string;
+  via?: GuestVia;
 }
 
 const KEY = "allboutiqs-guest-order-placed";
@@ -73,14 +79,19 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Moves the placed order into the shopper's account, then ends the guest
 // session on this device. A few tries (an online payment can take a moment
 // to show as paid); if all fail, the server's sweep (every 10 minutes) hands
-// it over instead. Never blocks the order-placed page.
-export async function handOverGuestOrder(orderId: string) {
+// it over instead. Never blocks the order-placed page. Returns which detail
+// the account has (also kept for a refresh), or null when not known.
+export async function handOverGuestOrder(orderId: string): Promise<GuestVia | null> {
+  let via: GuestVia | null = null;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const { data, errorMessage } = await invokeEdgeFunction<{ ok: boolean; waiting?: boolean }>("guest-checkout", {
-      action: "attach",
-      orderId,
-    });
-    if (data?.ok) break;
+    const { data, errorMessage } = await invokeEdgeFunction<{ ok: boolean; waiting?: boolean; via?: GuestVia | null }>(
+      "guest-checkout",
+      { action: "attach", orderId },
+    );
+    if (data?.ok) {
+      via = data.via ?? null;
+      break;
+    }
     if (errorMessage) {
       console.error("Guest order hand-over failed:", errorMessage);
       // Already handed over, or not this session's: nothing to retry.
@@ -92,4 +103,7 @@ export async function handOverGuestOrder(orderId: string) {
     data: { session },
   } = await supabase.auth.getSession();
   if (session?.user?.is_anonymous) await supabase.auth.signOut({ scope: "local" });
+  const kept = readGuestPlaced(orderId);
+  if (kept && via) saveGuestPlaced({ ...kept, via });
+  return via;
 }

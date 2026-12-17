@@ -11,12 +11,17 @@ import { corsHeaders, errorMessage, getCaller, jsonResponse, serviceClient } fro
 // without signing them in. They open it later in My Orders with an OTP.
 //
 // {action: "attach", orderId} - from the checkout page, with the guest
-//   session's own token, right after the order is placed.
+//   session's own token, right after the order is placed. Answers {ok, via}:
+//   which of the details typed at checkout the account has - "email",
+//   "mobile" or "both" (a new account has both) - so the order-placed page
+//   says what to sign in with (user, 17 Dec 2026: show the account it went
+//   to, mobile or email). Only the typed email / mobile number is shown,
+//   never the account's other details. This does tell the guest whether
+//   that email or mobile number already had an account; the user accepted
+//   that.
 // {action: "sweep"} - cron (service role), every 10 minutes: placed guest
 //   orders the page never handed over (closed early, or paid later through
 //   the Razorpay webhook).
-//
-// The answer never says whether an account already existed.
 
 type Order = {
   id: string;
@@ -71,6 +76,20 @@ async function accountFor(supabase: SupabaseClient, phone: string | null, email:
   const { data, error } = await supabase.rpc("guest_checkout_account", { _phone: phone, _email: email });
   if (error) throw error;
   return (data as string | null) ?? null;
+}
+
+type Via = "email" | "mobile" | "both";
+
+// Which of the details typed at checkout the account has, or null.
+async function viaFor(supabase: SupabaseClient, userId: string, order: Order): Promise<Via | null> {
+  const { data, error } = await supabase.auth.admin.getUserById(userId);
+  if (error || !data.user) return null;
+  const email = normalEmail(order.customer_email);
+  const phone = indianMobile(order.customer_phone);
+  // auth.users keeps mobile numbers as digits without "+" (919876543210).
+  const byEmail = !!email && (data.user.email ?? "").toLowerCase() === email;
+  const byMobile = !!phone && (data.user.phone ?? "").replace(/\D/g, "") === phone.replace(/\D/g, "");
+  return byEmail && byMobile ? "both" : byEmail ? "email" : byMobile ? "mobile" : null;
 }
 
 async function attach(supabase: SupabaseClient, order: Order): Promise<string> {
@@ -160,7 +179,16 @@ Deno.serve(async (req) => {
       // Not placed (yet): the sweep takes it once the payment comes in.
       if (!isPlaced(order as Order)) return jsonResponse({ ok: false, waiting: true });
       await attach(supabase, order as Order);
-      return jsonResponse({ ok: true });
+      // The account it is in now (this call's, or the sweep's if it was first).
+      const { data: after, error: afterError } = await supabase
+        .from("orders")
+        .select("user_id, guest_attached_at")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (afterError) throw afterError;
+      const via =
+        after?.guest_attached_at && after.user_id ? await viaFor(supabase, after.user_id, order as Order) : null;
+      return jsonResponse({ ok: true, via });
     }
 
     return jsonResponse({ error: "Unknown action" }, 400);

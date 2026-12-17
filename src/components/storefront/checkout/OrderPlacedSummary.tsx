@@ -8,7 +8,8 @@ import { useGoodsSplitter } from "@/lib/orderAmounts";
 import { GoodsSplitRows } from "@/components/GoodsSplitRows";
 import { paymentModeLine } from "@/lib/paymentMode";
 import { pixelPurchase } from "@/lib/metaPixel";
-import type { GuestPlaced } from "@/lib/guestCheckout";
+import { formatPhone, toE164 } from "@/lib/authIdentifier";
+import type { GuestPlaced, GuestVia } from "@/lib/guestCheckout";
 
 interface PlacedOrder {
   id: string;
@@ -49,7 +50,8 @@ const isPlaced = (o: Pick<PlacedOrder, "payment_method" | "payment_status">) =>
 // customer's or isn't placed.
 // guest: placed without signing in. onLoaded runs once the order has been
 // read (a guest's is then handed to their account, after which this session
-// can't read it), and a refresh shows the short version from `guest`.
+// can't read it, and it answers which detail that account has), and a
+// refresh shows the short version from `guest`.
 export function OrderPlacedSummary({
   orderId,
   onMissing,
@@ -59,10 +61,12 @@ export function OrderPlacedSummary({
   orderId: string;
   onMissing: () => void;
   guest?: GuestPlaced | null;
-  onLoaded?: (orderId: string) => void | Promise<void>;
+  onLoaded?: (orderId: string) => void | Promise<GuestVia | null | void>;
 }) {
   const [order, setOrder] = useState<PlacedOrder | null>(null);
   const [unreadable, setUnreadable] = useState(false);
+  // Guest: the hand-over's answer. undefined while it runs.
+  const [handOver, setHandOver] = useState<{ via: GuestVia | null } | undefined>(undefined);
   const loadedRef = useRef(onLoaded);
   loadedRef.current = onLoaded;
   const hasGuest = !!guest;
@@ -89,7 +93,11 @@ export function OrderPlacedSummary({
           setOrder(data as unknown as PlacedOrder);
           // Meta Pixel Purchase - once per order (a refresh doesn't count again).
           pixelPurchase(data as unknown as PlacedOrder);
-          void loadedRef.current?.(data.id);
+          // Not tied to `cancelled`: the hand-over ends the guest session,
+          // and the page must still get its answer after that re-render.
+          void Promise.resolve(loadedRef.current?.(data.id))
+            .catch(() => null)
+            .then((via) => setHandOver({ via: via ?? null }));
         }
       });
     return () => {
@@ -111,7 +119,7 @@ export function OrderPlacedSummary({
           <p className="mt-6 inline-flex items-center gap-2 border border-border bg-ivory px-4 py-2 text-sm">
             Order <span className="font-mono font-medium">#{orderId.slice(0, 8).toUpperCase()}</span>
           </p>
-          <GuestAccountNote guest={guest} />
+          <GuestAccountNote guest={guest} via={guest.via ?? null} />
         </div>
         <PlacedActions orderId={orderId} guest />
       </div>
@@ -146,7 +154,7 @@ export function OrderPlacedSummary({
         <p className="mt-6 inline-flex items-center gap-2 border border-border bg-ivory px-4 py-2 text-sm">
           Order <span className="font-mono font-medium">#{order.id.slice(0, 8).toUpperCase()}</span>
         </p>
-        {guest && <GuestAccountNote guest={guest} />}
+        {guest && <GuestAccountNote guest={guest} via={handOver ? handOver.via ?? guest.via ?? null : undefined} />}
       </div>
 
       <section aria-label="Order summary" className="mx-auto mt-10 max-w-lg border border-border bg-ivory p-5 text-sm md:p-6">
@@ -220,18 +228,47 @@ export function OrderPlacedSummary({
   );
 }
 
-// Where a guest's order went, and how to see it later. The order goes to
-// the account with this email first (guest_checkout_account, 17 Dec 2026),
-// so the note points to the email, not the mobile number.
-function GuestAccountNote({ guest }: { guest: GuestPlaced }) {
+// Where a guest's order went, and how to see it later (user, 17 Dec 2026:
+// name the account it went to, by mobile number or by email). The order
+// goes to the account with the typed email, else the typed mobile number,
+// else a new one with both (guest_checkout_account); `via` is which of the
+// two that account has. Only what the shopper typed is shown, never the
+// account's other details. via: undefined = the hand-over is still running,
+// null = not known (the sweep finishes it within minutes).
+function GuestAccountNote({ guest, via }: { guest: GuestPlaced; via: GuestVia | null | undefined }) {
+  const email = <span className="break-all font-medium text-foreground">{guest.email}</span>;
+  const mobile = <span className="font-medium text-foreground">{formatPhone(toE164(guest.phone)) || guest.phone}</span>;
   return (
     <div className="mx-auto mt-6 max-w-md border border-gold/40 bg-ivory px-5 py-4 text-left text-sm leading-relaxed">
       <p>
         We've emailed the details to <span className="break-all font-medium">{guest.email}</span>.
       </p>
-      <p className="mt-1.5 text-muted-foreground">
-        The order is in your AllBoutiqs account for this email. To track it, sign in with this email and a one-time
-        code, then open My Orders.
+      <p className="mt-1.5 text-muted-foreground" aria-live="polite">
+        {via === undefined ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Adding the order to your AllBoutiqs account...
+          </span>
+        ) : via === "mobile" ? (
+          <>
+            The order is in your AllBoutiqs account for {mobile}. To track it, sign in with this mobile number and a
+            one-time code, then open My Orders.
+          </>
+        ) : via === "email" ? (
+          <>
+            The order is in your AllBoutiqs account for {email}. To track it, sign in with this email and a one-time
+            code, then open My Orders.
+          </>
+        ) : via === "both" ? (
+          <>
+            The order is in your AllBoutiqs account for {email} and {mobile}. To track it, sign in with either and a
+            one-time code, then open My Orders.
+          </>
+        ) : (
+          <>
+            The order is being added to your AllBoutiqs account for this email or mobile number; it can take a few
+            minutes. To track it, sign in with a one-time code, then open My Orders.
+          </>
+        )}
       </p>
     </div>
   );
