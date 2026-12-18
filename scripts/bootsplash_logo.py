@@ -1,6 +1,6 @@
-"""Android splash logo (react-native-bootsplash) from the app icon.
+"""Splash logo (react-native-bootsplash) from the app icon, Android and iOS.
 
-Run: npm run android:splash-logo   (re-run after the app icon changes)
+Run: npm run splash-logo   (re-run after the app icon changes)
 
 The splash looks exactly like Android 12's own splash of the app icon: on
 ivory, a coffee circle (160dp, the adaptive icon's background) with the
@@ -8,6 +8,9 @@ white AB mark where the adaptive icon has it. Android shows this one image
 twice - as the system splash icon (Android 12+) and in react-native-bootsplash's
 overlay that stays until the app's first screen is drawn - so it's a 288dp
 transparent square with everything inside the 192dp circle Android keeps.
+
+iOS gets the same circle, cut out of that square (160pt, transparent
+corners), for LaunchScreen.storyboard - so both phones show the round logo.
 
 The mark is cut from the 1024px iOS app icon (same artwork, sharper than the
 432px Android foreground); its size and place come from the Android icon.
@@ -43,7 +46,9 @@ alpha = alpha.crop(alpha.point(lambda a: 255 if a > 40 else 0).getbbox())
 
 print(f"coffee {COFFEE}, mark {mark_w_dp:.1f}dp wide, offset ({mark_cx_dp:.1f}, {mark_cy_dp:.1f})dp")
 
-for name, ratio in DENSITIES.items():
+
+def splash(ratio):
+    """The 288dp splash square at this pixel ratio: coffee circle + white mark."""
     px = round(CANVAS_DP * ratio)
     # Circle drawn 4x and scaled down for a smooth edge.
     big = Image.new("L", (px * 4, px * 4), 0)
@@ -62,8 +67,21 @@ for name, ratio in DENSITIES.items():
     x = round(px / 2 + mark_cx_dp * ratio - mw / 2)
     y = round(px / 2 + mark_cy_dp * ratio - mh / 2)
     out.alpha_composite(white, (x, y))
+    return out
 
+
+for name, ratio in DENSITIES.items():
+    out = splash(ratio)
     folder = f"{RES}/drawable-{name}"
     os.makedirs(folder, exist_ok=True)
     out.save(f"{folder}/bootsplash_logo.png", optimize=True)
-    print(name, px, "px")
+    print(name, out.width, "px")
+
+# iOS: just the circle (CIRCLE_DP pt square), the storyboard centres it.
+IOS = "ios/AllBoutiqs/Images.xcassets/LaunchLogo.imageset"
+for sc in (1, 2, 3):
+    out = splash(sc)
+    c, h = out.width / 2, CIRCLE_DP * sc / 2
+    out = out.crop((round(c - h), round(c - h), round(c + h), round(c + h)))
+    out.save(f"{IOS}/launch-logo@{sc}x.png", optimize=True)
+    print(f"ios @{sc}x", out.width, "px")

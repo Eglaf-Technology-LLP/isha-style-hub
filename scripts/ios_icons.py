@@ -1,9 +1,8 @@
-"""iOS app icon + launch logo from the AB monogram in assets/logo.png.
+"""iOS app icon from the AB monogram in assets/logo.png.
 
 Run: npm run ios:icons   (re-run after the logo changes)
 
-Matches Android: maroon AB mark on ivory (ic_launcher), and the launch
-screen's 180pt mark (drawable/launch_screen.xml + splash_logo.png).
+Matches Android: maroon AB mark on ivory (ic_launcher).
 """
 import json
 import os
@@ -72,14 +71,7 @@ for img in contents["images"]:
     img["filename"] = name
 json.dump(contents, open(f"{icon_dir}/Contents.json", "w"), indent=2)
 
-# 4. Launch logo: 180pt square, transparent, like splash_logo.png on Android.
-launch_dir = "ios/AllBoutiqs/Images.xcassets/LaunchLogo.imageset"
-os.makedirs(launch_dir, exist_ok=True)
-images = []
-for sc in (1, 2, 3):
-    name = f"launch-logo@{sc}x.png"
-    mark_on(180 * sc, splash_w, None).save(f"{launch_dir}/{name}", optimize=True)
-    images.append({"idiom": "universal", "filename": name, "scale": f"{sc}x"})
-json.dump({"images": images, "info": {"author": "xcode", "version": 1}}, open(f"{launch_dir}/Contents.json", "w"), indent=2)
+# 4. Launch logo: not here any more - scripts/bootsplash_logo.py makes the
+#    round one for iOS and Android (npm run splash-logo).
 
 print("ok", [i["filename"] for i in contents["images"]])

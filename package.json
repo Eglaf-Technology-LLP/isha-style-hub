@@ -15,7 +15,7 @@
     "legal:sync": "python scripts/legal_from_website.py",
     "ios:icons": "python scripts/ios_icons.py",
     "android:notification-icon": "python scripts/notification_icon.py",
-    "android:splash-logo": "python scripts/bootsplash_logo.py"
+    "splash-logo": "python scripts/bootsplash_logo.py"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.1.1",

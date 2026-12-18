@@ -9,7 +9,7 @@
     <!-- The splash (react-native-bootsplash): ivory with the app icon, the
          same on every Android version. Stays on screen until the app's first
          page is drawn (BootSplash.hide in App.tsx), so no blank screen in
-         between. Logo: npm run android:splash-logo. -->
+         between. Logo: npm run splash-logo. -->
     <style name="BootTheme" parent="Theme.BootSplash">
         <item name="bootSplashBackground">@color/ivory</item>
         <item name="bootSplashLogo">@drawable/bootsplash_logo</item>

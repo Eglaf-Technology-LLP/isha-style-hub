@@ -1,6 +1,6 @@
 """The AB monogram from assets/logo.png as a high-resolution alpha mask.
 
-Shared by ios_icons.py (app icon, launch logo) and notification_icon.py
+Shared by ios_icons.py (app icon) and notification_icon.py
 (Android status-bar icon), so every icon is cut from the same mark.
 """
 from PIL import Image
