@@ -10,7 +10,7 @@ import {
   Wallet as WalletIcon,
   X,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -75,6 +75,7 @@ import {
   keepGuestPlaced,
   useGuestCheckout,
 } from '@/lib/guestCheckout';
+import { clearPending, readPending } from '@/lib/pendingPayment';
 import { tap } from '@/lib/haptics';
 import { goodsSplitRows, splitGoods } from '@/lib/orderAmounts';
 import { useReturnWindowHours } from '@/lib/settings';
@@ -326,31 +327,65 @@ export default function CheckoutScreen() {
   // A guest's checkout session stays on the phone while it pays, so this
   // works for them too.
   const buyerId = user?.id ?? guestUserId;
-  useEffect(() => {
-    // Not while placing: a guest session made on Pay is this payment's own.
-    if (!buyerId || placing) return;
-    checkPending(buyerId).then(r => {
-      if (!r) return;
-      if (r.status === 'paid')
-        finish(
+  // Asks the server how it ended, every 5 seconds for up to 3 minutes while
+  // the bank is still confirming (website Checkout): paid -> the order is
+  // placed; not paid -> the bag, as it was. Paying again is blocked
+  // meanwhile.
+  const [paymentCheck, setPaymentCheck] = useState<
+    'checking' | 'processing' | null
+  >(null);
+  const stopWatch = useRef<(() => void) | null>(null);
+  const watchPayment = async (buyer: string) => {
+    stopWatch.current?.();
+    if (!(await readPending(buyer))) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    stopWatch.current = () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    const check = async () => {
+      setPaymentCheck(c => c ?? 'checking');
+      // No answer is not a "no": try again.
+      const r = await checkPending(buyer).catch(() => undefined);
+      if (cancelled) return;
+      if (r === null) return setPaymentCheck(null);
+      if (r?.status === 'paid') {
+        setPaymentCheck(null);
+        return finish(
           r.orderId,
           'Payment successful!',
           r.buyNow,
           user ? undefined : { email: r.email, phone: r.phone },
         );
-      else if (r.status === 'processing')
+      }
+      const unsure = !r || r.status === 'processing';
+      if (unsure && ++tries < 36) {
+        setPaymentCheck('processing');
+        timer = setTimeout(check, 5000);
+        return;
+      }
+      setPaymentCheck(null);
+      if (unsure) {
+        await clearPending();
         toast(
-          "Your bank is still confirming the last payment. If it goes through, we'll place the order and email you.",
-          {
-            important: true,
-          },
+          "Your bank is still confirming the payment. If it goes through, we'll place the order and email you.",
+          { important: true },
         );
-      else if (r.status === 'refunded')
+      } else if (r?.status === 'refunded')
         toast(LATE_PAYMENT_MESSAGE, { important: true });
       else toast(PAYMENT_NOT_COMPLETED, { important: true });
-    });
+    };
+    check();
+  };
+  useEffect(() => {
+    // Not while placing: a guest session made on Pay is this payment's own.
+    if (!buyerId || placing) return;
+    watchPayment(buyerId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buyerId]);
+  useEffect(() => () => stopWatch.current?.(), []);
 
   // Leaving checkout ends a guest session that has no order to hand over
   // and no payment open (website GuestSessionCleanup).
@@ -393,6 +428,8 @@ export default function CheckoutScreen() {
   };
 
   const place = async () => {
+    // The last payment is still being checked: never a second one.
+    if (paymentCheck) return;
     // A server that doesn't take orders without sign-in: sign in first.
     if (guest && !guestCheckout?.available) return go('/signin');
     if (hasStockProblem) return toast(SOLD_OUT_IN_ORDER, { important: true });
@@ -492,13 +529,14 @@ export default function CheckoutScreen() {
     setPlacing(false);
     if (outcome === 'paid')
       return finish(r.orderId, 'Payment successful!', buyNowMode, guestContact);
-    if (outcome === 'processing')
-      return toast(
+    if (outcome === 'processing') {
+      toast(
         "Your payment is still being confirmed by your bank. We'll place the order as soon as it goes through.",
-        {
-          important: true,
-        },
+        { important: true },
       );
+      // Keep asking, and block paying again meanwhile.
+      return watchPayment(buyer.userId);
+    }
     if (outcome === 'refunded')
       return toast(LATE_PAYMENT_MESSAGE, { important: true });
     if (outcome === 'unverified')
@@ -581,6 +619,16 @@ export default function CheckoutScreen() {
         contentContainerStyle={{ paddingBottom: 160 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
       >
+        {paymentCheck ? (
+          <View style={styles.paymentCheck} accessibilityRole="alert">
+            <ActivityIndicator size="small" color={colors.gold} />
+            <Text style={styles.paymentCheckText}>
+              {paymentCheck === 'checking'
+                ? 'Checking your last payment...'
+                : "Your bank is still confirming your last payment. This page will update by itself - please don't pay again."}
+            </Text>
+          </View>
+        ) : null}
         {guest ? (
           <View style={[styles.block, styles.signInRow]}>
             <LogIn size={16} color={colors.gold} strokeWidth={1.5} />
@@ -1019,7 +1067,12 @@ export default function CheckoutScreen() {
           label={actionLabel}
           onPress={place}
           disabled={
-            placing || !ready || !address || line1Locked || hasStockProblem
+            placing ||
+            paymentCheck !== null ||
+            !ready ||
+            !address ||
+            line1Locked ||
+            hasStockProblem
           }
           style={styles.flex1}
         />
@@ -1140,6 +1193,24 @@ const styles = StyleSheet.create({
   },
   block: { backgroundColor: colors.ivory, padding: 16, marginBottom: 8 },
   head: { color: colors.foreground, marginBottom: 10 },
+  paymentCheck: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    margin: 16,
+    marginBottom: 0,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.ivory,
+  },
+  paymentCheckText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.foreground,
+  },
   notes: {
     height: 84,
     paddingTop: 10,
