@@ -21,14 +21,18 @@ export default function CategoryScreen() {
   const live = categories.filter(c => summary?.categories.has(c.id));
   const liveBoutiques = boutiques.filter(b => summary?.boutiques.has(b.id));
   const initial = readFilters(params);
+  // As the website's listing (Category.tsx): "The Sale", "New In",
+  // "Ready to Ship", else "Shop All".
   const title = initial.search
     ? `"${initial.search}"`
     : slug === 'all'
     ? initial.sale
-      ? 'Sale'
+      ? 'The Sale'
+      : initial.sort === 'newest'
+      ? 'New In'
       : initial.availability === 'ready'
       ? 'Ready to Ship'
-      : 'Shop all'
+      : 'Shop All'
     : category?.name ?? '';
 
   return (

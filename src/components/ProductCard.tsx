@@ -33,7 +33,8 @@ export const ProductCard = memo(function ProductCard({
   const price = displayPrice(product);
   const off = discountPercent(price, product.compare_at_price);
   // Made to order counts as available (a Made to Order listing, or sold-out
-  // sizes the boutique makes to order): no "Sold out" on the card.
+  // sizes the boutique makes to order): no "Out of Stock" on the card.
+  // "Out of Stock" as on the website (client corrections Part 8, 2).
   const soldOut = !canBeOrdered(product);
   const rating = useRatings().data?.get(product.id);
 
@@ -55,7 +56,7 @@ export const ProductCard = memo(function ProductCard({
         )}
         {soldOut ? (
           <Text style={[styles.tag, { color: colors.mutedForeground }]}>
-            Sold out
+            Out of Stock
           </Text>
         ) : isNewArrival(product) ? (
           <Text style={styles.tag}>New</Text>

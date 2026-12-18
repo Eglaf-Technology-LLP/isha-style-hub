@@ -67,6 +67,7 @@ import {
   productSizes,
   sizeOf,
   useBoutiques,
+  useCategories,
   useProduct,
   useRelatedProducts,
   variantImages,
@@ -201,6 +202,8 @@ export default function ProductScreen() {
   };
   const { data: vendorInfo } = useVendorInfo(product?.vendor_id);
   const { data: boutiques = [] } = useBoutiques();
+  // The "Commodity" row: the product's category (website ProductDetail).
+  const { data: categories = [] } = useCategories();
   // One return window for every boutique, set by AllBoutiqs (24 hours).
   const windowHours = useReturnWindowHours();
 
@@ -676,7 +679,13 @@ export default function ProductScreen() {
           {/* "EMI available" under the price (website bc2026e, client
               corrections Part 2, A4.1). */}
           <Sans style={styles.tax}>Inclusive of all taxes · EMI available</Sans>
-          {soldOut ? <Text style={styles.soldOut}>Out of stock</Text> : null}
+          {/* Delivery is free on every piece: the website's Free Delivery
+              badge under the price (FreeDeliveryBadge). */}
+          <View style={styles.freeDelivery}>
+            <Truck size={13} color={colors.success} strokeWidth={1.8} />
+            <Text style={styles.freeDeliveryText}>Free Delivery</Text>
+          </View>
+          {soldOut ? <Text style={styles.soldOut}>Out of Stock</Text> : null}
           {(listingMadeToOrder || sizeMadeToOrder) && estimatedDays ? (
             <Text style={styles.madeToOrder}>{estimatedDays}</Text>
           ) : null}
@@ -814,12 +823,8 @@ export default function ProductScreen() {
           <Info
             icon={<Truck size={18} color={colors.gold} strokeWidth={1.6} />}
             // The website's "Free Delivery - On all orders" (customers never
-            // pay delivery; client, 10 Nov 2026).
-            text={
-              product.made_to_order
-                ? 'Free Delivery · Made after you order, then quality-checked'
-                : 'Free Delivery · On all orders'
-            }
+            // pay delivery; client, 10 Nov 2026), Made to Order too.
+            text="Free Delivery · On all orders"
           />
           <Info
             icon={<RotateCcw size={18} color={colors.gold} strokeWidth={1.6} />}
@@ -922,10 +927,31 @@ export default function ProductScreen() {
                 : 'Out of stock'}
             </Text>
           </View>
+          {/* As the website's Product details: the return rule and how
+              it can be paid. */}
+          {vendorInfo ? (
+            <View style={styles.spec}>
+              <Text style={styles.specLabel}>Returns</Text>
+              <Text style={styles.specValue}>
+                {returnsTitle} –{' '}
+                {returnsText.charAt(0).toLowerCase() + returnsText.slice(1)}
+              </Text>
+            </View>
+          ) : null}
+          {codAvailable ? (
+            <View style={styles.spec}>
+              <Text style={styles.specLabel}>Payment</Text>
+              <Text style={styles.specValue}>
+                {sizeMadeToOrder
+                  ? 'Online only for Make to order sizes'
+                  : 'Cash on Delivery available'}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.block}>
-          <Accordion title="Product information">
+          <Accordion title="Seller & product information">
             {/* The chosen colour / size's own SKU (client, 8 Dec 2026,
                 website 80bc038). */}
             <InfoRow label="Product code">
@@ -952,7 +978,7 @@ export default function ProductScreen() {
                 {product.country_of_origin}
               </InfoRow>
             ) : null}
-            <InfoRow label="Customer care">
+            <InfoRow label="Customer care address">
               {[
                 vendorAddressLine(vendorInfo),
                 vendorInfo?.contact_email &&
@@ -965,6 +991,10 @@ export default function ProductScreen() {
             <InfoRow label="AllBoutiqs customer care">
               {CONFIG.supportEmail} · {CONFIG.supportPhone} · WhatsApp{' '}
               {CONFIG.whatsapp}
+            </InfoRow>
+            <InfoRow label="Commodity">
+              {categories.find(c => c.id === product.category_id)?.name ||
+                'Fashion'}
             </InfoRow>
           </Accordion>
         </View>
@@ -1064,7 +1094,7 @@ export default function ProductScreen() {
           />
         </Touch>
         <Button
-          label={soldOut ? 'Out of stock' : added ? 'Go to bag' : 'Add to bag'}
+          label={soldOut ? 'Out of Stock' : added ? 'Go to bag' : 'Add to bag'}
           disabled={soldOut}
           variant="outline"
           style={styles.flexBtn}
@@ -1464,6 +1494,19 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+  },
+  freeDelivery: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  freeDeliveryText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.success,
   },
   specLabel: {
     width: 130,

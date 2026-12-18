@@ -1,6 +1,16 @@
-import { Mail, MapPin, Phone } from 'lucide-react-native';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { COMPANY, telHref } from '@/content/company';
+import { supabase } from '@/lib/supabase';
+import { toast } from '@/lib/toast';
 import {
   FacebookIcon,
   InstagramIcon,
@@ -9,7 +19,7 @@ import {
 } from './BrandIcons';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
-import { Button, Eyebrow, Touch } from './ui';
+import { Button, Eyebrow, Serif, Touch } from './ui';
 
 // The ways to pay, as the website footer's bottom row lists them - EMI
 // wherever payments are listed (website bc2026e, client corrections Part 2,
@@ -40,6 +50,70 @@ const SOCIAL_LINKS = [
 // bottom of the Profile tab: complaints, customer care (call, email, office,
 // then a "WhatsApp us" button), the tagline with the social icons, Grievance
 // Officer and ISO line, and its bottom row (ways to pay, company name).
+// The website footer's newsletter (useNewsletter): the email goes into
+// newsletter_subscribers; one already there is "already subscribed".
+function Newsletter() {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const subscribe = async () => {
+    const value = email.trim();
+    if (!value) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+      return toast('Please enter a valid email address.', { important: true });
+    setBusy(true);
+    const { error } = await supabase
+      .from('newsletter_subscribers')
+      .insert({ email: value });
+    setBusy(false);
+    if (error?.code === '23505') return toast('You are already subscribed!');
+    if (error) return toast('Failed to subscribe', { important: true });
+    setEmail('');
+    toast('Successfully subscribed to newsletter!');
+  };
+  return (
+    <>
+      <Eyebrow style={[styles.eyebrow, styles.gold]}>
+        The AllBoutiqs letter
+      </Eyebrow>
+      <Serif style={styles.letterTitle}>
+        New boutiques, new edits,{' '}
+        <Text style={styles.letterAccent}>first.</Text>
+      </Serif>
+      <View style={styles.letterForm}>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          placeholder="Your email address"
+          placeholderTextColor="rgba(252,251,248,0.4)"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          accessibilityLabel="Email address"
+          onSubmitEditing={subscribe}
+          style={styles.letterInput}
+        />
+        <Touch
+          onPress={subscribe}
+          disabled={busy}
+          style={styles.letterButton}
+          accessibilityRole="button"
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={colors.ivory} />
+          ) : (
+            <>
+              <Text style={styles.letterButtonText}>Subscribe</Text>
+              <ArrowRight size={14} color={colors.ivory} />
+            </>
+          )}
+        </Touch>
+      </View>
+      <View style={styles.rule} />
+    </>
+  );
+}
+
 export function CompanyFooter() {
   const go = useGo();
   const g = COMPANY.grievanceOfficer;
@@ -59,6 +133,7 @@ export function CompanyFooter() {
 
   return (
     <View style={styles.wrap}>
+      <Newsletter />
       <Eyebrow style={styles.eyebrow}>Complaints</Eyebrow>
       <Text style={styles.text}>
         Something not right with an order, a boutique or the site? Tell us.
@@ -161,6 +236,37 @@ const styles = StyleSheet.create({
     paddingVertical: 26,
   },
   eyebrow: { marginBottom: 10 },
+  gold: { color: colors.gold },
+  letterTitle: { fontSize: 26, lineHeight: 32, color: colors.ivory },
+  letterAccent: { fontStyle: 'italic', color: colors.gold },
+  letterForm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(252,251,248,0.4)',
+  },
+  letterInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    color: colors.ivory,
+  },
+  letterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingLeft: 14,
+  },
+  letterButtonText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
+    color: colors.ivory,
+  },
   text: {
     fontFamily: fonts.sans,
     fontSize: 14,
