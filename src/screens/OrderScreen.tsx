@@ -274,7 +274,7 @@ export default function OrderScreen() {
           <ReturnRequests orderId={o.id} />
         </View>
 
-        <RefundBlock orderId={o.id} />
+        <RefundBlock orderId={o.id} customerName={o.customer_name} />
 
         <View style={styles.block}>
           <Eyebrow style={styles.head}>Delivering to</Eyebrow>
@@ -411,12 +411,23 @@ function ItemRow({
         <Text style={styles.name} numberOfLines={2}>
           {it.product_title}
         </Text>
+        {/* "Size XS · Red · Qty 1"; "M / White" would repeat the size and
+            colour (website OrderHistory). */}
         <Text style={styles.small}>
-          {[it.size, it.color].filter(Boolean).join(' / ') ||
-            it.variant_title ||
-            ''}
-          {` · Qty ${it.quantity}`}
+          {[
+            !it.size && !it.color && it.variant_title,
+            it.size && `Size ${it.size}`,
+            it.color,
+            `Qty ${it.quantity}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
+        {it.customisation ? (
+          <Text style={styles.returnTag}>Customised · no return</Text>
+        ) : !it.is_returnable ? (
+          <Text style={styles.returnTag}>Non-refundable</Text>
+        ) : null}
         <MadeToOrderBadge item={it} />
         <CustomisationDetails customisation={it.customisation} />
         <Text style={styles.price}>{formatINR(it.price * it.quantity)}</Text>
@@ -564,16 +575,34 @@ function PartPapers({
           </Text>
         </Touch>
       ) : null}
+      {/* Says why a cancelled part has an invoice, or none (website
+          InvoiceDownloadButton). */}
+      {cancelled && issued === true ? (
+        <Sans style={styles.invoiceNote}>
+          Cancelled after invoicing - see the credit note
+        </Sans>
+      ) : null}
+      {cancelled && issued === false ? (
+        <Sans style={styles.invoiceNote}>
+          No invoice issued - item cancelled before invoicing
+        </Sans>
+      ) : null}
       {creditNote ? <CreditNoteLink vendorOrderId={part.id} /> : null}
     </>
   );
 }
 
 // Refunds for this order, if any (the block hides itself when empty).
-function RefundBlock({ orderId }: { orderId: string }) {
+function RefundBlock({
+  orderId,
+  customerName,
+}: {
+  orderId: string;
+  customerName: string;
+}) {
   return (
     <View style={styles.blockBare}>
-      <RefundHistory orderId={orderId} />
+      <RefundHistory orderId={orderId} customerName={customerName} />
     </View>
   );
 }
@@ -630,6 +659,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingTop: 10,
+  },
+  invoiceNote: {
+    fontSize: 11,
+    color: colors.mutedForeground,
+    marginTop: 2,
   },
   invoiceText: {
     fontFamily: fonts.sansMedium,
@@ -708,6 +742,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: 2,
+  },
+  returnTag: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.mutedForeground,
   },
   mtoBadge: {
     flexDirection: 'row',

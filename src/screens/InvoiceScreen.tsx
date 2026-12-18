@@ -28,6 +28,7 @@ type Address = {
   address_line1?: string;
   address_line2?: string;
   city?: string;
+  state?: string;
   pincode?: string;
 } | null;
 
@@ -52,9 +53,15 @@ interface Invoice {
   seller_gstin: string | null;
   seller_address: Address;
   seller_state: string | null;
+  seller_state_code?: string | null;
+  seller_pan?: string | null;
   billing_name: string;
   billing_address: Address;
   billing_state: string | null;
+  place_of_supply_code?: string | null;
+  // Warehouse route: the goods go to the AllBoutiqs warehouse first.
+  ship_to_name?: string | null;
+  ship_to_address?: Address;
 }
 
 interface Line {
@@ -152,6 +159,9 @@ export default function InvoiceScreen() {
   }, [id]);
 
   const intra = invoice?.supply_type !== 'inter_state';
+  const placeCode = invoice?.place_of_supply_code
+    ? ` (${invoice.place_of_supply_code})`
+    : '';
 
   return (
     <View style={styles.flex}>
@@ -169,6 +179,7 @@ export default function InvoiceScreen() {
                 from 1 Jan 2027). */}
             <Text style={styles.sameSize}>AllBoutiqs</Text>
             <Serif style={styles.title}>Tax Invoice</Serif>
+            <Sans style={styles.text}>Original for recipient</Sans>
             {cashOnDelivery ? (
               <Text style={styles.codBox}>CASH ON DELIVERY ORDER</Text>
             ) : null}
@@ -211,22 +222,56 @@ export default function InvoiceScreen() {
             <Text style={styles.sameSize}>
               {invoice.seller_legal_name || invoice.seller_name}
             </Text>
+            {/* Seller = Legal Business Name (+ GSTIN below); the Boutique /
+                Brand Name is printed too. */}
+            {invoice.seller_legal_name ? (
+              <Sans style={styles.text}>
+                Boutique / Brand Name: {invoice.seller_name}
+              </Sans>
+            ) : null}
             <Sans style={styles.text}>
               {addressLines(invoice.seller_address)}
             </Sans>
-            {invoice.seller_state ? (
-              <Sans style={styles.text}>State: {invoice.seller_state}</Sans>
-            ) : null}
+            <Sans style={styles.text}>
+              State: {invoice.seller_state ?? '-'}
+              {invoice.seller_state_code
+                ? ` (${invoice.seller_state_code})`
+                : ''}
+            </Sans>
             {invoice.seller_gstin ? (
               <Sans style={styles.text}>GSTIN: {invoice.seller_gstin}</Sans>
             ) : null}
-            <Eyebrow style={[styles.head, styles.gapTop]}>Bill to</Eyebrow>
+            {invoice.seller_pan ? (
+              <Sans style={styles.text}>PAN: {invoice.seller_pan}</Sans>
+            ) : null}
+            <Eyebrow style={[styles.head, styles.gapTop]}>
+              {invoice.ship_to_name ? 'Bill to' : 'Bill to / Ship to'}
+            </Eyebrow>
             <Text style={styles.strong}>{invoice.billing_name}</Text>
             <Sans style={styles.text}>
               {addressLines(invoice.billing_address)}
             </Sans>
-            {invoice.billing_state ? (
-              <Sans style={styles.text}>State: {invoice.billing_state}</Sans>
+            <Sans style={styles.text}>
+              State:{' '}
+              {invoice.billing_state ?? invoice.billing_address?.state ?? '-'}
+              {placeCode}
+            </Sans>
+            <Sans style={styles.text}>
+              Place of supply: {invoice.billing_state ?? '-'}
+              {placeCode}
+            </Sans>
+            <Sans style={styles.text}>Tax payable on reverse charge: No</Sans>
+            {invoice.ship_to_name ? (
+              <>
+                <Eyebrow style={[styles.head, styles.gapTop]}>Ship to</Eyebrow>
+                <Text style={styles.strong}>{invoice.ship_to_name}</Text>
+                <Sans style={styles.text}>
+                  {addressLines(invoice.ship_to_address ?? null)}
+                </Sans>
+                <Sans style={styles.text}>
+                  For quality check and onward delivery to the customer
+                </Sans>
+              </>
             ) : null}
           </View>
 

@@ -587,6 +587,9 @@ export interface Refund {
   speed: string;
   initiated_at: string;
   failure_reason: string | null;
+  razorpay_refund_id?: string | null;
+  // When the gateway processed it (the bank can take a few more days).
+  gateway_processed_at?: string | null;
 }
 
 // ---------- invoice (generate-invoice) ----------

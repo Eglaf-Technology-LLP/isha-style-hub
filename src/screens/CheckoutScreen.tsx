@@ -476,6 +476,7 @@ export default function CheckoutScreen() {
     });
     if (r.kind === 'error') {
       setPlacing(false);
+      if (r.walletChanged) qc.invalidateQueries({ queryKey: ['wallet'] });
       return toast(r.message, { important: true });
     }
     if (r.kind === 'placed')

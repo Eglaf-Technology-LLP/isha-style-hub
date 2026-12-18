@@ -486,7 +486,8 @@ export type PlaceResult =
       orderId: string;
       razorpay: { razorpayOrderId: string; amount: number; keyId: string };
     }
-  | { kind: 'error'; message: string };
+  // walletChanged: the wallet balance changed meanwhile (read it again).
+  | { kind: 'error'; message: string; walletChanged?: boolean };
 
 const cancelPending = (orderId: string) =>
   supabase.rpc('cancel_pending_order', { _order_id: orderId });
@@ -768,9 +769,14 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
       );
       if (walletError) {
         await cancelPending(orderId);
+        // The database's own words, as the website shows them ("Your
+        // wallet balance is now ₹X. Please check your order and try
+        // again.").
         return {
           kind: 'error',
+          walletChanged: true,
           message:
+            walletError.message ||
             'Your wallet balance changed - please check and place the order again.',
         };
       }

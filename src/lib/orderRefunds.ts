@@ -25,6 +25,8 @@ export interface RefundEntry {
   state: RefundState;
   at: string;
   reason: string | null;
+  // The gateway refund behind it, when there is one this viewer can read.
+  gateway: Refund | null;
 }
 
 interface CancellationRefund {
@@ -57,6 +59,7 @@ const gatewayEntry = (r: Refund): RefundEntry => ({
   state: gatewayState(r.status),
   at: r.initiated_at,
   reason: r.reason,
+  gateway: r,
 });
 
 export function buildRefundEntries(
@@ -85,6 +88,7 @@ export function buildRefundEntries(
         state: 'processing',
         at: c.created_at,
         reason: c.reason,
+        gateway: null,
       });
       continue;
     }
@@ -99,6 +103,7 @@ export function buildRefundEntries(
         state: 'processing',
         at: c.created_at,
         reason: c.reason,
+        gateway: null,
       });
       continue;
     }
@@ -119,6 +124,7 @@ export function buildRefundEntries(
         state: 'refunded',
         at: c.created_at,
         reason: c.reason,
+        gateway: null,
       });
     }
   }

@@ -1,15 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Landmark, RotateCcw, Wallet } from 'lucide-react-native';
+import {
+  Check,
+  Landmark,
+  Receipt,
+  RotateCcw,
+  Wallet,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Linking,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { formatDateTimeInWords } from '@/lib/dates';
+import { formatDateInWords, formatDateTimeInWords } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
 import { tap } from '@/lib/haptics';
 import {
@@ -28,6 +35,7 @@ import {
   partCancelRefund,
   RefundCharge,
   refundChargeLabel,
+  Refund,
   RefundMethod,
   REFUND_METHOD_LABEL,
   refundOptions,
@@ -203,6 +211,14 @@ export function BankDetailsNote({ orderRef }: { orderRef: string }) {
 
 // ---------- cancel ----------
 
+// A part can be cancelled only until the courier picks it up (website
+// OrderCancellationDialog).
+const FINISHED_STATUSES = ['delivered', 'cancelled', 'returned'];
+const blockedNote = (status: string) =>
+  FINISHED_STATUSES.includes(status)
+    ? `Already ${status} - can't be cancelled`
+    : "Already with the courier - can't be cancelled";
+
 export function CancelSheet({
   order,
   visible,
@@ -297,45 +313,80 @@ export function CancelSheet({
         </View>
       }
     >
+      <Sans style={styles.small}>
+        Select the items you'd like to cancel. This can't be undone.
+      </Sans>
       {parts.length > 1 ? (
         <Text style={styles.label}>What would you like to cancel?</Text>
       ) : null}
       {parts.map(({ part, blocked, items }) => (
-        <Touch
-          key={part.id}
-          disabled={blocked}
-          style={[styles.part, blocked && styles.dim]}
-          onPress={() => setPicked(p => ({ ...p, [part.id]: !p[part.id] }))}
-          accessibilityRole="checkbox"
-          accessibilityState={{
-            checked: !blocked && !!picked[part.id],
-            disabled: blocked,
-          }}
-        >
-          <View
-            style={[styles.box, !blocked && picked[part.id] && styles.boxOn]}
+        <View key={part.id}>
+          <Touch
+            key={part.id}
+            disabled={blocked}
+            style={[styles.part, blocked && styles.dim]}
+            onPress={() => setPicked(p => ({ ...p, [part.id]: !p[part.id] }))}
+            accessibilityRole="checkbox"
+            accessibilityState={{
+              checked: !blocked && !!picked[part.id],
+              disabled: blocked,
+            }}
           >
-            {!blocked && picked[part.id] ? (
-              <Check
-                size={13}
-                color={colors.primaryForeground}
-                strokeWidth={3}
-              />
-            ) : null}
-          </View>
-          <View style={styles.flex}>
-            {items.map(i => (
-              <Text key={i.id} style={styles.itemLine} numberOfLines={1}>
-                {i.product_title} · Qty {i.quantity}
-              </Text>
-            ))}
-            {blocked ? (
-              <Sans style={styles.small}>
-                Already {part.status.replace(/_/g, ' ')} - can't be cancelled
-              </Sans>
-            ) : null}
-          </View>
-        </Touch>
+            <View
+              style={[styles.box, !blocked && picked[part.id] && styles.boxOn]}
+            >
+              {!blocked && picked[part.id] ? (
+                <Check
+                  size={13}
+                  color={colors.primaryForeground}
+                  strokeWidth={3}
+                />
+              ) : null}
+            </View>
+            <View style={[styles.flex, styles.cancelItems]}>
+              {items.map(i => (
+                <View key={i.id} style={styles.cancelItem}>
+                  {i.image ? (
+                    <Image
+                      source={{ uri: i.image }}
+                      style={styles.cancelThumb}
+                    />
+                  ) : (
+                    <View
+                      style={[styles.cancelThumb, styles.cancelThumbEmpty]}
+                    />
+                  )}
+                  <View style={styles.flex}>
+                    <Text style={styles.itemLine} numberOfLines={1}>
+                      {i.product_title}
+                    </Text>
+                    <Sans style={styles.small}>
+                      {[
+                        i.variant_title,
+                        i.size ? `Size: ${i.size}` : null,
+                        i.color ? `Colour: ${i.color}` : null,
+                        `Qty: ${i.quantity}`,
+                        formatINR(i.price * i.quantity),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Sans>
+                  </View>
+                </View>
+              ))}
+              {blocked ? (
+                <Sans style={[styles.small, styles.bad]}>
+                  {blockedNote(part.status)}
+                </Sans>
+              ) : null}
+            </View>
+          </Touch>
+          {items.length > 1 && !blocked ? (
+            <Sans style={[styles.tiny, styles.together]}>
+              These items ship together
+            </Sans>
+          ) : null}
+        </View>
       ))}
 
       <Text style={styles.label}>Reason</Text>
@@ -497,8 +548,15 @@ export function ReorderSheet({
 // method" until the gateway has processed it (client, 27 Nov 2026; website
 // RefundHistory, 4b0e1ed). A customer isn't shown "failed": AllBoutiqs sorts
 // it out, the money is still on its way to them.
-export function RefundHistory({ orderId }: { orderId: string }) {
+export function RefundHistory({
+  orderId,
+  customerName,
+}: {
+  orderId: string;
+  customerName?: string;
+}) {
   const { data } = useOrderRefunds([orderId]);
+  const [receipt, setReceipt] = useState<Refund | null>(null);
   const entries = data?.get(orderId) ?? [];
   if (!entries.length) return null;
   return (
@@ -509,6 +567,7 @@ export function RefundHistory({ orderId }: { orderId: string }) {
         const where = e.destination
           ? refundDestinationText([e.destination])
           : '';
+        const gw = e.gateway;
         return (
           <View key={e.id} style={styles.refund}>
             <View style={styles.flex}>
@@ -523,10 +582,34 @@ export function RefundHistory({ orderId }: { orderId: string }) {
               {state === 'processing' ? (
                 <Sans style={styles.small}>{REFUND_PROCESSING_NOTE}</Sans>
               ) : null}
+              {e.reason ? <Sans style={styles.small}>{e.reason}</Sans> : null}
               <Sans style={styles.small}>
+                {e.destination === 'wallet' ? 'Credited' : 'Started'} on{' '}
                 {formatDateTimeInWords(e.at)}
-                {e.reason ? ` · ${e.reason}` : ''}
               </Sans>
+              {gw?.razorpay_refund_id ? (
+                <Sans style={styles.small}>
+                  Razorpay refund #{gw.razorpay_refund_id}
+                </Sans>
+              ) : null}
+              {gw?.status === 'processed' && gw.gateway_processed_at ? (
+                <Sans style={[styles.small, styles.good]}>
+                  Processed by the payment gateway on{' '}
+                  {formatDateTimeInWords(gw.gateway_processed_at)} - the bank
+                  can take a few more days to show it.
+                </Sans>
+              ) : null}
+              {gw?.status === 'processed' ? (
+                <Touch
+                  hitSlop={8}
+                  style={styles.receiptLink}
+                  onPress={() => setReceipt(gw)}
+                  accessibilityRole="button"
+                >
+                  <Receipt size={13} color={colors.foreground} />
+                  <Text style={styles.receiptLinkText}>Receipt</Text>
+                </Touch>
+              ) : null}
             </View>
             <Text
               style={[
@@ -539,6 +622,82 @@ export function RefundHistory({ orderId }: { orderId: string }) {
           </View>
         );
       })}
+      <RefundReceipt
+        refund={receipt}
+        customerName={customerName}
+        onClose={() => setReceipt(null)}
+      />
+    </View>
+  );
+}
+
+// One refund's receipt (website RefundReceiptDialog). The website prints it.
+function RefundReceipt({
+  refund,
+  customerName,
+  onClose,
+}: {
+  refund: Refund | null;
+  customerName?: string;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet visible={!!refund} title="Refund Receipt" onClose={onClose}>
+      {refund ? (
+        <View>
+          <View style={styles.receiptHead}>
+            <Text style={styles.receiptBrand}>AllBoutiqs</Text>
+            <Sans style={styles.small}>
+              {CONFIG.supportEmail} · {CONFIG.supportPhone}
+            </Sans>
+          </View>
+          <View style={styles.receiptGrid}>
+            <ReceiptField
+              label="Order Reference"
+              value={orderNumber(refund.order_id)}
+            />
+            <ReceiptField
+              label="Refund Date"
+              value={formatDateInWords(refund.initiated_at)}
+            />
+            <ReceiptField label="Customer" value={customerName || '-'} />
+            <ReceiptField
+              label="Razorpay Refund ID"
+              value={refund.razorpay_refund_id || '-'}
+            />
+          </View>
+          <View style={styles.receiptRow}>
+            <Sans style={styles.small}>Refund Reason</Sans>
+            <Text style={styles.receiptValue}>{refund.reason || '-'}</Text>
+          </View>
+          <View style={[styles.receiptRow, styles.receiptTotal]}>
+            <Text style={styles.receiptValue}>Amount Refunded</Text>
+            <Text style={styles.receiptAmount}>
+              {formatINR(Number(refund.amount))}
+            </Text>
+          </View>
+          {refund.gateway_processed_at ? (
+            <Sans style={[styles.small, styles.receiptRow]}>
+              Processed by Razorpay on{' '}
+              {formatDateTimeInWords(refund.gateway_processed_at)}. Bank credit
+              to your original payment method can take a few additional days to
+              reflect.
+            </Sans>
+          ) : null}
+          <Sans style={[styles.tiny, styles.receiptRow]}>
+            To print or save as PDF, open My orders on the AllBoutiqs website.
+          </Sans>
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function ReceiptField({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.receiptField}>
+      <Sans style={styles.small}>{label}</Sans>
+      <Text style={styles.receiptValue}>{value}</Text>
     </View>
   );
 }
@@ -572,6 +731,65 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   bad: { color: colors.destructive },
+  good: { color: colors.success },
+  cancelItems: { gap: 8 },
+  cancelItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cancelThumb: { width: 48, height: 48, backgroundColor: colors.ivory },
+  cancelThumbEmpty: { backgroundColor: colors.muted },
+  together: { marginTop: 0, marginBottom: 6, paddingLeft: 8 },
+  receiptLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    alignSelf: 'flex-start',
+  },
+  receiptLinkText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: colors.foreground,
+    textDecorationLine: 'underline',
+  },
+  receiptHead: {
+    alignItems: 'center',
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  receiptBrand: {
+    fontFamily: fonts.serif,
+    fontSize: 20,
+    color: colors.foreground,
+  },
+  receiptGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingTop: 12,
+    rowGap: 10,
+  },
+  receiptField: { width: '50%', paddingRight: 8 },
+  receiptRow: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  receiptTotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  receiptValue: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.foreground,
+    marginTop: 2,
+  },
+  receiptAmount: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 18,
+    color: colors.foreground,
+  },
   muted: { fontSize: 14, color: colors.mutedForeground, lineHeight: 20 },
   refundAmount: {
     fontFamily: fonts.sansMedium,
