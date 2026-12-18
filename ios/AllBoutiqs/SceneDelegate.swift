@@ -39,12 +39,12 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
    
   }
 
-  // The launch screen (LaunchScreen.storyboard) stays over the app until
+  // The launch screen (BootSplash.storyboard) stays over the app until
   // App.tsx calls BootSplash.hide, so there's no blank screen while the app
   // loads (react-native-bootsplash).
   override func customize(_ rootView: RCTRootView) {
     super.customize(rootView)
-    RNBootSplash.initWithStoryboard("LaunchScreen", rootView: rootView)
+    RNBootSplash.initWithStoryboard("BootSplash", rootView: rootView)
   }
 
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

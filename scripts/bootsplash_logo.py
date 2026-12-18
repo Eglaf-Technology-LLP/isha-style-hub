@@ -10,12 +10,20 @@ overlay that stays until the app's first screen is drawn - so it's a 288dp
 transparent square with everything inside the 192dp circle Android keeps.
 
 iOS gets the same circle, cut out of that square (160pt, transparent
-corners), for LaunchScreen.storyboard - so both phones show the round logo.
+corners), for BootSplash.storyboard - so both phones show the round logo.
+Its asset is named BootSplashLogo-<hash of the picture> (as the library's own
+generator does): iOS keeps a picture of the old launch screen and shows that
+first, and a new name each time the logo changes makes it draw the new one.
 
 The mark is cut from the 1024px iOS app icon (same artwork, sharper than the
 432px Android foreground); its size and place come from the Android icon.
 """
+import glob
+import hashlib
+import json
 import os
+import re
+import shutil
 
 from PIL import Image, ImageDraw
 
@@ -78,10 +86,31 @@ for name, ratio in DENSITIES.items():
     print(name, out.width, "px")
 
 # iOS: just the circle (CIRCLE_DP pt square), the storyboard centres it.
-IOS = "ios/AllBoutiqs/Images.xcassets/LaunchLogo.imageset"
+XCASSETS = "ios/AllBoutiqs/Images.xcassets"
+STORYBOARD = "ios/AllBoutiqs/BootSplash.storyboard"
+logos = {}
 for sc in (1, 2, 3):
     out = splash(sc)
     c, h = out.width / 2, CIRCLE_DP * sc / 2
-    out = out.crop((round(c - h), round(c - h), round(c + h), round(c + h)))
-    out.save(f"{IOS}/launch-logo@{sc}x.png", optimize=True)
+    logos[sc] = out.crop((round(c - h), round(c - h), round(c + h), round(c + h)))
+name = "BootSplashLogo-" + hashlib.sha256(logos[3].tobytes()).hexdigest()[:6]
+
+for old_set in glob.glob(f"{XCASSETS}/LaunchLogo.imageset") + glob.glob(f"{XCASSETS}/BootSplashLogo-*.imageset"):
+    shutil.rmtree(old_set)
+folder = f"{XCASSETS}/{name}.imageset"
+os.makedirs(folder)
+images = []
+for sc, out in logos.items():
+    out.save(f"{folder}/logo@{sc}x.png", optimize=True)
+    images.append({"idiom": "universal", "filename": f"logo@{sc}x.png", "scale": f"{sc}x"})
     print(f"ios @{sc}x", out.width, "px")
+with open(f"{folder}/Contents.json", "w") as f:
+    json.dump({"images": images, "info": {"author": "xcode", "version": 1}}, f, indent=2)
+    f.write("\n")
+
+sb = open(STORYBOARD).read()
+sb = re.sub(r'image="[^"]+"', f'image="{name}"', sb)
+sb = re.sub(r'<image name="[^"]+" width="\d+" height="\d+"/>',
+            f'<image name="{name}" width="{CIRCLE_DP}" height="{CIRCLE_DP}"/>', sb)
+open(STORYBOARD, "w").write(sb)
+print("ios", name)
