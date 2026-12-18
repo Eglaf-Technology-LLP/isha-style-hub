@@ -103,15 +103,38 @@ export const visibleImages = (r: Review, me: string | null) =>
     i => i.status === 'approved' || i.user_id === me,
   );
 
+// Whether customers' review photos wait for AllBoutiqs' approval (Admin
+// setting; website ProductReviews).
+export function usePhotosNeedApproval() {
+  return useQuery({
+    queryKey: ['review-images-approval'],
+    staleTime: 30 * 60 * 1000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('platform_settings')
+        .select('review_images_require_approval')
+        .maybeSingle();
+      return (
+        (data as { review_images_require_approval?: boolean } | null)
+          ?.review_images_require_approval !== false
+      );
+    },
+  });
+}
+
 export function useReviewActions(productId: string) {
   const qc = useQueryClient();
   const user = useSession(st => st.user);
   const refresh = () =>
     qc.invalidateQueries({ queryKey: ['reviews', productId] });
 
+  // imageUrls: photos already uploaded (lib/returns uploadPhoto, the
+  // "reviews" folder), attached as review_images (website
+  // useProductReviews).
   const save = async (
     form: { rating: number; title: string; review_text: string },
     existingId?: string,
+    imageUrls: string[] = [],
   ): Promise<string | null> => {
     if (!user) return 'Please sign in to write a review.';
     const row = {
@@ -119,21 +142,44 @@ export function useReviewActions(productId: string) {
       title: form.title.trim() || null,
       review_text: form.review_text.trim() || null,
     };
-    const { error } = existingId
-      ? await supabase
-          .from('product_reviews')
-          .update({ ...row, updated_at: new Date().toISOString() })
-          .eq('id', existingId)
-          .eq('user_id', user.id)
-      : await supabase
-          .from('product_reviews')
-          .insert({ ...row, product_id: productId, user_id: user.id });
-    if (error)
-      return error.code === '23505'
-        ? 'You have already reviewed this product.'
-        : friendly(error, "Couldn't save your review. Please try again.");
+    let reviewId = existingId ?? null;
+    if (existingId) {
+      const { error } = await supabase
+        .from('product_reviews')
+        .update({ ...row, updated_at: new Date().toISOString() })
+        .eq('id', existingId)
+        .eq('user_id', user.id);
+      if (error)
+        return friendly(error, "Couldn't save your review. Please try again.");
+    } else {
+      const { data, error } = await supabase
+        .from('product_reviews')
+        .insert({ ...row, product_id: productId, user_id: user.id })
+        .select('id')
+        .single();
+      if (error)
+        return error.code === '23505'
+          ? 'You have already reviewed this product.'
+          : friendly(error, "Couldn't save your review. Please try again.");
+      reviewId = (data as { id: string }).id;
+    }
+    let photosFailed = false;
+    if (reviewId && imageUrls.length) {
+      const { error } = await (supabase as any)
+        .from('review_images')
+        .insert(
+          imageUrls.map(url => ({
+            review_id: reviewId,
+            user_id: user.id,
+            url,
+          })),
+        );
+      photosFailed = !!error;
+    }
     refresh();
-    return null;
+    return photosFailed
+      ? 'Review saved, but the photos could not be attached'
+      : null;
   };
 
   const remove = async (id: string): Promise<string | null> => {
@@ -455,18 +501,35 @@ export function rememberPin(pin: string) {
 
 // ---------- back-in-stock alerts (stock_notifications) ----------
 
+// Signed in: the account's alerts (website useStockNotifications);
+// otherwise by email.
 export async function isSubscribedToStock(
   productId: string,
   email: string,
 ): Promise<boolean> {
-  const { data } = await (supabase as any)
+  const userId = useSession.getState().user?.id;
+  let query = (supabase as any)
     .from('stock_notifications')
     .select('id')
     .eq('product_id', productId)
-    .eq('email', email)
-    .eq('is_notified', false)
-    .maybeSingle();
-  return !!data;
+    .eq('is_notified', false);
+  query = userId ? query.eq('user_id', userId) : query.eq('email', email);
+  const { data } = await query.limit(1);
+  return (data ?? []).length > 0;
+}
+
+// Signed in only, as on the website: no more alert for this piece.
+export async function unsubscribeFromStock(
+  productId: string,
+): Promise<string | null> {
+  const userId = useSession.getState().user?.id;
+  if (!userId) return 'Please sign in to stop the alert.';
+  const { error } = await (supabase as any)
+    .from('stock_notifications')
+    .delete()
+    .eq('product_id', productId)
+    .eq('user_id', userId);
+  return error ? friendly(error, 'Failed to unsubscribe') : null;
 }
 
 export async function subscribeToStock(

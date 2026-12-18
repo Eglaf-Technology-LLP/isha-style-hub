@@ -1,7 +1,13 @@
 import { useGo, useParams } from '@/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'react-native';
-import { BadgeCheck, RotateCcw, ShieldCheck, Truck } from 'lucide-react-native';
+import {
+  BadgeCheck,
+  RotateCcw,
+  ShieldCheck,
+  Star,
+  Truck,
+} from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Listing } from '@/components/Listing';
@@ -43,6 +49,26 @@ function useStoreShipping(vendorId: string | undefined, charged: boolean) {
   });
 }
 
+// Trusted Partner and the boutique's star rating (website StorePage).
+function useStoreStanding(vendorId: string | undefined) {
+  return useQuery({
+    queryKey: ['store-standing', vendorId],
+    enabled: !!vendorId,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('vendors')
+        .select('is_trusted, rating')
+        .eq('id', vendorId!)
+        .maybeSingle();
+      return data as {
+        is_trusted: boolean | null;
+        rating: number | null;
+      } | null;
+    },
+  });
+}
+
 // A boutique's own shop: banner, logo, story, then its pieces. Only the round
 // logo overlaps the banner; the code line, name and description sit below.
 export default function StoreScreen() {
@@ -55,6 +81,7 @@ export default function StoreScreen() {
   const windowHours = useReturnWindowHours();
   const { data: shippingCharged = false } = useShippingCharged();
   const { data: shipping } = useStoreShipping(b?.id, shippingCharged);
+  const { data: standing } = useStoreStanding(b?.id);
   // Only this boutique's pieces (the listing's scope); the categories it
   // sells in can be ticked in Filter.
   const live = b ? summary.data?.boutiques.get(b.id) : undefined;
@@ -179,6 +206,29 @@ export default function StoreScreen() {
                     <BadgeCheck size={18} color={colors.gold} />
                   ) : null}
                 </View>
+                {b.is_founding || standing?.is_trusted || standing?.rating ? (
+                  <View style={styles.badges}>
+                    {b.is_founding ? (
+                      <Text style={styles.badge}>Founding boutique</Text>
+                    ) : null}
+                    {standing?.is_trusted ? (
+                      <View style={styles.badgeRow}>
+                        <ShieldCheck size={11} color={colors.gold} />
+                        <Text style={styles.badgeText}>Trusted Partner</Text>
+                      </View>
+                    ) : null}
+                    {standing?.rating ? (
+                      <View style={styles.ratingRow}>
+                        <Star
+                          size={13}
+                          color={colors.gold}
+                          fill={colors.gold}
+                        />
+                        <Text style={styles.ratingText}>{standing.rating}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
                 {b.description ? (
                   <Sans
                     style={{
@@ -209,6 +259,47 @@ export default function StoreScreen() {
 }
 
 const styles = StyleSheet.create({
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  badge: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.gold,
+    borderWidth: 1,
+    borderColor: colors.goldSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.goldSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  badgeText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.foreground,
+  },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  ratingText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.foreground,
+  },
   closed: {
     flex: 1,
     alignItems: 'center',

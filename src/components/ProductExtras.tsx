@@ -1,13 +1,15 @@
 import {
   BellRing,
+  Camera,
   ChevronDown,
   CircleX,
-  Image as ImageIcon,
+  ImagePlus,
   MapPin,
   Ruler,
   Star,
   Trash2,
   Truck,
+  X,
 } from 'lucide-react-native';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -30,12 +32,15 @@ import {
   rememberPin,
   Review,
   subscribeToStock,
+  unsubscribeFromStock,
   unitLabel,
   useReviewActions,
   useReviews,
   useSizeChart,
   visibleImages,
+  usePhotosNeedApproval,
 } from '@/lib/productExtras';
+import { photoProblem, pickPhotos, uploadPhoto } from '@/lib/returns';
 import { formatDateInWords } from '@/lib/dates';
 import { toast } from '@/lib/toast';
 import { useGo } from '@/navigation';
@@ -219,9 +224,19 @@ export function NotifyMe({ productId }: { productId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user?.email)
-      isSubscribedToStock(productId, user.email).then(setSubscribed);
-  }, [productId, user?.email]);
+    if (user)
+      isSubscribedToStock(productId, user.email ?? '').then(setSubscribed);
+  }, [productId, user]);
+
+  // Tap to stop the alert (signed in, website StockNotificationButton).
+  const unsubscribe = async () => {
+    setBusy(true);
+    const err = await unsubscribeFromStock(productId);
+    setBusy(false);
+    if (err) return toast(err, { important: true });
+    setSubscribed(false);
+    toast('Unsubscribed from stock notifications');
+  };
 
   const submit = async () => {
     const e = email.trim().toLowerCase();
@@ -239,12 +254,21 @@ export function NotifyMe({ productId }: { productId: string }) {
 
   if (subscribed) {
     return (
-      <View style={styles.notifyDone}>
+      <Touch
+        style={styles.notifyDone}
+        disabled={!user || busy}
+        onPress={unsubscribe}
+        accessibilityRole="button"
+        accessibilityHint={user ? 'Stops the alert' : undefined}
+      >
         <BellRing size={17} color={colors.success} />
-        <Sans style={styles.flex1}>
-          We'll email you when it's back in stock.
-        </Sans>
-      </View>
+        <View style={styles.flex1}>
+          <Sans>You'll be notified when back in stock.</Sans>
+          {user ? (
+            <Sans style={styles.muted}>Tap to stop the alert.</Sans>
+          ) : null}
+        </View>
+      </Touch>
     );
   }
   return (
@@ -433,6 +457,8 @@ export function RatingLine({ productId }: { productId: string }) {
   );
 }
 
+const MAX_REVIEW_PHOTOS = 5;
+
 export function Reviews({ productId }: { productId: string }) {
   const go = useGo();
   const user = useSession(st => st.user);
@@ -445,6 +471,33 @@ export function Reviews({ productId }: { productId: string }) {
 
   // Approved reviews for everyone; your own even while it waits for approval.
   const list = data.filter(r => r.is_approved || r.user_id === user?.id);
+  // Ten first; every review on request (the website lists them all).
+  const [allReviews, setAllReviews] = useState(false);
+  // Up to 5 photos with a review, uploaded as they're picked (website
+  // ProductReviews).
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const { data: photosNeedApproval = true } = usePhotosNeedApproval();
+  const addPhotos = async (fromCamera: boolean) => {
+    const room = MAX_REVIEW_PHOTOS - photos.length;
+    if (room <= 0) return;
+    const picked = (await pickPhotos(fromCamera, room)).slice(0, room);
+    if (!picked.length) return;
+    setUploading(true);
+    const urls: string[] = [];
+    for (const asset of picked) {
+      const problem = photoProblem(asset);
+      if (problem) {
+        toast(problem, { important: true });
+        continue;
+      }
+      const url = await uploadPhoto(asset, 'reviews');
+      if (url) urls.push(url);
+      else toast("Couldn't upload a photo. Please try again.");
+    }
+    setUploading(false);
+    setPhotos(p => [...p, ...urls].slice(0, MAX_REVIEW_PHOTOS));
+  };
   const mine = data.find(r => r.user_id === user?.id);
   const approved = data.filter(r => r.is_approved);
   const avg = approved.length
@@ -459,6 +512,7 @@ export function Reviews({ productId }: { productId: string }) {
     if (!user) return go('/signin');
     setEditing(r);
     setError(null);
+    setPhotos([]);
     setForm(
       r === 'new'
         ? { rating: 0, title: '', review_text: '' }
@@ -473,9 +527,11 @@ export function Reviews({ productId }: { productId: string }) {
   const submit = async () => {
     if (!form.rating) return setError('Please choose a star rating.');
     setBusy(true);
+    if (uploading) return setError('Please wait for the photos to upload.');
     const err = await save(
       form,
       editing && editing !== 'new' ? editing.id : undefined,
+      photos,
     );
     setBusy(false);
     if (err) return setError(err);
@@ -527,7 +583,7 @@ export function Reviews({ productId }: { productId: string }) {
         </Sans>
       ) : null}
 
-      {list.slice(0, 10).map(r => (
+      {(allReviews ? list : list.slice(0, 10)).map(r => (
         <View key={r.id} style={styles.review}>
           <View style={styles.inline}>
             <Stars value={r.rating} size={12} />
@@ -570,6 +626,14 @@ export function Reviews({ productId }: { productId: string }) {
           </View>
         </View>
       ))}
+      {!allReviews && list.length > 10 ? (
+        <Button
+          label={`Show all ${list.length} reviews`}
+          variant="outline"
+          onPress={() => setAllReviews(true)}
+          style={styles.allReviews}
+        />
+      ) : null}
 
       <Sheet
         visible={editing !== null}
@@ -597,11 +661,52 @@ export function Reviews({ productId }: { productId: string }) {
           maxLength={2000}
           style={[styles.input, styles.textarea]}
         />
-        <View style={[styles.inline, styles.gapSm]}>
-          <ImageIcon size={14} color={colors.mutedForeground} />
-          <Sans style={styles.small}>
-            Adding photos: on the website for now.
-          </Sans>
+        <Text style={styles.label}>Photos (optional)</Text>
+        <Sans style={styles.small}>
+          Share how it looks after it arrived or when you wore it - up to{' '}
+          {MAX_REVIEW_PHOTOS} photos.
+          {photosNeedApproval
+            ? ' Photos appear once our team approves them.'
+            : ''}
+        </Sans>
+        <View style={[styles.photos, styles.gapSm]}>
+          {photos.map(url => (
+            <View key={url}>
+              <Image source={{ uri: url }} style={styles.photo} />
+              <Touch
+                hitSlop={8}
+                style={styles.photoRemove}
+                onPress={() => setPhotos(p => p.filter(u => u !== url))}
+                accessibilityLabel="Remove photo"
+              >
+                <X size={12} color={colors.ivory} />
+              </Touch>
+            </View>
+          ))}
+          {photos.length < MAX_REVIEW_PHOTOS ? (
+            <>
+              <Touch
+                style={styles.photoAdd}
+                disabled={uploading}
+                onPress={() => addPhotos(false)}
+                accessibilityLabel="Add photos"
+              >
+                {uploading ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <ImagePlus size={20} color={colors.foreground} />
+                )}
+              </Touch>
+              <Touch
+                style={styles.photoAdd}
+                disabled={uploading}
+                onPress={() => addPhotos(true)}
+                accessibilityLabel="Take a photo"
+              >
+                <Camera size={20} color={colors.foreground} />
+              </Touch>
+            </>
+          ) : null}
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button
@@ -674,6 +779,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   muted: { color: colors.mutedForeground },
+  allReviews: { marginTop: 12 },
   good: { color: colors.success },
   dates: { marginTop: 10, gap: 6 },
   dateLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -810,8 +916,28 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   reviewText: { lineHeight: 21, marginTop: 4 },
-  photos: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   photo: { width: 64, height: 64, backgroundColor: colors.muted },
+  photoAdd: {
+    width: 64,
+    height: 64,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoRemove: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(27,22,19,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   reviewFoot: {
     flexDirection: 'row',
     justifyContent: 'space-between',
