@@ -13,6 +13,7 @@ import { supabase } from './supabase';
 export interface Profile {
   full_name: string;
   phone: string;
+  avatar_url: string | null;
 }
 
 export function useProfile() {
@@ -23,10 +24,14 @@ export function useProfile() {
     queryFn: async (): Promise<Profile> => {
       const { data } = await supabase
         .from('profiles')
-        .select('full_name, phone')
+        .select('full_name, phone, avatar_url')
         .eq('user_id', userId!)
         .maybeSingle();
-      return { full_name: data?.full_name ?? '', phone: data?.phone ?? '' };
+      return {
+        full_name: data?.full_name ?? '',
+        phone: data?.phone ?? '',
+        avatar_url: data?.avatar_url ?? null,
+      };
     },
   });
 }
@@ -36,6 +41,8 @@ export function useProfile() {
 // profile too - as on the website.
 export async function saveProfile(p: {
   full_name: string;
+  // Left as it is when not given.
+  avatar_url?: string | null;
 }): Promise<string | null> {
   const user = useSession.getState().user;
   if (!user) return 'Please sign in again.';
@@ -44,6 +51,7 @@ export async function saveProfile(p: {
       user_id: user.id,
       full_name: p.full_name.trim() || null,
       ...(user.phone ? { phone: `+${user.phone.replace(/\D/g, '')}` } : {}),
+      ...(p.avatar_url !== undefined ? { avatar_url: p.avatar_url } : {}),
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },

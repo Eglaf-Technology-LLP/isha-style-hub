@@ -1,5 +1,8 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
+import { Camera } from 'lucide-react-native';
 import {
+  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -9,7 +12,7 @@ import {
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Field } from '@/components/Form';
-import { Button, Sans } from '@/components/ui';
+import { Button, Sans, Serif, Touch } from '@/components/ui';
 import { saveProfile, useProfile } from '@/lib/account';
 import {
   contactTaken,
@@ -25,6 +28,7 @@ import {
   verifyPhoneChange,
 } from '@/lib/auth';
 import { success, tap } from '@/lib/haptics';
+import { photoProblem, pickPhotos, uploadAvatar } from '@/lib/returns';
 import { toast } from '@/lib/toast';
 import { useBack } from '@/navigation';
 import { CODE_LENGTH, CodeBoxes } from '@/screens/SignInScreen';
@@ -51,15 +55,47 @@ export default function MyProfileScreen() {
   // A refetch (after a number is verified) mustn't wipe a name typed but
   // not saved yet.
   const edited = useRef(false);
+  // The profile photo (website ProfileSection): uploaded on pick, saved
+  // with Save. undefined = unchanged.
+  const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
+  const [uploading, setUploading] = useState(false);
+  const shownAvatar = avatar === undefined ? data?.avatar_url : avatar;
 
   useEffect(() => {
     if (data && !edited.current) setName(data.full_name);
   }, [data]);
 
+  const pickAvatar = async () => {
+    const [asset] = await pickPhotos(false, 1);
+    if (!asset) return;
+    const problem = photoProblem(asset);
+    if (problem) return toast(problem, { important: true });
+    setUploading(true);
+    const url = await uploadAvatar(asset);
+    setUploading(false);
+    if (!url) return toast('Failed to upload the photo', { important: true });
+    setAvatar(url);
+    toast('Photo uploaded! Tap Save to confirm.');
+  };
+
+  const initials =
+    (name || data?.full_name || '')
+      .split(' ')
+      .map(n => n[0])
+      .filter(Boolean)
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() ||
+    user?.email?.charAt(0).toUpperCase() ||
+    'U';
+
   const save = async () => {
     setError(null);
     setBusy(true);
-    const err = await saveProfile({ full_name: name });
+    const err = await saveProfile({
+      full_name: name,
+      ...(avatar !== undefined ? { avatar_url: avatar } : {}),
+    });
     setBusy(false);
     if (err) return setError(err);
     success();
@@ -76,6 +112,30 @@ export default function MyProfileScreen() {
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.avatarRow}>
+          <View style={styles.avatar}>
+            {shownAvatar ? (
+              <Image source={{ uri: shownAvatar }} style={styles.avatarImg} />
+            ) : (
+              <Serif style={styles.initials}>{initials}</Serif>
+            )}
+            <Touch
+              style={styles.avatarEdit}
+              onPress={pickAvatar}
+              disabled={uploading}
+              accessibilityLabel="Change photo"
+            >
+              {uploading ? (
+                <ActivityIndicator
+                  size="small"
+                  color={colors.primaryForeground}
+                />
+              ) : (
+                <Camera size={15} color={colors.primaryForeground} />
+              )}
+            </Touch>
+          </View>
+        </View>
         {!isLoading && !data?.full_name ? (
           <Sans style={styles.note}>
             Add your name - it goes on your orders and invoices.
@@ -338,6 +398,30 @@ function VerifiedField({
 }
 
 const styles = StyleSheet.create({
+  avatarRow: { alignItems: 'center', marginBottom: 20 },
+  avatar: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 1,
+    borderColor: colors.goldSoft,
+    backgroundColor: colors.ivory,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarImg: { width: 94, height: 94, borderRadius: 47 },
+  initials: { fontSize: 32, color: colors.primary },
+  avatarEdit: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1, backgroundColor: colors.background },
   body: { padding: 20, paddingBottom: 40 },
   note: {

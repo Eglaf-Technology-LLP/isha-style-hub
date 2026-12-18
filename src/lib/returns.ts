@@ -387,6 +387,27 @@ export async function uploadPhoto(
     .publicUrl;
 }
 
+// The profile photo: one file per customer, <uid>/avatar.<ext>, replaced
+// on each upload (website ProfileSection). The address carries a version so
+// a phone that showed the old photo loads the new one.
+export async function uploadAvatar(asset: Asset): Promise<string | null> {
+  const userId = useSession.getState().user?.id;
+  if (!userId || !asset.base64) return null;
+  const kind = photoKind(asset.base64);
+  if (!kind || kind === 'heic') return null;
+  const path = `${userId}/avatar.${kind === 'jpeg' ? 'jpg' : kind}`;
+  const { error } = await supabase.storage
+    .from('category-images')
+    .upload(path, decode(asset.base64), {
+      contentType: MIME[kind],
+      upsert: true,
+    });
+  if (error) return null;
+  const url = supabase.storage.from('category-images').getPublicUrl(path)
+    .data.publicUrl;
+  return `${url}?v=${Date.now()}`;
+}
+
 // ---------- videos (the return request's optional video) ----------
 // The website's video rule (src/lib/uploadPrep.ts): MP4 or MOV, up to 50 MB.
 // The website compresses a larger one in the browser; here the picker
