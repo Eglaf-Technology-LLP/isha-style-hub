@@ -6,7 +6,7 @@ import { COMPANY } from '@/content/company';
 import { formatDateInWords } from '@/lib/dates';
 import { formatMoney } from '@/lib/format';
 import { invoiceLineDescription } from '@/lib/invoiceLine';
-import { amountInWords } from '@/lib/orders';
+import { amountInWords, orderNumber } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/theme';
 import { Sheet } from './Listing';
@@ -191,6 +191,10 @@ function CreditNoteView({ note }: { note: CreditNote }) {
   );
   return (
     <View style={styles.note}>
+      {/* As the tax invoice: AllBoutiqs on top, the seller's name in the
+          same size (website b4fceff, Consumer Protection (E-Commerce) Rule
+          4(14)). */}
+      <Text style={styles.sameSize}>AllBoutiqs</Text>
       <Serif style={styles.title}>Credit Note</Serif>
       <Sans style={styles.text}>Original for recipient</Sans>
       <View style={styles.gap}>
@@ -206,7 +210,8 @@ function CreditNoteView({ note }: { note: CreditNote }) {
             }`}
           />
         ) : null}
-        <Row label="Order No" value={note.order_id.slice(0, 8).toUpperCase()} />
+        {/* "#2A9947D7", one way everywhere (website 5e2079e). */}
+        <Row label="Order No" value={orderNumber(note.order_id)} />
         {note.reason ? (
           <Row
             label="Reason"
@@ -216,7 +221,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
       </View>
 
       <Eyebrow style={[styles.head, styles.gapTop]}>Issued by (seller)</Eyebrow>
-      <Text style={styles.strong}>
+      <Text style={styles.sameSize}>
         {note.seller_legal_name ?? note.seller_name}
       </Text>
       {note.seller_legal_name ? (
@@ -443,6 +448,12 @@ const styles = StyleSheet.create({
   gap: { marginTop: 10 },
   gapTop: { marginTop: 14 },
   strong: { fontFamily: fonts.sansSemi, color: colors.foreground },
+  // AllBoutiqs and the seller's name, the same size and weight (Rule 4(14)).
+  sameSize: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 16,
+    color: colors.foreground,
+  },
   text: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
   line: {
     paddingVertical: 10,

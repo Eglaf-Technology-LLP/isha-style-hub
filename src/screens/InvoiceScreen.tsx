@@ -153,6 +153,11 @@ export default function InvoiceScreen() {
       {invoice ? (
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.card}>
+            {/* AllBoutiqs at the very top, the title under it, and the
+                seller's name in the same size (website b4fceff, client
+                14 Dec 2026: Consumer Protection (E-Commerce) Rule 4(14),
+                from 1 Jan 2027). */}
+            <Text style={styles.sameSize}>AllBoutiqs</Text>
             <Serif style={styles.title}>Tax Invoice</Serif>
             {cashOnDelivery ? (
               <Text style={styles.codBox}>CASH ON DELIVERY ORDER</Text>
@@ -193,7 +198,7 @@ export default function InvoiceScreen() {
 
           <View style={styles.card}>
             <Eyebrow style={styles.head}>Sold by</Eyebrow>
-            <Text style={styles.strong}>
+            <Text style={styles.sameSize}>
               {invoice.seller_legal_name || invoice.seller_name}
             </Text>
             <Sans style={styles.text}>
@@ -351,6 +356,12 @@ const styles = StyleSheet.create({
   },
   card: { backgroundColor: colors.ivory, padding: 16, marginBottom: 8 },
   title: { fontSize: 24, marginBottom: 10 },
+  // AllBoutiqs and the seller's name, the same size and weight (Rule 4(14)).
+  sameSize: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 16,
+    color: colors.foreground,
+  },
   codBox: {
     alignSelf: 'flex-start',
     borderWidth: 2,

@@ -216,8 +216,10 @@ export default function CheckoutScreen() {
     cod.status === 'unavailable';
   // Not signed in: Cash on Delivery as for signed-in customers, unless an
   // admin has switched it off for guests - then it needs a one-time code
-  // sign-in, shown as a greyed-out option (website ef87773).
-  const guestCodOff = guest && !guestCheckout?.codEnabled;
+  // sign-in, shown as a greyed-out option (website ef87773). Taken as on
+  // until the setting has loaded, as the website does (the database checks
+  // it again when the order is placed).
+  const guestCodOff = guest && guestCheckout?.codEnabled === false;
   const codDisabled = codOffForOrder || guestCodOff;
   // A product whose listing has Cash on Delivery off, and a made-to-order
   // piece, get no line of their own (client, 7 Dec 2026; website 689763e,

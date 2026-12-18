@@ -813,8 +813,10 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
     // The database's own reasons are written for shoppers (price_order,
     // price_order_item, sold_out_made_to_order_trigger, and for a guest
     // guard_guest_checkout_order); anything else gets a plain sentence.
+    // "Make to order pieces" / "At most 10": the wording since website
+    // 6b7fab6 (migration 20261217150000); "made-to-order pieces" before.
     const shopperReason =
-      /no longer available|can't be used any more|isn't for any item|minimum order|Cash on Delivery (charge|fee) has changed|Address line 1 needs at least|choose a quantity|choose again|try again|place the order again|made-to-order pieces|Please sign in|valid 10-digit mobile|valid email address|Terms and Conditions/i.test(
+      /no longer available|can't be used any more|isn't for any item|minimum order|Cash on Delivery (charge|fee) has changed|Address line 1 needs at least|choose a quantity|choose again|try again|place the order again|made-to-order pieces|Make to order pieces|At most 10|Please sign in|valid 10-digit mobile|valid email address|Terms and Conditions/i.test(
         raw,
       );
     console.warn('[AllBoutiqs] place order', raw);
