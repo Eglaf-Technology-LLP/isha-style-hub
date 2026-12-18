@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Check, ImagePlus, Video, X } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  ImagePlus,
+  Truck,
+  Video,
+  X,
+} from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +22,7 @@ import { CONFIG } from '@/config';
 import { formatDateInWords } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
 import {
+  BANK_REFUND_DAYS,
   CHARGE_FREE_RETURN_REASONS,
   Order,
   OrderItem,
@@ -217,7 +226,9 @@ export function ReturnSheet({
       method === 'bank'
         ? `Return request submitted. Please email your bank details (account holder name, account number, bank name, IFSC code) to ${
             CONFIG.supportEmail
-          } with order ${orderNumber(order.id)}.`
+          } with order ${orderNumber(
+            order.id,
+          )}. We transfer the refund within ${BANK_REFUND_DAYS} working days after the quality check.`
         : 'Return request submitted successfully!',
       { important: true },
     );
@@ -248,6 +259,37 @@ export function ReturnSheet({
           Return & Refund Policy
         </Text>
       </Sans>
+
+      {/* Before the photos: the tag stays on, or the return can't be
+          accepted (website ReturnRequestForm, on the live site). */}
+      <View style={styles.tagRule}>
+        <AlertTriangle size={16} color={colors.gold} strokeWidth={1.8} />
+        <View style={styles.flex}>
+          <Text style={styles.tagRuleHead}>Before you take the photos</Text>
+          <Text style={styles.tagRuleText}>
+            •{' '}
+            <Text style={styles.tagRuleStrong}>
+              Keep the original tag attached.
+            </Text>{' '}
+            Don't cut, remove or break it - items without an intact tag can't be
+            accepted for return.
+          </Text>
+          <Text style={styles.tagRuleText}>
+            • Add {MIN_PHOTOS_PER_ITEM} clear photos of every item: the{' '}
+            <Text style={styles.tagRuleStrong}>front</Text>, the{' '}
+            <Text style={styles.tagRuleStrong}>back</Text>, and a{' '}
+            <Text style={styles.tagRuleStrong}>close-up of the tag</Text>.
+          </Text>
+          <Text style={styles.tagRuleText}>
+            • The item must be unused, unwashed and unaltered, with its original
+            packaging if you still have it.
+          </Text>
+          <Text style={styles.tagRuleText}>
+            • Pack it the same way for the courier pickup - we check it against
+            these photos.
+          </Text>
+        </View>
+      </View>
 
       <Text style={styles.label}>Items</Text>
       {items.map(i => {
@@ -402,6 +444,12 @@ export function ReturnSheet({
       )}
 
       <Text style={styles.label}>Reason</Text>
+      {customisedChosen ? (
+        <Sans style={[styles.small, styles.customNote]}>
+          Customised pieces can be returned only if they arrived damaged or were
+          the wrong item, within 24 hours of delivery.
+        </Sans>
+      ) : null}
       {reasons.map(r => (
         <Touch
           key={r}
@@ -436,6 +484,14 @@ export function ReturnSheet({
             CHARGE_FREE_RETURN_REASONS.includes(reason) ? null : charge ?? null
           }
         />
+      </View>
+      {/* Customers pay nothing for the return pickup. */}
+      <View style={styles.pickup}>
+        <Truck size={15} color={colors.success} strokeWidth={1.8} />
+        <Text style={styles.pickupText}>
+          <Text style={styles.pickupStrong}>Free Pickup</Text> · The courier
+          collects your piece from your address at no cost.
+        </Text>
       </View>
       {/* Inside the sheet, so it opens on top of it. */}
       <LegalModal kind={policy} onClose={() => setPolicy(null)} />
@@ -553,6 +609,48 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   intro: { marginTop: 10 },
+  tagRule: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.ivory,
+  },
+  tagRuleHead: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: colors.foreground,
+    marginBottom: 4,
+  },
+  tagRuleText: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.foreground,
+    marginTop: 2,
+  },
+  tagRuleStrong: { fontFamily: fonts.sansSemi },
+  customNote: { marginBottom: 8 },
+  pickup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.success,
+    backgroundColor: '#E7F0E9',
+  },
+  pickupText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.success,
+  },
+  pickupStrong: { fontFamily: fonts.sansSemi },
   policyLink: { color: colors.primary, textDecorationLine: 'underline' },
   videoRow: {
     flexDirection: 'row',

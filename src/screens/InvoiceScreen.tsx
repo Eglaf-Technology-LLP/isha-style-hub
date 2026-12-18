@@ -7,6 +7,10 @@ import {
   View,
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
+import {
+  PlatformInvoice,
+  PlatformInvoiceView,
+} from '@/components/CreditNoteSheet';
 import { Eyebrow, Sans, Serif } from '@/components/ui';
 import { COMPANY } from '@/content/company';
 import { formatDateInWords } from '@/lib/dates';
@@ -116,6 +120,11 @@ export default function InvoiceScreen() {
   // 8 Dec 2026; website f885b24). From the server; "Cash on Delivery" mode
   // before it sent it.
   const [cashOnDelivery, setCashOnDelivery] = useState(false);
+  // AllBoutiqs' own invoice for the COD fee and any shipping charge that
+  // isn't the boutique's, issued with this one (website
+  // InvoiceDownloadButton; generate-invoice's platform_invoice).
+  const [platformInvoice, setPlatformInvoice] =
+    useState<PlatformInvoice | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -138,6 +147,7 @@ export default function InvoiceScreen() {
         setCashOnDelivery(
           data.cash_on_delivery ?? data.payment_mode === 'Cash on Delivery',
         );
+        setPlatformInvoice(data.platform_invoice ?? null);
       });
   }, [id]);
 
@@ -318,6 +328,11 @@ export default function InvoiceScreen() {
               operator). No signature is required.
             </Sans>
           </View>
+          {platformInvoice ? (
+            <View style={[styles.card, styles.platform]}>
+              <PlatformInvoiceView invoice={platformInvoice} />
+            </View>
+          ) : null}
           <Sans style={styles.foot}>
             To print or save as PDF, open My orders on the AllBoutiqs website.
           </Sans>
@@ -355,6 +370,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: { backgroundColor: colors.ivory, padding: 16, marginBottom: 8 },
+  // AllBoutiqs' invoice under the boutique's, set apart as on the website.
+  platform: {
+    marginTop: 8,
+    borderTopWidth: 3,
+    borderTopColor: colors.border,
+  },
   title: { fontSize: 24, marginBottom: 10 },
   // AllBoutiqs and the seller's name, the same size and weight (Rule 4(14)).
   sameSize: {

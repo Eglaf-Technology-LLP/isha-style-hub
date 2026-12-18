@@ -18,8 +18,10 @@ import { Eyebrow, Sans, Serif, Touch } from './ui';
 // (credit_note_on_part_cancelled / credit_note_on_return_completed); a
 // customer reads the ones on their own orders. Shown in the tax invoice's
 // layout, with the same closing line. The link shows only when the part
-// has one. Beside it, AllBoutiqs' own invoice for the customer's 5%
-// cancellation fee, when one was kept (website 964895b, 14 Dec 2026).
+// has one. With them, AllBoutiqs' own credit note on its COD fee / shipping
+// invoice when the part is cancelled (website 5a4e286), and beside them
+// AllBoutiqs' invoice for the customer's 5% cancellation fee, when one was
+// kept (website 964895b, 14 Dec 2026).
 
 interface CreditNoteLine {
   line_no: number;
@@ -85,26 +87,33 @@ export function useCreditNotes(vendorOrderId: string, enabled = true) {
   });
 }
 
-// AllBoutiqs' tax invoice for a customer's cancellation fee (GST included):
-// a platform_invoices row with order_cancellation_id, issued by the database
-// when the cancellation is recorded (migration 20261214140000). SAC 998599.
-interface FeeInvoice {
+type BillingAddress = {
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+} | null;
+
+// AllBoutiqs' own tax invoice to the customer (platform_invoices; website
+// PlatformInvoiceView): for the Cash on Delivery fee (3% + GST) and any
+// shipping charge that isn't the boutique's, issued with the boutique's
+// goods invoice (generate-invoice's platform_invoice, migration
+// 20261110150000); or for a customer's cancellation fee, a row with
+// order_cancellation_id (migration 20261214140000). Amounts include GST.
+export interface PlatformInvoice {
   invoice_number: string;
   issued_at: string;
   billing_name: string | null;
-  billing_address: {
-    address_line1?: string;
-    address_line2?: string;
-    city?: string;
-    state?: string;
-    pincode?: string;
-  } | null;
+  billing_address: BillingAddress;
   billing_state: string | null;
   place_of_supply_code: string | null;
   supply_type: 'intra_state' | 'inter_state';
   sac_code: string;
   gst_rate: number;
-  cancellation_fee_amount: number | null;
+  shipping_amount?: number | null;
+  cod_amount?: number | null;
+  cancellation_fee_amount?: number | null;
   taxable_value: number;
   cgst_amount: number;
   sgst_amount: number;
@@ -112,11 +121,38 @@ interface FeeInvoice {
   total: number;
 }
 
+// AllBoutiqs' credit note on that invoice when the order part is cancelled:
+// the COD fee was never collected, or the shipping charge went back with
+// the refund (platform_credit_notes, migration 20261208200000).
+interface PlatformCreditNote extends PlatformInvoice {
+  id: string;
+  credit_note_number: string;
+  invoice_date: string;
+  order_id: string;
+}
+
+export function usePlatformCreditNotes(vendorOrderId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['platform-credit-notes', vendorOrderId],
+    enabled,
+    queryFn: async (): Promise<PlatformCreditNote[]> => {
+      const { data, error } = await supabase
+        .from('platform_credit_notes')
+        .select('*')
+        .eq('vendor_order_id', vendorOrderId)
+        .order('issued_at');
+      // A database without them (no such table) simply has none.
+      if (error) return [];
+      return (data ?? []) as unknown as PlatformCreditNote[];
+    },
+  });
+}
+
 export function useFeeInvoices(vendorOrderId: string, enabled = true) {
   return useQuery({
     queryKey: ['fee-invoices', vendorOrderId],
     enabled,
-    queryFn: async (): Promise<FeeInvoice[]> => {
+    queryFn: async (): Promise<PlatformInvoice[]> => {
       const { data, error } = await supabase
         .from('platform_invoices')
         .select('*')
@@ -125,7 +161,7 @@ export function useFeeInvoices(vendorOrderId: string, enabled = true) {
         .order('issued_at');
       // A database without the fee (no such column) simply has none.
       if (error) return [];
-      return (data ?? []) as unknown as FeeInvoice[];
+      return (data ?? []) as unknown as PlatformInvoice[];
     },
   });
 }
@@ -134,10 +170,12 @@ export function useFeeInvoices(vendorOrderId: string, enabled = true) {
 // each only when the part has one.
 export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
   const { data: notes = [] } = useCreditNotes(vendorOrderId);
+  const { data: platformNotes = [] } = usePlatformCreditNotes(vendorOrderId);
   const { data: feeInvoices = [] } = useFeeInvoices(vendorOrderId);
   const [open, setOpen] = useState(false);
   const [feeOpen, setFeeOpen] = useState(false);
-  if (!notes.length && !feeInvoices.length) return null;
+  if (!notes.length && !platformNotes.length && !feeInvoices.length)
+    return null;
   return (
     <>
       {feeInvoices.length ? (
@@ -153,7 +191,7 @@ export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
             scroll
           >
             {feeInvoices.map(f => (
-              <FeeInvoiceView key={f.invoice_number} invoice={f} />
+              <PlatformInvoiceView key={f.invoice_number} invoice={f} />
             ))}
             <Sans style={styles.foot}>
               To print or save as PDF, open My orders on the AllBoutiqs website.
@@ -161,7 +199,7 @@ export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
           </Sheet>
         </>
       ) : null}
-      {notes.length ? (
+      {notes.length || platformNotes.length ? (
         <Touch style={styles.link} onPress={() => setOpen(true)}>
           <FileMinus size={15} color={colors.primary} />
           <Text style={styles.linkText}>Credit note</Text>
@@ -175,6 +213,9 @@ export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
       >
         {notes.map(n => (
           <CreditNoteView key={n.id} note={n} />
+        ))}
+        {platformNotes.map(n => (
+          <PlatformCreditNoteView key={n.id} note={n} />
         ))}
         <Sans style={styles.foot}>
           To print or save as PDF, open My orders on the AllBoutiqs website.
@@ -316,19 +357,109 @@ function CreditNoteView({ note }: { note: CreditNote }) {
   );
 }
 
-// The website's PlatformInvoiceView for a cancellation fee: AllBoutiqs as
-// the supplier, the customer billed, one line with the SAC, the GST split.
-function FeeInvoiceView({ invoice }: { invoice: FeeInvoice }) {
-  const intra = invoice.supply_type === 'intra_state';
-  const rate = Number(invoice.gst_rate);
-  const a = invoice.billing_address;
-  const address = a
-    ? [
+// The website's PlatformInvoiceView: AllBoutiqs as the supplier, the
+// customer billed, a line per charge with the SAC, the GST split.
+const billingLines = (a: BillingAddress) =>
+  a
+    ? ([
         a.address_line1,
         a.address_line2,
         [a.city, a.state, a.pincode].filter(Boolean).join(', '),
-      ].filter(Boolean)
+      ].filter(Boolean) as string[])
     : [];
+
+const platformLines = (
+  x: PlatformInvoice,
+  withFee: boolean,
+): [string, number][] =>
+  (
+    [
+      ['Shipping charges', Number(x.shipping_amount ?? 0)],
+      ['Cash on Delivery fee', Number(x.cod_amount ?? 0)],
+      ...(withFee
+        ? ([
+            [
+              'Cancellation fee - order cancelled by you, refunded to your original payment',
+              Number(x.cancellation_fee_amount ?? 0),
+            ],
+          ] as [string, number][])
+        : []),
+    ] as [string, number][]
+  ).filter(([, amount]) => amount > 0);
+
+function PlatformParties({
+  doc,
+  billTo,
+  withCin,
+}: {
+  doc: PlatformInvoice;
+  billTo: string;
+  withCin: boolean;
+}) {
+  return (
+    <>
+      <Eyebrow style={[styles.head, styles.gapTop]}>Supplier</Eyebrow>
+      <Text style={styles.strong}>{COMPANY.legalName}</Text>
+      <Sans style={styles.text}>{COMPANY.officeAddress}</Sans>
+      <Sans style={styles.text}>State: {COMPANY.state} (24)</Sans>
+      <Sans style={styles.text}>GSTIN: {COMPANY.gstin}</Sans>
+      {withCin ? <Sans style={styles.text}>CIN: {COMPANY.cin}</Sans> : null}
+      <Eyebrow style={[styles.head, styles.gapTop]}>{billTo}</Eyebrow>
+      <Text style={styles.strong}>{doc.billing_name ?? '—'}</Text>
+      {billingLines(doc.billing_address).map(l => (
+        <Sans key={l} style={styles.text}>
+          {l}
+        </Sans>
+      ))}
+      <Sans style={styles.text}>
+        Place of supply: {doc.billing_state ?? '—'}
+        {doc.place_of_supply_code ? ` (${doc.place_of_supply_code})` : ''}
+      </Sans>
+    </>
+  );
+}
+
+function PlatformAmounts({
+  doc,
+  withFee,
+  totalLabel,
+}: {
+  doc: PlatformInvoice;
+  withFee: boolean;
+  totalLabel: string;
+}) {
+  const intra = doc.supply_type === 'intra_state';
+  const rate = Number(doc.gst_rate);
+  return (
+    <>
+      <View style={styles.gapTop}>
+        {platformLines(doc, withFee).map(([label, amount]) => (
+          <View key={label} style={styles.line}>
+            <Text style={styles.strong}>{label}</Text>
+            <Sans style={styles.text}>SAC {doc.sac_code}</Sans>
+            <Row label="Amount (incl. GST)" value={money(amount)} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.gapTop}>
+        <Row label="Taxable value" value={money(doc.taxable_value)} />
+        {intra ? (
+          <>
+            <Row label={`CGST ${rate / 2}%`} value={money(doc.cgst_amount)} />
+            <Row label={`SGST ${rate / 2}%`} value={money(doc.sgst_amount)} />
+          </>
+        ) : (
+          <Row label={`IGST ${rate}%`} value={money(doc.igst_amount)} />
+        )}
+        <View style={styles.rule} />
+        <Row label={totalLabel} value={money(doc.total)} strong />
+        <Sans style={styles.words}>{amountInWords(Number(doc.total))}</Sans>
+      </View>
+    </>
+  );
+}
+
+export function PlatformInvoiceView({ invoice }: { invoice: PlatformInvoice }) {
   return (
     <View style={styles.note}>
       <Serif style={styles.title}>Tax Invoice</Serif>
@@ -342,66 +473,48 @@ function FeeInvoiceView({ invoice }: { invoice: FeeInvoice }) {
           value={formatDateInWords(invoice.issued_at)}
         />
       </View>
-
-      <Eyebrow style={[styles.head, styles.gapTop]}>Supplier</Eyebrow>
-      <Text style={styles.strong}>{COMPANY.legalName}</Text>
-      <Sans style={styles.text}>{COMPANY.officeAddress}</Sans>
-      <Sans style={styles.text}>State: {COMPANY.state} (24)</Sans>
-      <Sans style={styles.text}>GSTIN: {COMPANY.gstin}</Sans>
-      <Sans style={styles.text}>CIN: {COMPANY.cin}</Sans>
-      <Eyebrow style={[styles.head, styles.gapTop]}>Bill to</Eyebrow>
-      <Text style={styles.strong}>{invoice.billing_name ?? '—'}</Text>
-      {address.map(l => (
-        <Sans key={l} style={styles.text}>
-          {l}
-        </Sans>
-      ))}
-      <Sans style={styles.text}>
-        Place of supply: {invoice.billing_state ?? '—'}
-        {invoice.place_of_supply_code
-          ? ` (${invoice.place_of_supply_code})`
-          : ''}
-      </Sans>
+      <PlatformParties doc={invoice} billTo="Bill to" withCin />
       <Sans style={styles.text}>Tax payable on reverse charge: No</Sans>
-
-      <View style={[styles.line, styles.gapTop]}>
-        <Text style={styles.strong}>
-          Cancellation fee - order cancelled by you, refunded to your original
-          payment
-        </Text>
-        <Sans style={styles.text}>SAC {invoice.sac_code}</Sans>
-        <Row
-          label="Amount (incl. GST)"
-          value={money(
-            Number(invoice.cancellation_fee_amount ?? invoice.total),
-          )}
-        />
-      </View>
-
-      <View style={styles.gapTop}>
-        <Row label="Taxable value" value={money(invoice.taxable_value)} />
-        {intra ? (
-          <>
-            <Row
-              label={`CGST ${rate / 2}%`}
-              value={money(invoice.cgst_amount)}
-            />
-            <Row
-              label={`SGST ${rate / 2}%`}
-              value={money(invoice.sgst_amount)}
-            />
-          </>
-        ) : (
-          <Row label={`IGST ${rate}%`} value={money(invoice.igst_amount)} />
-        )}
-        <View style={styles.rule} />
-        <Row label="Total (incl. GST)" value={money(invoice.total)} strong />
-        <Sans style={styles.words}>{amountInWords(Number(invoice.total))}</Sans>
-      </View>
-
+      <PlatformAmounts doc={invoice} withFee totalLabel="Total (incl. GST)" />
       <View style={styles.footer}>
         <Sans style={styles.footText}>
           This is a computer-generated invoice and does not need a signature.
+        </Sans>
+      </View>
+    </View>
+  );
+}
+
+// The website's PlatformCreditNoteView: the same layout as the invoice.
+function PlatformCreditNoteView({ note }: { note: PlatformCreditNote }) {
+  return (
+    <View style={styles.note}>
+      <Serif style={styles.title}>Credit Note</Serif>
+      <Sans style={styles.text}>
+        AllBoutiqs services · Original for recipient
+      </Sans>
+      <View style={styles.gap}>
+        <Row label="Credit Note No" value={note.credit_note_number} />
+        <Row label="Date" value={formatDateInWords(note.issued_at)} />
+        <Row
+          label="Against invoice"
+          value={`${note.invoice_number} · ${formatDateInWords(
+            note.invoice_date,
+          )}`}
+        />
+        <Row label="Order No" value={orderNumber(note.order_id)} />
+        <Row label="Reason" value="Order cancelled" />
+      </View>
+      <PlatformParties doc={note} billTo="To" withCin={false} />
+      <PlatformAmounts
+        doc={note}
+        withFee={false}
+        totalLabel="Total credit (incl. GST)"
+      />
+      <View style={styles.footer}>
+        <Sans style={styles.footText}>
+          This is a computer-generated credit note and does not need a
+          signature.
         </Sans>
       </View>
     </View>

@@ -302,27 +302,35 @@ export default function OrderScreen() {
           ) : (
             <Row label="Subtotal" value={formatINR(o.subtotal)} />
           )}
-          {o.discount_amount > 0 ? (
-            <Row label="Discount" value={`- ${formatINR(o.discount_amount)}`} />
-          ) : null}
+          {/* As the website's My orders: the total already includes what
+              the wallet paid, so "Paid from your wallet" comes under it as
+              information, not taken off above it. */}
           <Row
             label="Shipping"
             value={o.shipping_cost > 0 ? formatINR(o.shipping_cost) : 'Free'}
           />
+          {o.discount_amount > 0 ? (
+            <Row
+              label={`Discount${
+                o.discount_code ? ` (${o.discount_code})` : ''
+              }`}
+              value={`- ${formatINR(o.discount_amount)}`}
+            />
+          ) : null}
           {o.cod_charge > 0 ? (
             <Row
               label="Cash on Delivery fee (incl. GST)"
               value={formatINR(o.cod_charge)}
             />
           ) : null}
-          {o.wallet_amount > 0 ? (
-            <Row
-              label="Paid from wallet"
-              value={`- ${formatINR(o.wallet_amount)}`}
-            />
-          ) : null}
           <View style={styles.rule} />
           <Row label="Total" value={formatINR(o.total)} strong />
+          {o.wallet_amount > 0 ? (
+            <Row
+              label="Paid from your wallet"
+              value={formatINR(o.wallet_amount)}
+            />
+          ) : null}
           {/* How it was paid: "Paid by UPI", or "Pay ₹X in cash when it
               arrives". */}
           <Row label="Payment" value={orderPaymentLine(o, o.shipments)} />

@@ -136,7 +136,10 @@ export default function CheckoutScreen() {
   const [coupon, setCoupon] = useState<Coupon | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [walletOn, setWalletOn] = useState(false);
+  // The wallet pays first, up to the whole order: on by default whenever
+  // there's a balance; the shopper can switch it off (website Checkout, on
+  // the live site).
+  const [payFromWallet, setPayFromWallet] = useState(true);
   const [method, setMethod] = useState<'razorpay' | 'cod'>('razorpay');
   const [cod, setCod] = useState<CodQuote>(NO_COD_QUOTE);
   const [eta, setEta] = useState<string | null>(null);
@@ -184,6 +187,7 @@ export default function CheckoutScreen() {
   const codFee = method === 'cod' && cod.status === 'ready' ? cod.amount : 0;
   const total = round2(goodsDue + codFee);
   const walletBalance = wallet?.balance ?? 0;
+  const walletOn = payFromWallet && walletBalance > 0;
   const walletUse = walletOn ? Math.min(walletBalance, total) : 0;
   const payNow = round2(total - walletUse);
   const paidByWallet = walletUse > 0 && payNow <= 0;
@@ -718,7 +722,7 @@ export default function CheckoutScreen() {
         {walletBalance > 0 ? (
           <Touch
             style={[styles.block, styles.walletRow]}
-            onPress={() => setWalletOn(v => !v)}
+            onPress={() => setPayFromWallet(v => !v)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: walletOn }}
           >
@@ -732,9 +736,24 @@ export default function CheckoutScreen() {
               ) : null}
             </View>
             <WalletIcon size={17} color={colors.primary} strokeWidth={1.6} />
-            <Text style={styles.walletText}>
-              Use my wallet balance ({formatINR(walletBalance)})
-            </Text>
+            <View style={styles.flex1}>
+              <Text style={styles.walletText}>
+                Use my wallet balance · {formatINR(walletBalance)} available
+              </Text>
+              <Sans style={styles.small}>
+                {!walletOn
+                  ? 'Your refund balance can pay for part of this order or all of it.'
+                  : paidByWallet
+                  ? `Your wallet covers this whole order - ${formatINR(
+                      walletUse,
+                    )} will be taken from it.`
+                  : `${formatINR(
+                      walletUse,
+                    )} from your wallet - pay the remaining ${formatINR(
+                      payNow,
+                    )} online.`}
+              </Sans>
+            </View>
           </Touch>
         ) : null}
 
@@ -754,7 +773,7 @@ export default function CheckoutScreen() {
             on={!paidByWallet && method === 'razorpay'}
             disabled={onlineUnavailable}
             onPress={() => {
-              if (paidByWallet) setWalletOn(false);
+              if (paidByWallet) setPayFromWallet(false);
               setMethod('razorpay');
             }}
             icon={
@@ -779,7 +798,7 @@ export default function CheckoutScreen() {
             <PayOption
               on={!paidByWallet && method === 'cod'}
               onPress={() => {
-                setWalletOn(false);
+                setPayFromWallet(false);
                 setMethod('cod');
               }}
               icon={
@@ -1162,7 +1181,6 @@ const styles = StyleSheet.create({
   },
   muted: { color: colors.mutedForeground },
   walletText: {
-    flex: 1,
     fontFamily: fonts.sansMedium,
     fontSize: 14,
     color: colors.foreground,
