@@ -42,6 +42,7 @@ import {
   VideoFrame,
   VideoViewer,
 } from '@/components/ProductVideo';
+import { RecentlyViewedRail } from '@/components/HomeSections';
 import { ProductRail } from '@/components/ProductLists';
 import {
   Accordion,
@@ -86,7 +87,7 @@ import { colourCodes } from '@/lib/colors';
 import { daysUntil } from '@/lib/dates';
 import { discountPercent, formatINR } from '@/lib/format';
 import { success, tap } from '@/lib/haptics';
-import { useRecentlyViewed } from '@/lib/recentlyViewed';
+import { useRecentActions } from '@/lib/recentlyViewed';
 import { CartItem, newLineId, useCart, useWishlist } from '@/lib/stores';
 import {
   buildCustomisation,
@@ -121,10 +122,11 @@ export default function ProductScreen() {
   const { width } = useWindowDimensions();
   const { data: product, isLoading } = useProduct(id);
   // Home's "Recently viewed" row: this piece goes to the front.
-  const addRecent = useRecentlyViewed(st => st.add);
+  const { add: addRecent } = useRecentActions();
   useEffect(() => {
     if (product?.id) addRecent(product.id);
-  }, [product?.id, addRecent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
   // "More from <boutique>" and "You may also like", picked by the database
   // (storefront_related) - not from the whole catalogue.
   const { data: related } = useRelatedProducts(id);
@@ -1180,6 +1182,8 @@ export default function ProductScreen() {
           accent="pieces"
           products={related?.similar ?? []}
         />
+        {/* As at the foot of the website's product page. */}
+        <RecentlyViewedRail excludeId={product.id} />
       </ScrollView>
 
       {/* Sticky actions: wishlist, Add to bag, Buy now */}

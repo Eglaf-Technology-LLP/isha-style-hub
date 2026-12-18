@@ -29,7 +29,7 @@ import {
   useVisitOrder,
 } from '@/lib/catalog';
 import { formatINR } from '@/lib/format';
-import { useRecentlyViewed } from '@/lib/recentlyViewed';
+import { useRecentActions, useRecentIds } from '@/lib/recentlyViewed';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 import { ProductRail } from './ProductLists';
@@ -246,9 +246,7 @@ function Reel({
           {product.name}
         </Serif>
         <View style={styles.reelRow}>
-          <Sans style={styles.reelPrice}>
-            {formatINR(product.price)}
-          </Sans>
+          <Sans style={styles.reelPrice}>{formatINR(product.price)}</Sans>
           <Text style={styles.shopNow}>Shop now</Text>
         </View>
       </View>
@@ -332,9 +330,10 @@ function Ornament() {
 // The pieces last opened on this phone, with today's name, price and photo
 // from the database; ones no longer on sale are left out. Only shown once
 // the shopper has looked at something.
-export function RecentlyViewedRail() {
-  const ids = useRecentlyViewed(st => st.ids);
-  const clear = useRecentlyViewed(st => st.clear);
+// excludeId: the product page leaves out the piece on screen.
+export function RecentlyViewedRail({ excludeId }: { excludeId?: string } = {}) {
+  const ids = useRecentIds().filter(id => id !== excludeId);
+  const { clear } = useRecentActions();
   const { data: cards = NONE } = useStoreCards(ids);
   const byId = new Map(cards.map(p => [p.id, p]));
   const products = ids
