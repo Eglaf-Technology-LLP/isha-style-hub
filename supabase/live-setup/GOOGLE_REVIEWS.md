@@ -47,31 +47,50 @@ Do all of this signed in to the Google account that is owner or manager of the p
 
 ## 3. OAuth consent screen and client
 
-1. APIs & Services → **OAuth consent screen**: choose External, app name "AllBoutiqs", and add your email as the support and developer contact.
-2. Under Scopes, add `https://www.googleapis.com/auth/business.manage`.
-3. Set the Publishing status to **In production**. In "Testing" mode Google expires the sign-in after 7 days and the reviews stop updating. Google may show "Google hasn't verified this app" in step 4. That is expected for this one-time sign-in: click Advanced → Continue.
-4. APIs & Services → **Credentials** → Create credentials → **OAuth client ID**:
-   - Type: **Web application**
-   - Authorized redirect URI: `https://developers.google.com/oauthplayground`
-   - Copy the **Client ID** and the **Client secret**.
+Steps 3 and 4 can be done before Google approves step 2. Add the secrets (step 5) only after approval: before it, every sync fails and admins get a "Google reviews aren't updating" notice.
+
+In the Google Cloud console, in the same project. Google now calls the consent screen **Google Auth Platform**; older consoles show **APIs & Services → OAuth consent screen**.
+
+1. **Google Auth Platform → Get started** (or Branding):
+   - App name: `AllBoutiqs`
+   - User support email: the owner email
+   - Audience: **External** for a gmail.com account. Choose **Internal** if the account is a Google Workspace (company domain) account, which skips step 3.3.
+   - Contact email: the owner email. Agree to the policy, then **Create**.
+2. **Data Access → Add or remove scopes**. In **Manually add scopes**, paste `https://www.googleapis.com/auth/business.manage`, click **Add to table**, then **Update** and **Save**.
+3. **Audience → Publish app** sets the status to **In production**. Don't skip this for an External app: in "Testing" Google ends the sign-in after 7 days and the reviews stop updating. Google doesn't need to verify the app for this one-time owner sign-in. It shows a "Google hasn't verified this app" screen in step 4, which is expected.
+4. **Clients → Create client**:
+   - Application type: **Web application**
+   - Name: `AllBoutiqs reviews`
+   - Authorized redirect URIs → **Add URI**: `https://developers.google.com/oauthplayground` (exactly so, with no `/` at the end)
+   - **Create**. Copy the **Client ID** and the **Client secret** now, or click **Download JSON**. Google may not show the secret again; if it is lost, add a new secret to the client.
 
 ## 4. Get the refresh token (one time)
 
-1. Open https://developers.google.com/oauthplayground.
-2. Click the gear icon (top right), tick **Use your own OAuth credentials**, and paste the Client ID and the Client secret.
-3. In Step 1, type `https://www.googleapis.com/auth/business.manage` in the box and click **Authorize APIs**. Sign in with the **owner/manager** Google account and allow access.
-4. In Step 2, click **Exchange authorization code for tokens**. Copy the **Refresh token**.
+1. Open https://developers.google.com/oauthplayground, signed in to the **owner/manager** Google account.
+2. Click the **gear icon** (top right):
+   - Tick **Use your own OAuth credentials**, then paste the **OAuth Client ID** and the **OAuth Client secret**.
+   - Check that Access type is **Offline**. If there is a **Force prompt** option, set it to **Consent Screen**.
+   - Close the box.
+3. Left side, **Step 1**: type `https://www.googleapis.com/auth/business.manage` in the box at the bottom ("Input your own scopes") and click **Authorize APIs**.
+4. Pick the owner/manager account. On "Google hasn't verified this app", click **Advanced → Go to AllBoutiqs (unsafe)**. Tick the permission if a box is shown, then **Continue / Allow**.
+5. Back on the Playground, **Step 2**: click **Exchange authorization code for tokens**. Copy the **Refresh token** (starts with `1//`). The access token is not needed.
+   - If the Refresh token box is empty, set Force prompt to Consent Screen (step 2) and repeat steps 3 to 5.
 
-## 5. Supabase secrets
+The refresh token, like the client secret, is a password. Paste it only into Supabase (step 5), not into chats or emails. It keeps working while the app stays "In production" and the sync uses it every 3 hours. It stops if the owner removes AllBoutiqs' access at https://myaccount.google.com/permissions.
 
-Supabase dashboard → Edge Functions → **Secrets**, add:
+## 5. Supabase secrets (after Google's approval)
+
+1. Open https://supabase.com/dashboard/project/whycxtnjhdbewgyugfax/functions/secrets (live project **allboutiqs-marketplace-live** → **Edge Functions** → **Secrets**).
+2. Under "Add new secrets", add three, each with Name and Value:
 
 | Name | Value |
 |---|---|
-| `GOOGLE_OAUTH_CLIENT_ID` | Client ID from step 3 |
-| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret from step 3 |
-| `GOOGLE_OAUTH_REFRESH_TOKEN` | Refresh token from step 4 |
-| `GOOGLE_BUSINESS_LOCATION` | Only if step 7 asks for it |
+| `GOOGLE_OAUTH_CLIENT_ID` | Client ID from step 3.4 (ends in `.apps.googleusercontent.com`) |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret from step 3.4 (starts with `GOCSPX-`) |
+| `GOOGLE_OAUTH_REFRESH_TOKEN` | Refresh token from step 4 (starts with `1//`) |
+
+3. Click **Save**. The function picks them up on its next run, so nothing needs redeploying. Paste without spaces or quotes.
+4. Don't add `GOOGLE_BUSINESS_LOCATION` unless step 7 asks for it.
 
 ## 6. Deploy
 
