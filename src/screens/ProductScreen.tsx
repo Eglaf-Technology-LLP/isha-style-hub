@@ -384,12 +384,15 @@ export default function ProductScreen() {
         windowHours,
       )} of delivery`;
 
-  // A size is out of stock when no variant with it (in the chosen colour) has any.
-  // A size is greyed out only when no colour has it in stock - picking it
-  // switches the colour to one that does (chooseSize).
-  const sizeAvailable = (sz: string) =>
-    anyMadeToOrder ||
-    product.variants.some(v => sizeOf(v) === sz && v.stock > 0);
+  // A size is out of stock when no variant with it in the chosen colour has
+  // any (any colour, when the chosen one doesn't come in that size) - as on
+  // the live website's ProductDetail. Still pickable (Notify me).
+  const sizeAvailable = (sz: string) => {
+    if (anyMadeToOrder) return true;
+    const pool = product.variants.filter(v => sizeOf(v) === sz);
+    const inColour = color ? pool.filter(v => colorOf(v) === color) : [];
+    return (inColour.length ? inColour : pool).some(v => v.stock > 0);
+  };
   // "Hide that size": sold-out sizes are left off (the chosen one stays,
   // shown sold out). When every size is sold out they all show, sold out.
   const sizeOptions =
