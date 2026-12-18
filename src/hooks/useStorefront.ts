@@ -227,6 +227,56 @@ export interface StoreHome {
   // Another random photo per category id, for "Shop by category" (migration
   // 20261130130000; empty before it, when the arches use `covers`).
   archCovers: Map<string, string>;
+  // AllBoutiqs' Google reviews (migration 20261218100000); null until the
+  // first sync from Google, and before that migration.
+  googleReviews: GoogleReviews | null;
+}
+
+export interface GoogleReviewPhoto {
+  thumb: string;
+  video: string | null;
+  label: string | null;
+}
+
+export interface GoogleReview {
+  id: string;
+  name: string;
+  photo: string | null;
+  rating: number;
+  text: string;
+  photos: GoogleReviewPhoto[];
+  at: string;
+}
+
+export interface GoogleReviews {
+  // Google's average over all reviews (any rating) and their number.
+  rating: number;
+  total: number;
+  mapsUrl: string | null;
+  writeUrl: string | null;
+  // The newest 4- and 5-star reviews with words or photos, up to 12.
+  reviews: GoogleReview[];
+}
+
+function toGoogleReviews(raw: unknown): GoogleReviews | null {
+  if (!raw || typeof raw !== "object") return null;
+  const g = raw as Record<string, unknown>;
+  const total = Number(g.total) || 0;
+  const rating = Number(g.rating) || 0;
+  if (total <= 0 || rating <= 0) return null;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const reviews = (Array.isArray(g.reviews) ? g.reviews : []).map((r: Record<string, unknown>) => ({
+    id: String(r.id),
+    name: str(r.name) ?? "A Google user",
+    photo: str(r.photo),
+    rating: Number(r.rating) || 0,
+    text: str(r.text) ?? "",
+    photos: (Array.isArray(r.photos) ? r.photos : [])
+      .filter((p: Record<string, unknown>) => str(p?.thumb))
+      .map((p: Record<string, unknown>) => ({ thumb: String(p.thumb), video: str(p.video), label: str(p.label) })),
+    at: String(r.at),
+  }));
+  return { rating, total, mapsUrl: str(g.maps_url), writeUrl: str(g.write_url), reviews };
 }
 
 // The home page rows in one call (storefront_home: New arrivals, a random
@@ -246,6 +296,7 @@ export function useStoreHome() {
         sale_total: number;
         covers?: Record<string, string>;
         arch_covers?: Record<string, string>;
+        google_reviews?: unknown;
       };
       return {
         newest: toStoreProducts(h.newest),
@@ -255,6 +306,7 @@ export function useStoreHome() {
         reels: toStoreProducts(h.reels),
         covers: new Map(Object.entries(h.covers ?? {})),
         archCovers: new Map(Object.entries(h.arch_covers ?? {})),
+        googleReviews: toGoogleReviews(h.google_reviews),
       };
     },
   });

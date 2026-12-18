@@ -1,0 +1,83 @@
+# Google reviews on the home page
+
+**What it does:** the home page section "Loved by our customers" shows AllBoutiqs' reviews from Google. It shows the overall rating and the number of reviews, and for each review the reviewer's name and photo, the stars, the text, and any photos or videos they added. The section shows the newest 4- and 5-star reviews that have text or photos, up to 12. The rating and count come from Google and cover every review. "See all reviews" opens the Google Maps listing, and "Write a review" opens Google's review form.
+
+**How it works:**
+- The `google-reviews-sync` edge function reads the reviews from the **Google Business Profile API** every 3 hours. It signs in as the profile's owner or manager.
+- It saves them in `google_reviews` and `google_review_summary` (migration `20261218100000_google_reviews`).
+- `storefront_home()` returns them with the rest of the home page, so the page makes no extra request.
+
+New reviews appear within about 3 hours. A review deleted on Google disappears at the next sync.
+
+**Why not the Places API:** it returns at most 5 reviews and no review photos, and its terms don't allow keeping the reviews.
+
+Until steps 1 to 5 are done, the function does nothing and the section stays hidden. Nothing breaks.
+
+## 1. Check the Google Business Profile
+
+Google gives API access only if all of these are true:
+- AllBoutiqs has a Google Business Profile, and it is **verified**.
+- The profile has been active for **at least 60 days**.
+- The profile lists the website (`https://allboutiqs.com`).
+- You use a Google account that is an **owner or manager** of the profile.
+
+## 2. Google Cloud project and API access
+
+1. Go to https://console.cloud.google.com, sign in with that Google account and create a project, for example "AllBoutiqs reviews". Copy the **Project number** from the dashboard.
+2. Request access at https://support.google.com/business/contact/api_default. Choose **Application for Basic API Access**, give the project number, and use the owner/manager email.
+3. Wait for Google's approval email. It can take a few days. To check the status, go to APIs & Services → **Google My Business API** → Quotas. 0 requests per minute means not approved yet, and 300 means approved.
+4. In **APIs & Services → Library**, enable these three APIs:
+   - **Google My Business API** (gives the reviews)
+   - **My Business Account Management API**
+   - **My Business Business Information API**
+
+## 3. OAuth consent screen and client
+
+1. APIs & Services → **OAuth consent screen**: choose External, app name "AllBoutiqs", and add your email as the support and developer contact.
+2. Under Scopes, add `https://www.googleapis.com/auth/business.manage`.
+3. Set the Publishing status to **In production**. In "Testing" mode Google expires the sign-in after 7 days and the reviews stop updating. Google may show "Google hasn't verified this app" in step 4. That is expected for this one-time sign-in: click Advanced → Continue.
+4. APIs & Services → **Credentials** → Create credentials → **OAuth client ID**:
+   - Type: **Web application**
+   - Authorized redirect URI: `https://developers.google.com/oauthplayground`
+   - Copy the **Client ID** and the **Client secret**.
+
+## 4. Get the refresh token (one time)
+
+1. Open https://developers.google.com/oauthplayground.
+2. Click the gear icon (top right), tick **Use your own OAuth credentials**, and paste the Client ID and the Client secret.
+3. In Step 1, type `https://www.googleapis.com/auth/business.manage` in the box and click **Authorize APIs**. Sign in with the **owner/manager** Google account and allow access.
+4. In Step 2, click **Exchange authorization code for tokens**. Copy the **Refresh token**.
+
+## 5. Supabase secrets
+
+Supabase dashboard → Edge Functions → **Secrets**, add:
+
+| Name | Value |
+|---|---|
+| `GOOGLE_OAUTH_CLIENT_ID` | Client ID from step 3 |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret from step 3 |
+| `GOOGLE_OAUTH_REFRESH_TOKEN` | Refresh token from step 4 |
+| `GOOGLE_BUSINESS_LOCATION` | Only if step 7 asks for it |
+
+## 6. Deploy
+
+1. Apply migration `20261218100000_google_reviews.sql`. It adds the two tables, the `google_reviews` key in `storefront_home()` and the 3-hourly cron job.
+2. Deploy the edge function: `npx supabase functions deploy google-reviews-sync --project-ref <ref> --use-api --yes`.
+3. Push the frontend. The section stays hidden until the first sync, so the frontend can go live before or after this setup.
+
+## 7. First sync and check
+
+Run this in the SQL editor, wait about 30 seconds, then check:
+
+```sql
+SELECT public.invoke_edge_function('google-reviews-sync', '{}'::jsonb);
+
+SELECT business_name, average_rating, total_reviews, synced_at, last_error FROM google_review_summary;
+SELECT reviewer_name, rating, left(comment, 60), jsonb_array_length(photos) AS photos FROM google_reviews ORDER BY created_at DESC LIMIT 10;
+```
+
+- If `last_error` mentions **more than one Business Profile**, it lists them. Copy the right `accounts/.../locations/...` value into the `GOOGLE_BUSINESS_LOCATION` secret and run the sync again.
+- **"Google sign-in failed"** means the refresh token is wrong or has expired. Check that step 3.3 is "In production", then repeat step 4.
+- **"answered 403"** or **"answered 429"** means the API access from step 2 isn't approved yet, or the three APIs aren't enabled.
+
+If a sync fails, the home page keeps the reviews it already had. Admins get one bell notification, "Google reviews aren't updating", the first time it fails.
