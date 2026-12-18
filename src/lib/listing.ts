@@ -168,6 +168,9 @@ export interface ListingFacets {
   madeToOrder: number;
   inStock: number;
   sale: number;
+  // The cheapest and dearest piece here (the price range's ends).
+  priceMin: number;
+  priceMax: number;
 }
 
 const NO_FACETS: ListingFacets = {
@@ -179,13 +182,18 @@ const NO_FACETS: ListingFacets = {
   madeToOrder: 0,
   inStock: 0,
   sale: 0,
+  priceMin: 0,
+  priceMax: 0,
 };
 
 type RawFacets = Record<
   'categories' | 'boutiques' | 'sizes' | 'colors',
   Record<string, number> | null
 > &
-  Record<'ready' | 'made_to_order' | 'in_stock' | 'sale', number>;
+  Record<
+    'ready' | 'made_to_order' | 'in_stock' | 'sale' | 'price_min' | 'price_max',
+    number
+  >;
 
 const toMap = (o: Record<string, number> | null | undefined) =>
   new Map(
@@ -201,6 +209,8 @@ const toFacets = (f: RawFacets): ListingFacets => ({
   madeToOrder: Number(f.made_to_order) || 0,
   inStock: Number(f.in_stock) || 0,
   sale: Number(f.sale) || 0,
+  priceMin: Number(f.price_min) || 0,
+  priceMax: Number(f.price_max) || 0,
 });
 
 interface ListingPage {

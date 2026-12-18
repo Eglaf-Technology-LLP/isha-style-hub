@@ -7,11 +7,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Boutique, Category } from '@/lib/catalog';
+import { Boutique, Category, useBoutiques, useCategories } from '@/lib/catalog';
+import { formatINR } from '@/lib/format';
 import { tap } from '@/lib/haptics';
 import {
   activeFilterCount,
@@ -52,6 +54,7 @@ export function Listing({
   boutiques,
   onCategory,
   header,
+  emptyText = 'No pieces match these filters yet.',
 }: {
   scope: ListingScope;
   // False while the page's category / boutique isn't known yet.
@@ -65,6 +68,8 @@ export function Listing({
   boutiques?: Boutique[];
   onCategory?: (c: Category | null) => void;
   header?: ReactElement;
+  // Under "Nothing here just yet" (website ProductListing).
+  emptyText?: string;
 }) {
   const insets = useSafeAreaInsets();
   const [f, setF] = useState<ListingFilters>(initial);
@@ -73,6 +78,77 @@ export function Listing({
   const scopeCategoryId = scope.categoryId;
   const listing = useListingPage(scope, f, ready && !notFound);
   const activeCount = activeFilterCount(f);
+  // Each filter applied, removable on its own (website ProductListing).
+  const { data: allCategories = [] } = useCategories();
+  const { data: allBoutiques = [] } = useBoutiques();
+  const nameOf = (list: { id: string; name: string }[], id: string) =>
+    list.find(x => x.id === id)?.name ?? id;
+  const without = (
+    key: 'categories' | 'boutiques' | 'sizes' | 'colors',
+    v: string,
+  ) => setF(cur => ({ ...cur, [key]: cur[key].filter(x => x !== v) }));
+  const applied: { label: string; clear: () => void }[] = [
+    ...f.categories.map(id => ({
+      label: nameOf(allCategories, id),
+      clear: () => without('categories', id),
+    })),
+    ...f.boutiques.map(id => ({
+      label: nameOf(allBoutiques, id),
+      clear: () => without('boutiques', id),
+    })),
+    ...(f.min != null || f.max != null
+      ? [
+          {
+            label:
+              f.min != null && f.max != null
+                ? `${formatINR(f.min)} - ${formatINR(f.max)}`
+                : f.min != null
+                ? `From ${formatINR(f.min)}`
+                : `Up to ${formatINR(f.max)}`,
+            clear: () => setF(cur => ({ ...cur, min: null, max: null })),
+          },
+        ]
+      : []),
+    ...f.sizes.map(sz => ({
+      label: `Size ${sz}`,
+      clear: () => without('sizes', sz),
+    })),
+    ...f.colors.map(c => ({ label: c, clear: () => without('colors', c) })),
+    ...(f.availability === 'ready'
+      ? [
+          {
+            label: 'Ready to Ship',
+            clear: () =>
+              setF(cur => ({ ...cur, availability: 'all' as const })),
+          },
+        ]
+      : []),
+    ...(f.availability === 'made-to-order'
+      ? [
+          {
+            label: 'Made to Order',
+            clear: () =>
+              setF(cur => ({ ...cur, availability: 'all' as const })),
+          },
+        ]
+      : []),
+    ...(f.inStock
+      ? [
+          {
+            label: 'In stock',
+            clear: () => setF(cur => ({ ...cur, inStock: false })),
+          },
+        ]
+      : []),
+    ...(f.sale
+      ? [
+          {
+            label: 'On sale',
+            clear: () => setF(cur => ({ ...cur, sale: false })),
+          },
+        ]
+      : []),
+  ];
 
   const quick: { facet: Facet; label: string; on: boolean }[] = [
     { facet: 'size', label: 'Size', on: f.sizes.length > 0 },
@@ -99,7 +175,24 @@ export function Listing({
             <Sans style={styles.error}>
               Couldn't load these pieces. Pull down to try again.
             </Sans>
-          ) : undefined
+          ) : notFound ? null : (
+            <View style={styles.empty}>
+              <Serif style={styles.emptyTitle}>Nothing here just yet</Serif>
+              <Sans style={styles.emptyText}>{emptyText}</Sans>
+              {activeCount > 0 ? (
+                <Button
+                  label="Clear filters"
+                  variant="outline"
+                  onPress={() =>
+                    setF(cur =>
+                      emptyFilters({ search: cur.search, sort: cur.sort }),
+                    )
+                  }
+                  style={styles.emptyButton}
+                />
+              ) : null}
+            </View>
+          )
         }
         bottomInset={56 + insets.bottom}
         header={
@@ -158,6 +251,31 @@ export function Listing({
                 </Text>
               </Touch>
             </ScrollView>
+            {applied.length ? (
+              <View style={styles.appliedRow}>
+                {applied.map(c => (
+                  <Touch
+                    key={c.label}
+                    style={styles.appliedChip}
+                    onPress={c.clear}
+                    accessibilityLabel={`Remove ${c.label}`}
+                  >
+                    <Text style={styles.appliedText}>{c.label}</Text>
+                    <X size={12} color={colors.foreground} />
+                  </Touch>
+                ))}
+                <Touch
+                  hitSlop={8}
+                  onPress={() =>
+                    setF(cur =>
+                      emptyFilters({ search: cur.search, sort: cur.sort }),
+                    )
+                  }
+                >
+                  <Text style={styles.appliedClear}>Clear all</Text>
+                </Touch>
+              </View>
+            ) : null}
             <Text style={styles.count}>
               {listing.total} {listing.total === 1 ? 'piece' : 'pieces'}
               {f.search ? ` for "${f.search}"` : ''}
@@ -405,6 +523,14 @@ function FilterScreen({
                   />
                 ))
               : null}
+            {current === 'price' ? (
+              <PriceRange
+                draft={draft}
+                floor={facets.priceMin}
+                ceiling={facets.priceMax}
+                onChange={set}
+              />
+            ) : null}
             {current === 'price'
               ? BUDGETS.map(b => {
                   const on =
@@ -512,6 +638,80 @@ function FilterScreen({
   );
 }
 
+// Your own range, in steps of ₹100 between the cheapest and the dearest
+// piece here (the website's price slider). Empty = no limit that side.
+function PriceRange({
+  draft,
+  floor,
+  ceiling,
+  onChange,
+}: {
+  draft: ListingFilters;
+  floor: number;
+  ceiling: number;
+  onChange: (next: Partial<ListingFilters>) => void;
+}) {
+  const lo = Math.floor(floor / 100) * 100;
+  const hi = Math.max(Math.ceil(ceiling / 100) * 100, lo + 100);
+  const [from, setFrom] = useState(draft.min != null ? String(draft.min) : '');
+  const [to, setTo] = useState(draft.max != null ? String(draft.max) : '');
+  const [seen, setSeen] = useState({ min: draft.min, max: draft.max });
+  if (seen.min !== draft.min || seen.max !== draft.max) {
+    // A budget picked below, or Clear all: show it here too.
+    setSeen({ min: draft.min, max: draft.max });
+    setFrom(draft.min != null ? String(draft.min) : '');
+    setTo(draft.max != null ? String(draft.max) : '');
+  }
+  const amount = (t: string) => {
+    const n = Math.round(Number(t.replace(/[^0-9]/g, '')) / 100) * 100;
+    return t.trim() && Number.isFinite(n) ? n : null;
+  };
+  const commit = () => {
+    let a = amount(from);
+    let b = amount(to);
+    if (a != null && b != null && a > b) [a, b] = [b, a];
+    onChange({
+      min: a == null || a <= lo ? null : a,
+      max: b == null || (ceiling > 0 && b >= hi) ? null : b,
+    });
+  };
+  return (
+    <View style={styles.range}>
+      <Text style={styles.rangeHead}>Your range</Text>
+      {ceiling > 0 ? (
+        <Sans style={styles.rangeNote}>
+          Pieces here: {formatINR(lo)} to {formatINR(hi)}
+        </Sans>
+      ) : null}
+      <View style={styles.rangeRow}>
+        <TextInput
+          value={from}
+          onChangeText={setFrom}
+          onEndEditing={commit}
+          keyboardType="number-pad"
+          placeholder={`Min ${formatINR(lo)}`}
+          placeholderTextColor={colors.mutedForeground}
+          style={styles.rangeInput}
+          accessibilityLabel="Lowest price"
+        />
+        <Text style={styles.rangeTo}>to</Text>
+        <TextInput
+          value={to}
+          onChangeText={setTo}
+          onEndEditing={commit}
+          keyboardType="number-pad"
+          placeholder={`Max ${formatINR(hi)}+`}
+          placeholderTextColor={colors.mutedForeground}
+          style={styles.rangeInput}
+          accessibilityLabel="Highest price"
+        />
+      </View>
+    </View>
+  );
+}
+
+// A row with no pieces can't be ticked (unless it already is), as on the
+// website's FilterPanel.
 function CheckRow({
   label,
   count,
@@ -525,12 +725,14 @@ function CheckRow({
   onPress: () => void;
   round?: boolean;
 }) {
+  const disabled = count === 0 && !checked;
   return (
     <Touch
       onPress={onPress}
-      style={styles.checkRow}
+      disabled={disabled}
+      style={[styles.checkRow, disabled && styles.checkDisabled]}
       accessibilityRole={round ? 'radio' : 'checkbox'}
-      accessibilityState={{ checked }}
+      accessibilityState={{ checked, disabled }}
     >
       <View
         style={[styles.box, round && styles.boxRound, checked && styles.boxOn]}
@@ -815,6 +1017,74 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 11,
+  },
+  checkDisabled: { opacity: 0.4 },
+  empty: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
+  emptyTitle: { fontSize: 22, color: colors.foreground },
+  emptyText: {
+    marginTop: 8,
+    textAlign: 'center',
+    color: colors.mutedForeground,
+  },
+  emptyButton: { marginTop: 20 },
+  range: { paddingBottom: 12, marginBottom: 4 },
+  rangeHead: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.foreground,
+  },
+  rangeNote: { fontSize: 12, color: colors.mutedForeground, marginTop: 4 },
+  rangeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  rangeInput: {
+    flex: 1,
+    height: 42,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.foreground,
+  },
+  rangeTo: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: colors.mutedForeground,
+  },
+  appliedRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  appliedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.ivory,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  appliedText: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.foreground,
+  },
+  appliedClear: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.mutedForeground,
+    textDecorationLine: 'underline',
   },
   box: {
     width: 18,
