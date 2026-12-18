@@ -1,9 +1,9 @@
-import { useState, type ImgHTMLAttributes, type KeyboardEvent } from "react";
+import { useState, type ImgHTMLAttributes, type KeyboardEvent, type MouseEvent } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ChevronLeft, ChevronRight, Play, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Play, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { GoogleIcon } from "@/components/BrandIcons";
-import { useStoreHome, type GoogleReview } from "@/hooks/useStorefront";
+import { useStoreHome, type GoogleReview, type GoogleReviews as GoogleReviewsData } from "@/hooks/useStorefront";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
@@ -16,44 +16,50 @@ import { googleReviewsDemo } from "./googleReviewsDemo";
 // reviews of every rating come with storefront_home (client, 18 Dec 2026:
 // all reviews, not only 4 and 5 stars). The rating and count are Google's
 // own, over every review. Hidden until the first sync.
-export function GoogleReviews() {
+//
+// Google's own look - the "G", the coloured "Google", the yellow stars and
+// a "Google Reviews" badge - so shoppers see at once that these are Google
+// reviews (client, 19 Dec 2026: "promote karo ... trust badhe").
+
+const SECTION_ID = "google-reviews";
+// Google's star yellow.
+const STAR_YELLOW = "text-[#FBBC04]";
+
+// The reviews to show, or null. With ?reviews-demo in `npm run dev`, made-up
+// sample reviews (googleReviewsDemo.ts); never in a production build.
+function useGoogleReviews(): { g: GoogleReviewsData | null; demo: boolean } {
   const { data: home } = useStoreHome();
-  const [viewing, setViewing] = useState<{ review: GoogleReview; index: number } | null>(null);
-  // Local preview with sample reviews (?reviews-demo, `npm run dev` only).
   const demo = import.meta.env.DEV ? googleReviewsDemo(home) : null;
-  const g = demo ?? home?.googleReviews;
-  if (!g || g.reviews.length === 0) return null;
+  const g = demo ?? home?.googleReviews ?? null;
+  return { g: g && g.reviews.length > 0 ? g : null, demo: !!demo };
+}
+
+export function GoogleReviews() {
+  const { g, demo } = useGoogleReviews();
+  const [viewing, setViewing] = useState<{ review: GoogleReview; index: number } | null>(null);
+  if (!g) return null;
 
   return (
-    <section className="py-16 md:py-24">
-      <div className="store-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-center lg:gap-14">
+    <section id={SECTION_ID} className="scroll-mt-32 py-16 md:py-24">
+      <div className="store-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-center lg:gap-14">
         <div>
-          {demo && (
+          {import.meta.env.DEV && demo && (
             <p className="mb-6 inline-block bg-primary px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-foreground">
               Sample reviews - local preview only
             </p>
           )}
-          <SectionHeading eyebrow="Google reviews" title="Loved by" accent="our customers" className="mb-0 md:mb-0" />
-          <div className="mt-8 flex items-center gap-4">
-            <span className="font-serif text-6xl leading-none text-foreground">{g.rating.toFixed(1)}</span>
-            <div>
-              <Stars rating={g.rating} starClassName="h-5 w-5" />
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                <GoogleIcon className="h-4 w-4 shrink-0" />
-                {g.total.toLocaleString("en-IN")} {g.total === 1 ? "review" : "reviews"} on Google
-              </p>
-            </div>
-          </div>
+          <SectionHeading eyebrow="Real reviews from Google" title="Loved by" accent="our customers" className="mb-0 md:mb-0" />
+          <GoogleBadge g={g} className="mt-8" />
           {(g.mapsUrl || g.writeUrl) && (
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
               {g.mapsUrl && (
                 <a
                   href={g.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-11 items-center border border-foreground/30 px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                  className="inline-flex h-11 items-center border border-foreground/30 px-5 text-[11px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
                 >
-                  See all reviews
+                  See all on Google
                 </a>
               )}
               {g.writeUrl && (
@@ -61,7 +67,7 @@ export function GoogleReviews() {
                   href={g.writeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-11 items-center bg-maroon-deep px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory transition-colors hover:bg-primary"
+                  className="inline-flex h-11 items-center bg-maroon-deep px-5 text-[11px] font-medium uppercase tracking-[0.2em] text-ivory transition-colors hover:bg-primary"
                 >
                   Write a review
                 </a>
@@ -87,6 +93,134 @@ export function GoogleReviews() {
   );
 }
 
+// A thin strip under the home banner: "Rated 4.6 on Google ★★★★★ 87
+// reviews - Read reviews", which scrolls down to the reviews. Hidden with
+// the section.
+export function GoogleRatingStrip() {
+  const { g } = useGoogleReviews();
+  if (!g) return null;
+  const toReviews = (e: MouseEvent<HTMLAnchorElement>) => {
+    const section = document.getElementById(SECTION_ID);
+    if (!section) return;
+    e.preventDefault();
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <div className="border-b border-foreground/10 bg-ivory">
+      <a
+        href={`#${SECTION_ID}`}
+        onClick={toReviews}
+        className="store-container group flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 py-3 text-sm text-foreground"
+      >
+        <span className="flex items-center gap-2">
+          <GoogleIcon className="h-5 w-5 shrink-0" />
+          <span>
+            Rated <strong className="font-semibold">{g.rating.toFixed(1)}</strong> on <GoogleWordmark />
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <Stars rating={g.rating} starClassName="h-4 w-4" />
+          <span className="text-muted-foreground">{reviewCount(g.total)}</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+          <span className="link-draw pb-0.5">Read reviews</span>
+          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+        </span>
+      </a>
+    </div>
+  );
+}
+
+// The "Google Reviews" badge: Google's four colours on top, the G, the
+// overall rating, its stars and the number of reviews. Opens the Google
+// Maps listing when there is one.
+function GoogleBadge({ g, className }: { g: GoogleReviewsData; className?: string }) {
+  const word = ratingWord(g.rating);
+  const body = (
+    <>
+      <span aria-hidden className="flex h-1.5">
+        <span className="flex-1 bg-[#4285F4]" />
+        <span className="flex-1 bg-[#EA4335]" />
+        <span className="flex-1 bg-[#FBBC05]" />
+        <span className="flex-1 bg-[#34A853]" />
+      </span>
+      <span className="block p-6">
+        <span className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.12)]">
+            <GoogleIcon className="h-7 w-7" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-xl leading-tight">
+              <GoogleWordmark /> <span className="text-foreground/70">Reviews</span>
+            </span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">From our customers on Google</span>
+          </span>
+        </span>
+        <span className="mt-5 flex items-center gap-4 border-t border-foreground/10 pt-5">
+          <span className="font-serif text-5xl leading-none text-foreground">{g.rating.toFixed(1)}</span>
+          <span className="min-w-0">
+            {word && <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-foreground">{word}</span>}
+            <Stars rating={g.rating} className="mt-1" starClassName="h-5 w-5" />
+            <span className="mt-1 block text-sm text-muted-foreground">Based on {reviewCount(g.total)}</span>
+          </span>
+        </span>
+      </span>
+    </>
+  );
+  const box = cn(
+    "block overflow-hidden border border-foreground/10 bg-white shadow-[0_14px_32px_-18px_rgba(0,0,0,0.35)]",
+    className,
+  );
+  return g.mapsUrl ? (
+    <a
+      href={g.mapsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Rated ${g.rating.toFixed(1)} out of 5 on Google, ${reviewCount(g.total)}. Open on Google.`}
+      className={cn(box, "transition-shadow hover:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]")}
+    >
+      {body}
+    </a>
+  ) : (
+    <div className={box}>{body}</div>
+  );
+}
+
+// "Google" in its own colours.
+const GOOGLE_LETTERS: [string, string][] = [
+  ["G", "#4285F4"],
+  ["o", "#EA4335"],
+  ["o", "#FBBC05"],
+  ["g", "#4285F4"],
+  ["l", "#34A853"],
+  ["e", "#EA4335"],
+];
+
+function GoogleWordmark({ className }: { className?: string }) {
+  return (
+    <span className={cn("font-medium tracking-tight", className)}>
+      <span className="sr-only">Google</span>
+      {GOOGLE_LETTERS.map(([letter, color], i) => (
+        <span key={i} aria-hidden style={{ color }}>
+          {letter}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// A word over the stars, only for a good rating.
+function ratingWord(rating: number): string | null {
+  if (rating >= 4.5) return "Excellent";
+  if (rating >= 4) return "Very good";
+  return null;
+}
+
+function reviewCount(total: number): string {
+  return `${total.toLocaleString("en-IN")} ${total === 1 ? "review" : "reviews"}`;
+}
+
 function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto: (index: number) => void }) {
   const [expanded, setExpanded] = useState(false);
   const long = review.text.length > 220 || review.text.split("\n").length > 5;
@@ -94,7 +228,7 @@ function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto
   const more = review.photos.length - shown.length;
 
   return (
-    <article className="flex h-full flex-col border border-foreground/10 bg-ivory p-6 md:p-7">
+    <article className="flex h-full flex-col border border-foreground/10 bg-white p-6 md:p-7">
       <div className="flex items-center gap-3">
         <Avatar name={review.name} photo={review.photo} />
         <div className="min-w-0">
@@ -125,31 +259,37 @@ function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto
           )}
         </>
       )}
-      {shown.length > 0 && (
-        <div className="mt-auto flex gap-2 pt-5">
-          {shown.map((p, i) => (
-            <button
-              key={p.thumb}
-              type="button"
-              onClick={() => onOpenPhoto(i)}
-              aria-label={`Open ${p.video ? "video" : "photo"} ${i + 1} of ${review.photos.length} from ${review.name}`}
-              className="relative h-16 w-16 shrink-0 overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <GooglePhoto src={p.thumb} size={160} alt="" className="h-full w-full object-cover" />
-              {p.video && (
-                <span className="absolute inset-0 flex items-center justify-center bg-ink/30">
-                  <Play className="h-5 w-5 fill-ivory text-ivory" />
-                </span>
-              )}
-              {i === shown.length - 1 && more > 0 && (
-                <span className="absolute inset-0 flex items-center justify-center bg-ink/60 text-sm font-medium text-ivory">
-                  +{more}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="mt-auto pt-5">
+        {shown.length > 0 && (
+          <div className="mb-4 flex gap-2">
+            {shown.map((p, i) => (
+              <button
+                key={`${i}-${p.thumb}`}
+                type="button"
+                onClick={() => onOpenPhoto(i)}
+                aria-label={`Open ${p.video ? "video" : "photo"} ${i + 1} of ${review.photos.length} from ${review.name}`}
+                className="relative h-16 w-16 shrink-0 overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <GooglePhoto src={p.thumb} size={160} alt="" className="h-full w-full object-cover" />
+                {p.video && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-ink/30">
+                    <Play className="h-5 w-5 fill-ivory text-ivory" />
+                  </span>
+                )}
+                {i === shown.length - 1 && more > 0 && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-ink/60 text-sm font-medium text-ivory">
+                    +{more}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="flex items-center gap-1.5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
+          <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
+          Posted on <GoogleWordmark />
+        </p>
+      </div>
     </article>
   );
 }
@@ -244,7 +384,8 @@ function PhotoViewer({
   );
 }
 
-// Five stars, the gold part as wide as the rating (4.6 fills 92%).
+// Five stars in Google's yellow, the filled part as wide as the rating
+// (4.6 fills 92%).
 function Stars({ rating, className, starClassName }: { rating: number; className?: string; starClassName?: string }) {
   const value = Math.max(0, Math.min(5, rating));
   const row = (tone: string) => (
@@ -264,7 +405,7 @@ function Stars({ rating, className, starClassName }: { rating: number; className
     >
       {row("text-foreground/15")}
       <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>
-        {row("text-gold")}
+        {row(STAR_YELLOW)}
       </span>
     </span>
   );
