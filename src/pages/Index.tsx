@@ -9,6 +9,7 @@ import { BoutiqueSpotlight } from "@/components/storefront/home/BoutiqueSpotligh
 import { VideoReels } from "@/components/storefront/home/VideoReels";
 import { BudgetTiles } from "@/components/storefront/home/BudgetTiles";
 import { PromiseBand } from "@/components/storefront/home/PromiseBand";
+import { GoogleReviews } from "@/components/storefront/home/GoogleReviews";
 import { SellBand } from "@/components/storefront/home/SellBand";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { useStoreHome, useVisitOrder } from "@/hooks/useStorefront";
@@ -68,6 +69,8 @@ export default function Index() {
         )}
         <BudgetTiles />
         <PromiseBand />
+        {/* Google reviews (18 Dec 2026): hidden until the first sync from Google. */}
+        <GoogleReviews />
         <RecentlyViewedProducts />
         <SellBand />
       </main>
