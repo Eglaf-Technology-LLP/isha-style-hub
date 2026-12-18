@@ -9,7 +9,7 @@ import { BoutiqueSpotlight } from "@/components/storefront/home/BoutiqueSpotligh
 import { VideoReels } from "@/components/storefront/home/VideoReels";
 import { BudgetTiles } from "@/components/storefront/home/BudgetTiles";
 import { PromiseBand } from "@/components/storefront/home/PromiseBand";
-import { GoogleReviews } from "@/components/storefront/home/GoogleReviews";
+import { GoogleRatingStrip, GoogleReviews } from "@/components/storefront/home/GoogleReviews";
 import { SellBand } from "@/components/storefront/home/SellBand";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { useStoreHome, useVisitOrder } from "@/hooks/useStorefront";
@@ -31,6 +31,8 @@ export default function Index() {
       <Header />
       <main>
         <HeroCarousel />
+        {/* "Rated 4.6 on Google": hidden until there are Google reviews. */}
+        <GoogleRatingStrip />
         {/* 2.1.3: the boutique boards are the first section, right under the banner. */}
         <BoutiqueSpotlight />
         <div className="store-container">
