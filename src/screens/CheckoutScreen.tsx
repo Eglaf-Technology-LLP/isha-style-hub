@@ -1,6 +1,7 @@
 import { useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarClock,
   Check,
   CreditCard,
   LogIn,
@@ -48,6 +49,8 @@ import {
   codQuote,
   CodQuote,
   Coupon,
+  emiOffered,
+  emiText,
   MAX_ONLINE_PAYMENT_AMOUNT,
   MIN_ONLINE_PAYMENT_AMOUNT,
   LATE_PAYMENT_MESSAGE,
@@ -58,6 +61,7 @@ import {
   splitCoupon,
   useBuyNow,
   useCheckoutData,
+  useEmiMethods,
   vendorGroups,
 } from '@/lib/checkout';
 import { customisationPrice } from '@/lib/customisation';
@@ -141,7 +145,10 @@ export default function CheckoutScreen() {
   // there's a balance; the shopper can switch it off (website Checkout, on
   // the live site).
   const [payFromWallet, setPayFromWallet] = useState(true);
-  const [method, setMethod] = useState<'razorpay' | 'cod'>('razorpay');
+  // "emi" is a Razorpay payment that opens straight to the EMI plans; the
+  // order and payment still record it as "razorpay".
+  const [method, setMethod] = useState<'razorpay' | 'cod' | 'emi'>('razorpay');
+  const { data: emiMethods } = useEmiMethods();
   const [cod, setCod] = useState<CodQuote>(NO_COD_QUOTE);
   const [eta, setEta] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -198,6 +205,7 @@ export default function CheckoutScreen() {
   const onlineUnavailableText = belowOnlineMinimum
     ? `Not available below ${formatINR(MIN_ONLINE_PAYMENT_AMOUNT)}`
     : `Not available above ${formatINR(MAX_ONLINE_PAYMENT_AMOUNT)} per order`;
+  const emiAvailable = emiOffered(emiMethods, payNow, onlineUnavailable);
 
   // COD only when every boutique and piece allows it and a courier collects
   // cash at this PIN (the website's rules). The wallet no longer hides it
@@ -260,9 +268,14 @@ export default function CheckoutScreen() {
   // not while the wallet is on (COD would switch it off; the customer
   // picks that themselves).
   useEffect(() => {
-    if (onlineUnavailable && method === 'razorpay' && !codDisabled && !walletOn)
+    if (onlineUnavailable && method !== 'cod' && !codDisabled && !walletOn)
       setMethod('cod');
   }, [onlineUnavailable, method, codDisabled, walletOn]);
+  // EMI no longer offered (e.g. a discount took the total below the EMI
+  // minimum): the regular online payment instead.
+  useEffect(() => {
+    if (method === 'emi' && !emiAvailable) setMethod('razorpay');
+  }, [method, emiAvailable]);
   // The wallet was switched on with COD picked: the rest is paid online.
   useEffect(() => {
     if (walletOn && method === 'cod') setMethod('razorpay');
@@ -439,7 +452,7 @@ export default function CheckoutScreen() {
       items,
       address,
       email: mail,
-      paymentMethod: method,
+      paymentMethod: method === 'cod' ? 'cod' : 'razorpay',
       coupon,
       couponPerLine: split?.perLine ?? new Map(),
       groups,
@@ -473,6 +486,7 @@ export default function CheckoutScreen() {
       { name: address.full_name, email: mail, contact: address.phone },
       buyNowMode,
       buyer.userId,
+      method === 'emi' ? emiMethods : null,
     );
     setPlacing(false);
     if (outcome === 'paid')
@@ -771,29 +785,6 @@ export default function CheckoutScreen() {
               one below and your wallet balance stays for later.
             </Sans>
           ) : null}
-          <PayOption
-            on={!paidByWallet && method === 'razorpay'}
-            disabled={onlineUnavailable}
-            onPress={() => {
-              if (paidByWallet) setPayFromWallet(false);
-              setMethod('razorpay');
-            }}
-            icon={
-              <CreditCard
-                size={18}
-                color={colors.foreground}
-                strokeWidth={1.6}
-              />
-            }
-            title="Pay online"
-            note={
-              onlineUnavailable
-                ? `${onlineUnavailableText}${
-                    codDisabled ? '' : ' - use Cash on Delivery'
-                  }`
-                : 'UPI, cards, netbanking and wallets - secured by Razorpay'
-            }
-          />
           {/* Cash on Delivery shows only where it can be used (the website
               hides it the same way). */}
           {!codDisabled ? (
@@ -869,6 +860,47 @@ export default function CheckoutScreen() {
               {formatINR(MAX_ONLINE_PAYMENT_AMOUNT)} per order. Pay by Cash on
               Delivery, or split the cart into smaller orders.
             </Sans>
+          ) : null}
+          <PayOption
+            on={!paidByWallet && method === 'razorpay'}
+            disabled={onlineUnavailable}
+            onPress={() => {
+              if (paidByWallet) setPayFromWallet(false);
+              setMethod('razorpay');
+            }}
+            icon={
+              <CreditCard
+                size={18}
+                color={colors.foreground}
+                strokeWidth={1.6}
+              />
+            }
+            title="Pay online"
+            note={
+              onlineUnavailable
+                ? `${onlineUnavailableText}${
+                    codDisabled ? '' : ' - use Cash on Delivery'
+                  }`
+                : 'Card, UPI or netbanking - pick your method at checkout'
+            }
+          />
+          {emiAvailable && emiMethods ? (
+            <PayOption
+              on={!paidByWallet && method === 'emi'}
+              onPress={() => {
+                if (paidByWallet) setPayFromWallet(false);
+                setMethod('emi');
+              }}
+              icon={
+                <CalendarClock
+                  size={18}
+                  color={colors.foreground}
+                  strokeWidth={1.6}
+                />
+              }
+              title="Pay in EMI"
+              note={emiText(emiMethods)}
+            />
           ) : null}
         </View>
 

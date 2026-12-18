@@ -851,6 +851,80 @@ export const PAYMENT_NOT_COMPLETED = 'Payment not completed – please try again
 export const LATE_PAYMENT_MESSAGE =
   'Your payment came through after the checkout had timed out, so no order was placed. It is being refunded to your original payment method (usually 5-7 working days). Your cart is saved - you can place the order again.';
 
+// ---------- Pay in EMI ----------
+
+// Which EMI-style methods our Razorpay account takes right now (the
+// razorpay-payment-methods function; website Checkout). Checkout offers
+// "Pay in EMI" only once EMI is switched on in the Razorpay dashboard.
+export interface EmiMethods {
+  card: boolean;
+  cardless: boolean;
+  paylater: boolean;
+  // Lowest order value (₹) any card EMI plan accepts, when Razorpay says.
+  min_amount: number | null;
+}
+
+export function useEmiMethods() {
+  return useQuery({
+    queryKey: ['emi-methods'],
+    staleTime: 10 * 60 * 1000,
+    queryFn: async (): Promise<EmiMethods | null> => {
+      const { data } = await supabase.functions.invoke(
+        'razorpay-payment-methods',
+      );
+      return (data?.emi as EmiMethods | undefined) ?? null;
+    },
+  });
+}
+
+// Card EMI has a minimum order value per bank plan; cardless EMI and Pay
+// Later are checked by Razorpay itself on the next step.
+export function emiOffered(
+  emi: EmiMethods | null | undefined,
+  payNow: number,
+  onlineUnavailable: boolean,
+): boolean {
+  if (!emi || onlineUnavailable) return false;
+  return (
+    emi.cardless ||
+    emi.paylater ||
+    (emi.card && (emi.min_amount == null || payNow >= emi.min_amount))
+  );
+}
+
+// What the EMI option says it covers.
+export function emiText(emi: EmiMethods): string {
+  return `${[
+    emi.card && 'Credit/debit card EMI',
+    emi.cardless && 'cardless EMI',
+    emi.paylater && 'Pay Later',
+  ]
+    .filter(Boolean)
+    .join(', ')} - choose your plan and tenure on the next step`;
+}
+
+// Razorpay opened straight to the EMI plans (website Checkout).
+function emiConfig(emi: EmiMethods) {
+  return {
+    config: {
+      display: {
+        blocks: {
+          emi: {
+            name: 'Pay in EMI',
+            instruments: [
+              ...(emi.card ? [{ method: 'emi' }] : []),
+              ...(emi.cardless ? [{ method: 'cardless_emi' }] : []),
+              ...(emi.paylater ? [{ method: 'paylater' }] : []),
+            ],
+          },
+        },
+        sequence: ['block.emi'],
+        preferences: { show_default_blocks: false },
+      },
+    },
+  };
+}
+
 export async function payOnline(
   orderId: string,
   razorpay: { razorpayOrderId: string; amount: number; keyId: string },
@@ -858,6 +932,9 @@ export async function payOnline(
   buyNow: boolean,
   // The buyer: the account, or the guest checkout session.
   userId: string,
+  // Set when the shopper picked Pay in EMI; the order and payment still
+  // record "razorpay".
+  emi?: EmiMethods | null,
 ): Promise<PayOutcome> {
   await savePending({
     orderId,
@@ -878,6 +955,7 @@ export async function payOnline(
       prefill,
       // The storefront's maroon.
       theme: { color: '#7E3626' },
+      ...(emi ? emiConfig(emi) : {}),
     } as any);
     const { data, error } = await supabase.functions.invoke(
       'verify-razorpay-payment',
