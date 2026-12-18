@@ -7,6 +7,7 @@ import { COMPANY } from '@/content/company';
 // build; set 'stage' only on your machine to test (orders, Razorpay) there.
 const APP_ENV: 'live' | 'stage' = 'live';
 
+
 const SUPABASE = {
   // allboutiqs-marketplace-live (Live-Vendor / allboutiqs.com-Main netlify.toml)
   live: {
