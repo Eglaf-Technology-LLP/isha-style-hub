@@ -8,6 +8,8 @@ import {
   Earth,
   MessageCircle,
   Heart,
+  Minus,
+  Plus,
   RotateCcw,
   Scissors,
   Share2,
@@ -152,6 +154,8 @@ export default function ProductScreen() {
   // The product video full screen.
   const [watching, setWatching] = useState(false);
   const focused = useIsFocused();
+  // How many of the chosen piece (website ProductDetail's - / + stepper).
+  const [quantity, setQuantity] = useState(1);
   // Two fingers on a gallery photo (zooming): the page and the gallery
   // don't scroll meanwhile.
   const [pinching, setPinching] = useState(false);
@@ -236,13 +240,24 @@ export default function ProductScreen() {
   const stockLeft = Math.max(0, stock);
   // This size has none left, but the boutique makes it to order.
   const sizeMadeToOrder = makesToOrder && stock <= 0;
+  // The most of this piece that can be ordered: its stock, or the stock +
+  // 10 made to order (a Made to Order listing: 10).
+  const maxQuantity = listingMadeToOrder
+    ? MADE_TO_ORDER_MAX_QUANTITY
+    : makesToOrder
+    ? stockLeft + MADE_TO_ORDER_MAX_QUANTITY
+    : stockLeft;
+  // Another size / colour with fewer pieces: the quantity can't stay above.
+  const qty = maxQuantity > 0 ? Math.min(quantity, maxQuantity) : quantity;
   // Pieces above the stock are made to order with these terms (client, 2
-  // Dec 2026, website f3a5785): with 2 in stock, a third piece in the bag
-  // is made to order and only it pays the extra (cartSplit.ts).
+  // Dec 2026, website f3a5785): 2 in stock and 5 wanted = 2 at the normal
+  // price + 3 with the Make to order charge and days (cartSplit.ts).
+  const madeToOrderQty = makesToOrder ? Math.max(0, qty - stockLeft) : 0;
+  const fromStockQty = qty - madeToOrderQty;
   const madeToOrderTerms = makesToOrder
     ? soldOutTermsFor(soldOutSetup, price)
     : null;
-  const soldOutTerms = sizeMadeToOrder ? madeToOrderTerms : null;
+  const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
   // "Estimated N days" = the days to the day it ships (making + courier to
   // our centre + quality check, + a chosen customisation's days). Client,
@@ -261,8 +276,8 @@ export default function ProductScreen() {
     'choice' in customisedChoice &&
     !!customisedChoice.choice;
   const { data: shipsByDate } = useShipsBy(product?.vendor_id, product?.id, {
-    enabled: listingMadeToOrder || sizeMadeToOrder,
-    soldOutMadeToOrder: sizeMadeToOrder,
+    enabled: listingMadeToOrder || madeToOrderQty > 0,
+    soldOutMadeToOrder: madeToOrderQty > 0,
     customised: isCustomised,
   });
   const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
@@ -430,7 +445,7 @@ export default function ProductScreen() {
         ),
         currencyCode: 'INR',
       },
-      quantity: 1,
+      quantity: qty,
       selectedOptions: options,
       sku: variant?.sku || product.sku || null,
       // A customised piece is its own bag line, priced with its
@@ -440,6 +455,41 @@ export default function ProductScreen() {
         : {}),
     };
   };
+
+  // - / + as on the website: up to the stock, or the stock + 10 when the
+  // boutique makes it to order.
+  const quantityRow = (
+    <View style={styles.qtyRow}>
+      <Text style={styles.qtyLabel}>Quantity</Text>
+      <View style={styles.stepper}>
+        <Touch
+          haptic
+          hitSlop={6}
+          disabled={qty <= 1}
+          style={[styles.step, qty <= 1 && styles.faint]}
+          onPress={() => setQuantity(Math.max(1, qty - 1))}
+          accessibilityLabel="Decrease quantity"
+          accessibilityState={{ disabled: qty <= 1 }}
+        >
+          <Minus size={15} color={colors.foreground} />
+        </Touch>
+        <Text style={styles.qty} accessibilityLiveRegion="polite">
+          {qty}
+        </Text>
+        <Touch
+          haptic
+          hitSlop={6}
+          disabled={soldOut || qty >= maxQuantity}
+          style={[styles.step, (soldOut || qty >= maxQuantity) && styles.faint]}
+          onPress={() => setQuantity(Math.min(maxQuantity, qty + 1))}
+          accessibilityLabel="Increase quantity"
+          accessibilityState={{ disabled: soldOut || qty >= maxQuantity }}
+        >
+          <Plus size={15} color={colors.foreground} />
+        </Touch>
+      </View>
+    </View>
+  );
 
   // Help from AllBoutiqs, never the boutique directly: WhatsApp with the
   // piece's name and link already written - right below the sizes (as on
@@ -469,10 +519,25 @@ export default function ProductScreen() {
       <View style={styles.mtoHead}>
         <Scissors size={16} color={colors.gold} strokeWidth={1.7} />
         <Text style={styles.mtoTitle}>
-          {size ? `Size ${size} is sold out` : 'This piece is sold out'} - the
-          boutique will make it for you
+          {fromStockQty > 0
+            ? `Only ${fromStockQty} in stock${
+                size ? ` in size ${size}` : ''
+              } - the boutique will make the other ${madeToOrderQty} for you`
+            : `${
+                size ? `Size ${size} is sold out` : 'This piece is sold out'
+              } - the boutique will make it for you`}
         </Text>
       </View>
+      {fromStockQty > 0 ? (
+        <Bullet>
+          {fromStockQty} × {formatINR(price)} from stock + {madeToOrderQty} ×{' '}
+          {formatINR(piecePrice)} make to order ={' '}
+          <Text style={styles.mtoStrong}>
+            {formatINR(fromStockQty * price + madeToOrderQty * piecePrice)}
+          </Text>
+          , GST included. Only the Make to order pieces have the extra charge.
+        </Bullet>
+      ) : null}
       <Bullet>
         {madeToOrderExtra > 0 ? (
           <>
@@ -492,6 +557,7 @@ export default function ProductScreen() {
         {estimatedDays
           ? `${estimatedDays} to ship, making and our quality check included.`
           : `Estimated ${soldOutTerms.days} extra days to make it.`}{' '}
+        {fromStockQty > 0 ? 'The pieces from stock ship with them. ' : ''}
         The delivery date below includes this.
       </Bullet>
       <Bullet>
@@ -513,13 +579,6 @@ export default function ProductScreen() {
     terms: madeToOrderTerms,
     listingMadeToOrder,
   };
-  // The most of this piece the bag can hold: its stock, or the stock + 10
-  // made to order (a Made to Order listing: 10).
-  const maxQuantity = listingMadeToOrder
-    ? MADE_TO_ORDER_MAX_QUANTITY
-    : makesToOrder
-    ? stockLeft + MADE_TO_ORDER_MAX_QUANTITY
-    : stockLeft;
 
   // Joins what's already in the bag for this size, never above the most
   // that can be ordered; the pieces above the stock are made to order.
@@ -545,17 +604,23 @@ export default function ProductScreen() {
     const lines = groupLines(item, total, splitOptions);
     replaceCartItems(replaceGroupLines(bag, key, lines));
     const madeAfter = lines.find(l => l.soldOutTerms)?.quantity ?? 0;
-    // The page said "in stock", but the bag already holds all of it: this
-    // one is made to order.
-    if (!sizeMadeToOrder && madeAfter > madeBefore)
+    const addedNow = total - inBag;
+    // More made to order than the page said: the bag already holds the
+    // stock.
+    const madeExtra = madeAfter - madeBefore - madeToOrderQty;
+    if (madeExtra > 0)
       toast(
         `Added to bag - make to order. All ${stockLeft} in stock${
           size ? ` in size ${size}` : ''
         } ${
           stockLeft === 1 ? 'is' : 'are'
-        } already in your bag, so the boutique makes this one: check the extra charge and delivery time in your bag.`,
+        } already in your bag, so the boutique makes ${
+          madeExtra === 1 ? 'this one' : `${madeExtra} of these`
+        }: check the extra charge and delivery time in your bag.`,
         { important: true },
       );
+    else if (addedNow < item.quantity)
+      toast(`Added ${addedNow} to bag - the most you can order`);
     if (item.customisation) setCustomiser(emptyCustomiser);
     success();
     setAdded(true);
@@ -695,7 +760,7 @@ export default function ProductScreen() {
               </>
             ) : null}
           </View>
-          {soldOutTerms && madeToOrderExtra > 0 ? (
+          {sizeMadeToOrder && soldOutTerms && madeToOrderExtra > 0 ? (
             <Sans style={styles.tax}>
               + {formatINR(madeToOrderExtra)} Make to order charge
               {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ''} ={' '}
@@ -834,11 +899,13 @@ export default function ProductScreen() {
                 );
               })}
             </View>
+            {quantityRow}
             {madeToOrderNote}
             {stylist}
           </View>
         ) : (
           <View style={[styles.block, styles.noTop]}>
+            {quantityRow}
             {madeToOrderNote}
             {stylist}
           </View>
@@ -914,7 +981,7 @@ export default function ProductScreen() {
             <DeliveryCheck
               vendorId={product.vendor_id}
               productId={product.id}
-              soldOutMadeToOrder={sizeMadeToOrder}
+              soldOutMadeToOrder={madeToOrderQty > 0}
               customised={'choice' in customised && !!customised.choice}
             />
             <Sans style={styles.datesNote}>
@@ -1296,6 +1363,39 @@ function Info({
 }
 
 const styles = StyleSheet.create({
+  qtyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  qtyLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.foreground,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  step: {
+    width: 40,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  faint: { opacity: 0.3 },
+  qty: {
+    minWidth: 32,
+    textAlign: 'center',
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.foreground,
+  },
   flex1: { flex: 1 },
   noTop: { paddingTop: 0 },
   info: { flexDirection: 'row', alignItems: 'center', gap: 12 },
