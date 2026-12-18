@@ -25,13 +25,25 @@ Google gives API access only if all of these are true:
 
 ## 2. Google Cloud project and API access
 
-1. Go to https://console.cloud.google.com, sign in with that Google account and create a project, for example "AllBoutiqs reviews". Copy the **Project number** from the dashboard.
-2. Request access at https://support.google.com/business/contact/api_default. Choose **Application for Basic API Access**, give the project number, and use the owner/manager email.
-3. Wait for Google's approval email. It can take a few days. To check the status, go to APIs & Services → **Google My Business API** → Quotas. 0 requests per minute means not approved yet, and 300 means approved.
-4. In **APIs & Services → Library**, enable these three APIs:
-   - **Google My Business API** (gives the reviews)
-   - **My Business Account Management API**
-   - **My Business Business Information API**
+Do all of this signed in to the Google account that is owner or manager of the profile. Google checks that the email on the form is on the profile.
+
+1. Go to https://console.cloud.google.com and create a project (top bar → project picker → **New project**), for example "AllBoutiqs reviews".
+2. Open the project's **Dashboard**. Copy the **Project number** from the **Project info** card. It is a long number such as `123456789012`; don't use the Project ID, which is a name.
+3. Open the form at https://support.google.com/business/contact/api_default. In the request-type drop-down choose **Application for Basic API Access**, and fill in what it asks. Google's page names only the project number and the owner/manager email; the other boxes below are typical, so answer whatever the form shows:
+   - **Email:** the owner/manager email.
+   - **Company / business name:** as on the Business Profile.
+   - **Website:** `https://allboutiqs.com`, the same as on the profile.
+   - **Project number:** from step 2.
+   - **Number of locations:** 1 (we manage only our own profile).
+   - **Use case,** ready to paste:
+
+     > AllBoutiqs (https://allboutiqs.com) is an online marketplace for Indian designer boutiques. We manage only our own single Business Profile. We want to read our own reviews (reviewer name, star rating, comment and photos) and our overall rating with the Business Profile API, and show them on our own website's home page and product pages, with links back to Google. We will not manage other businesses' profiles. Expected usage is a few requests every 3 hours.
+
+4. Wait for Google's email after the review; it can take a few days. To check the status yourself:
+   - In **APIs & Services → Library**, enable **My Business Account Management API** and **My Business Business Information API**.
+   - Open either API's page and its **Quotas** tab. **0** requests per minute means not approved yet; **300** means approved.
+   - If Google rejects the request, check step 1 again before re-applying.
+5. After approval, enable **Google My Business API**, which gives the reviews. Google shows it in the Library only to approved projects.
 
 ## 3. OAuth consent screen and client
 
