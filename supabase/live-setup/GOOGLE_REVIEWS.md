@@ -1,6 +1,6 @@
 # Google reviews on the home page
 
-**What it does:** the home page section "Loved by our customers" shows AllBoutiqs' reviews from Google. It shows the overall rating and the number of reviews, and for each review the reviewer's name and photo, the stars, the text, and any photos or videos they added. The section shows the newest 4- and 5-star reviews that have text or photos, up to 12. The rating and count come from Google and cover every review. "See all reviews" opens the Google Maps listing, and "Write a review" opens Google's review form.
+**What it does:** the home page section "Loved by our customers" shows AllBoutiqs' reviews from Google. It shows the overall rating and the number of reviews, and for each review the reviewer's name and photo, the stars, the text, and any photos or videos they added. The section shows the 12 newest reviews of every rating, including ones with only stars. The rating and count come from Google and cover every review. "See all reviews" opens the Google Maps listing, and "Write a review" opens Google's review form.
 
 **How it works:**
 - The `google-reviews-sync` edge function reads the reviews from the **Google Business Profile API** every 3 hours. It signs in as the profile's owner or manager.

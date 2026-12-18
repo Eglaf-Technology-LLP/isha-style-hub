@@ -11,10 +11,10 @@ import { Rail } from "../Rail";
 // "Loved by our customers" (client, 18 Dec 2026): AllBoutiqs' reviews on
 // Google - who wrote it, the stars, what they wrote and any photos or
 // videos they added - with the overall rating and the number of reviews.
-// Copied from Google every 3 hours (google-reviews-sync); the newest 4- and
-// 5-star reviews with words or photos, up to 12, come with storefront_home.
-// The rating and count are Google's own, over every review. Hidden until
-// the first sync.
+// Copied from Google every 3 hours (google-reviews-sync); the 12 newest
+// reviews of every rating come with storefront_home (client, 18 Dec 2026:
+// all reviews, not only 4 and 5 stars). The rating and count are Google's
+// own, over every review. Hidden until the first sync.
 export function GoogleReviews() {
   const { data: home } = useStoreHome();
   const [viewing, setViewing] = useState<{ review: GoogleReview; index: number } | null>(null);
