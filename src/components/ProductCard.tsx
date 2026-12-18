@@ -1,6 +1,6 @@
 import { Image } from 'react-native';
 import { useGo } from '@/navigation';
-import { Heart, Star } from 'lucide-react-native';
+import { Heart, Play, Star } from 'lucide-react-native';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -11,6 +11,7 @@ import {
   useRatings,
 } from '@/lib/catalog';
 import { discountPercent, formatINR } from '@/lib/format';
+import { shopperVideo } from '@/lib/productMedia';
 import { useWishlist } from '@/lib/stores';
 import { colors, fonts } from '@/theme';
 import { Placeholder, Touch } from './ui';
@@ -37,6 +38,10 @@ export const ProductCard = memo(function ProductCard({
   // "Out of Stock" as on the website (client corrections Part 8, 2).
   const soldOut = !canBeOrdered(product);
   const rating = useRatings().data?.get(product.id);
+  // A piece with an approved video says so (website ProductCard). The card
+  // keeps its photo: a playing video per card would cost phones memory and
+  // data on a long list.
+  const hasVideo = !!shopperVideo(product);
 
   return (
     <Touch
@@ -61,11 +66,25 @@ export const ProductCard = memo(function ProductCard({
         ) : isNewArrival(product) ? (
           <Text style={styles.tag}>New</Text>
         ) : null}
-        {rating ? (
-          <View style={styles.rating}>
-            <Text style={styles.ratingText}>{rating.avg.toFixed(1)}</Text>
-            <Star size={10} color={colors.gold} fill={colors.gold} />
-            <Text style={styles.ratingCount}>| {rating.count}</Text>
+        {rating || hasVideo ? (
+          <View style={styles.bottomTags}>
+            {hasVideo ? (
+              <View style={styles.chip}>
+                <Play
+                  size={9}
+                  color={colors.foreground}
+                  fill={colors.foreground}
+                />
+                <Text style={styles.videoText}>Video</Text>
+              </View>
+            ) : null}
+            {rating ? (
+              <View style={styles.chip}>
+                <Text style={styles.ratingText}>{rating.avg.toFixed(1)}</Text>
+                <Star size={10} color={colors.gold} fill={colors.gold} />
+                <Text style={styles.ratingCount}>| {rating.count}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
         <Touch
@@ -111,16 +130,27 @@ export const ProductCard = memo(function ProductCard({
 });
 
 const styles = StyleSheet.create({
-  rating: {
+  bottomTags: {
     position: 'absolute',
     left: 8,
     bottom: 8,
+    flexDirection: 'row',
+    gap: 4,
+  },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     backgroundColor: 'rgba(252,251,248,0.92)',
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  videoText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.foreground,
   },
   ratingText: {
     fontFamily: fonts.sansSemi,

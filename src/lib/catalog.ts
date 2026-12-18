@@ -52,8 +52,13 @@ export interface Product {
   sold_out_extra_amount?: number | null;
   sold_out_extra_pct?: number | null;
   sold_out_extra_days?: number | null;
-  // An approved product video ("Watch & shop" on Home); storefront rows only.
+  // The product video: shoppers see it once approved (lib/productMedia
+  // shopperVideo) - "Watch & shop" on Home, the product page, the card's
+  // Video tag.
   video_url?: string | null;
+  video_status?: string | null;
+  video_is_primary?: boolean | null;
+  video_position?: number | null;
 }
 
 export interface Category {

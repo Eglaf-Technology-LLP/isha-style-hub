@@ -1,3 +1,4 @@
+import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'react-native';
 import { useGo, useParams } from '@/navigation';
 import {
@@ -34,6 +35,11 @@ import { Customiser } from '@/components/Customiser';
 import { GrievanceOfficerNote } from '@/components/GrievanceOfficerNote';
 import { Chip, Sheet } from '@/components/Listing';
 import { PagePhoto, PhotoViewer } from '@/components/PhotoViewer';
+import {
+  GalleryVideo,
+  VideoFrame,
+  VideoViewer,
+} from '@/components/ProductVideo';
 import { ProductRail } from '@/components/ProductLists';
 import {
   Accordion,
@@ -47,6 +53,7 @@ import {
 import { CONFIG } from '@/config';
 import { LEGAL_PATHS } from '@/content/legal';
 import { useVendorInfo, vendorAddressLine } from '@/lib/productExtras';
+import { mediaItems, shopperVideo } from '@/lib/productMedia';
 import {
   returnWindowAdjective,
   returnWindowSpan,
@@ -142,6 +149,9 @@ export default function ProductScreen() {
   const [chooserFor, setChooserFor] = useState<'bag' | 'buy'>('bag');
   // Full-screen photos, opened at the tapped one.
   const [viewer, setViewer] = useState<number | null>(null);
+  // The product video full screen.
+  const [watching, setWatching] = useState(false);
+  const focused = useIsFocused();
   // Two fingers on a gallery photo (zooming): the page and the gallery
   // don't scroll meanwhile.
   const [pinching, setPinching] = useState(false);
@@ -304,7 +314,12 @@ export default function ProductScreen() {
   const ownImages = variantImages(variant);
   const variantGallery = ownImages.length ? ownImages : colourImages(color);
   const images = variantGallery.length ? variantGallery : product.images;
-  const galleryKey = images.join('|');
+  // The approved video sits among the photos where the boutique placed it
+  // (website ProductMediaGallery).
+  const video = shopperVideo(product);
+  const media = mediaItems(images, video);
+  const videoIndex = media.findIndex(m => m.kind === 'video');
+  const galleryKey = media.map(m => m.src).join('|');
   const photo = photoAt.gallery === galleryKey ? photoAt.index : 0;
   // Each colour's first photo: when any colour has one, the colours show as
   // small photo boxes (a colour without a photo shows its swatch).
@@ -570,12 +585,12 @@ export default function ProductScreen() {
         {/* Gallery: spread two fingers on a photo to zoom in, pinch to zoom
             out; a tap opens it full screen (client, 8 Dec 2026). */}
         <View style={{ height: photoHeight, backgroundColor: colors.ivory }}>
-          {images.length ? (
+          {media.length ? (
             <FlatList
               // Another colour's photos start from the first one again.
               key={galleryKey}
-              data={images}
-              keyExtractor={(u, i) => `${i}-${u}`}
+              data={media}
+              keyExtractor={(m, i) => `${i}-${m.kind}-${m.src}`}
               horizontal
               pagingEnabled
               scrollEnabled={!pinching}
@@ -586,23 +601,46 @@ export default function ProductScreen() {
                   index: Math.round(e.nativeEvent.contentOffset.x / width),
                 })
               }
-              renderItem={({ item, index }) => (
-                <PagePhoto
-                  uri={item}
-                  width={width}
-                  height={photoHeight}
-                  label={`${product.name}, photo ${index + 1}`}
-                  onOpen={() => setViewer(index)}
-                  onPinchChange={setPinching}
-                />
-              )}
+              renderItem={({ item, index }) =>
+                item.kind === 'video' ? (
+                  <GalleryVideo
+                    uri={item.src}
+                    poster={images[0]}
+                    width={width}
+                    height={photoHeight}
+                    playing={focused && !watching && photo === index}
+                    label={product.name}
+                    onOpen={() => setWatching(true)}
+                  />
+                ) : (
+                  <PagePhoto
+                    uri={item.src}
+                    width={width}
+                    height={photoHeight}
+                    label={`${product.name}, photo ${item.imageIndex + 1}`}
+                    onOpen={() => setViewer(item.imageIndex)}
+                    onPinchChange={setPinching}
+                  />
+                )
+              }
             />
           ) : (
             <Placeholder label={product.name.charAt(0)} />
           )}
-          {images.length > 1 ? (
+          {/* The video in a small frame over the photos, when it isn't
+              first. */}
+          {video && videoIndex > 0 && photo !== videoIndex ? (
+            <VideoFrame
+              uri={video.url}
+              poster={images[0]}
+              playing={focused && !watching && viewer === null}
+              label={product.name}
+              onOpen={() => setWatching(true)}
+            />
+          ) : null}
+          {media.length > 1 ? (
             <Text style={styles.counter}>
-              {photo + 1} / {images.length}
+              {photo + 1} / {media.length}
             </Text>
           ) : null}
           <Touch
@@ -1114,6 +1152,13 @@ export default function ProductScreen() {
           <Button label="Buy now" style={styles.flexBtn} onPress={buyNow} />
         ) : null}
       </View>
+      {video ? (
+        <VideoViewer
+          uri={video.url}
+          visible={watching}
+          onClose={() => setWatching(false)}
+        />
+      ) : null}
       {viewer !== null ? (
         <PhotoViewer
           images={images}
