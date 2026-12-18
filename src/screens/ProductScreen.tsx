@@ -763,11 +763,13 @@ export default function ProductScreen() {
             <View style={styles.options}>
               {sizeOptions.map(sz => {
                 const ok = sizeAvailable(sz);
+                // A sold-out size is crossed out but can still be picked:
+                // the page then says Out of Stock and offers "Notify me"
+                // (website ProductDetail, on the live site).
                 return (
                   <Touch
                     key={sz}
                     haptic
-                    disabled={!ok}
                     onPress={() => {
                       chooseSize(sz);
                       setMissing(null);
@@ -776,12 +778,10 @@ export default function ProductScreen() {
                     style={[
                       styles.size,
                       size === sz && styles.optionActive,
-                      !ok && { opacity: 0.4 },
+                      !ok && size !== sz && { opacity: 0.45 },
                     ]}
-                    accessibilityState={{
-                      selected: size === sz,
-                      disabled: !ok,
-                    }}
+                    accessibilityLabel={ok ? sz : `${sz}, out of stock`}
+                    accessibilityState={{ selected: size === sz }}
                   >
                     <Text
                       style={[

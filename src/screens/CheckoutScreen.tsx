@@ -132,6 +132,7 @@ export default function CheckoutScreen() {
   const returnHours = useReturnWindowHours();
 
   const [email, setEmail] = useState(user?.email ?? '');
+  const [notes, setNotes] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [coupon, setCoupon] = useState<Coupon | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
@@ -452,6 +453,7 @@ export default function CheckoutScreen() {
         payNow,
       },
       deliveryEta: eta,
+      notes,
       products: new Map(
         [...(data?.products.entries() ?? [])].map(([id, p]) => [id, p]),
       ),
@@ -871,6 +873,19 @@ export default function CheckoutScreen() {
         </View>
 
         <View style={styles.block}>
+          <Eyebrow style={styles.head}>Order notes (optional)</Eyebrow>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            maxLength={500}
+            placeholder="Any special instructions for your order..."
+            placeholderTextColor={colors.mutedForeground}
+            style={[styles.input, styles.notes]}
+          />
+        </View>
+
+        <View style={styles.block}>
           <Eyebrow style={styles.head}>Price details</Eyebrow>
           {!ready ? <ActivityIndicator color={colors.primary} /> : null}
           {goodsSplitRows(goods).map(([label, amount]) => (
@@ -1092,6 +1107,11 @@ const styles = StyleSheet.create({
   },
   block: { backgroundColor: colors.ivory, padding: 16, marginBottom: 8 },
   head: { color: colors.foreground, marginBottom: 10 },
+  notes: {
+    height: 84,
+    paddingTop: 10,
+    textAlignVertical: 'top',
+  },
   input: {
     height: 46,
     borderWidth: 1,

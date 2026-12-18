@@ -3,6 +3,7 @@ import { Check, Landmark, RotateCcw, Wallet } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   StyleSheet,
   Text,
   TextInput,
@@ -155,10 +156,7 @@ export function RefundPicker({
         );
       })}
       {value === 'bank' ? (
-        <Sans style={[styles.small, styles.bank]}>
-          Email {CONFIG.supportEmail} with order {orderNumber(orderId)} and:{' '}
-          {BANK_DETAILS_FIELDS.join(', ')}.
-        </Sans>
+        <BankDetailsNote orderRef={orderNumber(orderId)} />
       ) : null}
       {options.includes('wallet') ? (
         <Sans style={styles.tiny}>
@@ -166,6 +164,39 @@ export function RefundPicker({
           withdrawn to a bank account or transferred to someone else.
         </Sans>
       ) : null}
+    </View>
+  );
+}
+
+// What a Cash on Delivery customer sends us for a bank refund.
+export function BankDetailsNote({ orderRef }: { orderRef: string }) {
+  const subject = encodeURIComponent(
+    `Bank details for refund - order ${orderRef}`,
+  );
+  return (
+    <View style={styles.bank}>
+      <Text style={styles.bankText}>
+        Email these details to{' '}
+        <Text
+          style={styles.bankLink}
+          onPress={() =>
+            Linking.openURL(`mailto:${CONFIG.supportEmail}?subject=${subject}`)
+          }
+        >
+          {CONFIG.supportEmail}
+        </Text>{' '}
+        with your order number <Text style={styles.bankStrong}>{orderRef}</Text>
+        :
+      </Text>
+      {BANK_DETAILS_FIELDS.map(field => (
+        <Text key={field} style={styles.bankText}>
+          {'\u2022'} {field}
+        </Text>
+      ))}
+      <Text style={[styles.bankText, styles.bankLast]}>
+        We transfer the refund within {BANK_REFUND_DAYS} working days after your
+        items pass our quality check.
+      </Text>
     </View>
   );
 }
@@ -580,7 +611,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.foreground,
   },
-  bank: { backgroundColor: colors.accent, padding: 10 },
+  bank: {
+    marginTop: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.ivory,
+  },
+  bankText: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.foreground,
+  },
+  bankLink: { fontFamily: fonts.sansMedium, textDecorationLine: 'underline' },
+  bankStrong: { fontFamily: fonts.sansSemi },
+  bankLast: { marginTop: 6 },
   radio: {
     width: 18,
     height: 18,

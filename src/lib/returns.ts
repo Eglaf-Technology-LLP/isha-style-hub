@@ -166,13 +166,24 @@ export interface ReturnRequest {
   refund_fee: number | null;
   refund_fee_gst: number | null;
   created_at: string;
+  evidence_video_url?: string | null;
   items: {
     order_item_id?: string;
     product_title: string;
     quantity: number;
+    photo_url?: string;
+    photo_urls?: string[];
     // Only on an exchange asked for before 4 Dec 2026.
     exchange_to?: { size: string | null; color: string | null };
   }[];
+}
+
+// Every evidence photo of a returned piece (photo_url alone on older requests).
+export function returnItemPhotos(
+  item: ReturnRequest['items'][number],
+): string[] {
+  if (item.photo_urls?.length) return item.photo_urls;
+  return item.photo_url ? [item.photo_url] : [];
 }
 
 export function useReturnRequests(orderId: string | undefined) {

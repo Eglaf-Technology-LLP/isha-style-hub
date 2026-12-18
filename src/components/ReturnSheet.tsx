@@ -43,6 +43,7 @@ import {
   RETURN_REASONS_CUSTOMISED,
   RETURN_STATUS_LABEL,
   ReturnRequest,
+  returnItemPhotos,
   uploadPhoto,
   uploadVideo,
   useReturnActions,
@@ -55,7 +56,7 @@ import { toast } from '@/lib/toast';
 import { LegalKind, LegalModal } from '@/screens/LegalScreen';
 import { colors, fonts } from '@/theme';
 import { Sheet } from './Listing';
-import { RefundPicker } from './OrderActions';
+import { BankDetailsNote, RefundPicker } from './OrderActions';
 import { Button, Eyebrow, Sans, Touch } from './ui';
 
 function useEvidenceRequired() {
@@ -499,6 +500,15 @@ export function ReturnSheet({
   );
 }
 
+// Past these, the bank transfer is done or no longer due.
+const BANK_NOTE_DONE = [
+  'completed',
+  'rejected',
+  'cancelled',
+  'qc_failed',
+  'returned_to_customer',
+];
+
 // Requests already made on this order, newest first; a pending one can be withdrawn.
 export function ReturnRequests({ orderId }: { orderId: string }) {
   const { data = [] } = useReturnRequests(orderId);
@@ -510,10 +520,8 @@ export function ReturnRequests({ orderId }: { orderId: string }) {
       {/* An older exchange request still shows as one. */}
       <Eyebrow style={styles.head}>Return & refund requests</Eyebrow>
       {shown.map((r: ReturnRequest) => {
-        const net =
-          (r.refund_amount ?? 0) -
-          Number(r.refund_fee ?? 0) -
-          Number(r.refund_fee_gst ?? 0);
+        const fee = Number(r.refund_fee ?? 0) + Number(r.refund_fee_gst ?? 0);
+        const net = (r.refund_amount ?? 0) - fee;
         return (
           <View key={r.id} style={styles.req}>
             <View style={styles.reqHead}>
@@ -528,29 +536,58 @@ export function ReturnRequests({ orderId }: { orderId: string }) {
             <Sans style={styles.small}>
               {formatDateInWords(r.created_at)} · {r.reason}
             </Sans>
-            {(r.items ?? []).map((it, n) => (
-              <Sans key={n} style={styles.small}>
-                {it.product_title} · Qty {it.quantity}
-                {r.request_type === 'exchange' &&
-                it.exchange_to &&
-                (it.exchange_to.size || it.exchange_to.color)
-                  ? ` → ${[it.exchange_to.size, it.exchange_to.color]
-                      .filter(Boolean)
-                      .join(' / ')}`
-                  : ''}
-              </Sans>
-            ))}
             {r.request_type === 'return' && r.refund_method ? (
               <Sans style={styles.small}>
                 Refund to: {REFUND_METHOD_LABEL[r.refund_method]}
               </Sans>
             ) : null}
+            {r.refund_method === 'bank' &&
+            !BANK_NOTE_DONE.includes(r.status) ? (
+              <BankDetailsNote orderRef={orderNumber(orderId)} />
+            ) : null}
+            <View style={styles.reqItems}>
+              {(r.items ?? []).map((it, n) => {
+                const photos = returnItemPhotos(it);
+                return (
+                  <View key={n} style={styles.reqItem}>
+                    {photos[0] ? (
+                      <Image
+                        source={{ uri: photos[0] }}
+                        style={styles.reqThumb}
+                      />
+                    ) : (
+                      <View style={[styles.reqThumb, styles.reqThumbEmpty]} />
+                    )}
+                    <Sans style={[styles.small, styles.flex]}>
+                      {it.product_title} · Qty {it.quantity}
+                      {photos.length > 1
+                        ? `  +${photos.length - 1} photos`
+                        : ''}
+                      {r.request_type === 'exchange' &&
+                      it.exchange_to &&
+                      (it.exchange_to.size || it.exchange_to.color)
+                        ? ` → Exchange for: ${[
+                            it.exchange_to.size,
+                            it.exchange_to.color,
+                          ]
+                            .filter(Boolean)
+                            .join(' / ')}`
+                        : ''}
+                    </Sans>
+                  </View>
+                );
+              })}
+              {r.evidence_video_url ? (
+                <Sans style={styles.small}>Video attached</Sans>
+              ) : null}
+            </View>
             {r.status === 'completed' &&
             r.request_type === 'return' &&
             r.refund_amount ? (
               <Text style={styles.refunded}>
                 {formatINR(net)} refunded
                 {r.refund_method === 'wallet' ? ' to your wallet' : ''}
+                {fee > 0 ? ` (after a ${formatINR(fee)} refund charge)` : ''}
               </Text>
             ) : null}
             {r.status === 'pending' ? (
@@ -609,6 +646,21 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   intro: { marginTop: 10 },
+  reqItems: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    gap: 6,
+  },
+  reqItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reqThumb: {
+    width: 32,
+    height: 32,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  reqThumbEmpty: { backgroundColor: colors.background },
   tagRule: {
     flexDirection: 'row',
     gap: 10,

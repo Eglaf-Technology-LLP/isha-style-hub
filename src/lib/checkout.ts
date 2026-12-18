@@ -461,6 +461,8 @@ export interface PlaceInput {
     payNow: number;
   };
   deliveryEta: string | null;
+  // The shopper's optional Order notes.
+  notes: string;
   products: Map<
     string,
     {
@@ -583,7 +585,7 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
       discount_code: input.coupon?.code ?? null,
       discount_amount: totals.discount,
       cod_charge: totals.codFee,
-      notes: null,
+      notes: input.notes.trim() || null,
       estimated_delivery_date: input.deliveryEta,
       // Not signed in: placing the order accepts the Terms, as the note
       // above the button says (no tick box: website 3c7ae39, client 17 Dec
