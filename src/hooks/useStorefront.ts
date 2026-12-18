@@ -254,7 +254,7 @@ export interface GoogleReviews {
   total: number;
   mapsUrl: string | null;
   writeUrl: string | null;
-  // The newest 4- and 5-star reviews with words or photos, up to 12.
+  // The newest reviews of any rating, up to 12.
   reviews: GoogleReview[];
 }
 
