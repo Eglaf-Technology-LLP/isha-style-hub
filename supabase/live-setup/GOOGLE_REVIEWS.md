@@ -13,6 +13,8 @@ New reviews appear within about 3 hours. A review deleted on Google disappears a
 
 Until steps 1 to 5 are done, the function does nothing and the section stays hidden. Nothing breaks.
 
+**Local preview:** while `npm run dev` runs, open http://localhost:8080/?reviews-demo to see the section with made-up sample reviews, marked "Sample reviews - local preview only". The production build leaves this out ([googleReviewsDemo.ts](../../src/components/storefront/home/googleReviewsDemo.ts)).
+
 ## 1. Check the Google Business Profile
 
 Google gives API access only if all of these are true:

@@ -7,6 +7,7 @@ import { useStoreHome, type GoogleReview } from "@/hooks/useStorefront";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
+import { googleReviewsDemo } from "./googleReviewsDemo";
 
 // "Loved by our customers" (client, 18 Dec 2026): AllBoutiqs' reviews on
 // Google - who wrote it, the stars, what they wrote and any photos or
@@ -18,13 +19,20 @@ import { Rail } from "../Rail";
 export function GoogleReviews() {
   const { data: home } = useStoreHome();
   const [viewing, setViewing] = useState<{ review: GoogleReview; index: number } | null>(null);
-  const g = home?.googleReviews;
+  // Local preview with sample reviews (?reviews-demo, `npm run dev` only).
+  const demo = import.meta.env.DEV ? googleReviewsDemo(home) : null;
+  const g = demo ?? home?.googleReviews;
   if (!g || g.reviews.length === 0) return null;
 
   return (
     <section className="py-16 md:py-24">
       <div className="store-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-center lg:gap-14">
         <div>
+          {demo && (
+            <p className="mb-6 inline-block bg-primary px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-foreground">
+              Sample reviews - local preview only
+            </p>
+          )}
           <SectionHeading eyebrow="Google reviews" title="Loved by" accent="our customers" className="mb-0 md:mb-0" />
           <div className="mt-8 flex items-center gap-4">
             <span className="font-serif text-6xl leading-none text-foreground">{g.rating.toFixed(1)}</span>
@@ -250,7 +258,9 @@ function Stars({ rating, className, starClassName }: { rating: number; className
     <span
       role="img"
       aria-label={`Rated ${Number.isInteger(value) ? value : value.toFixed(1)} out of 5`}
-      className={cn("relative inline-flex", className)}
+      // w-fit: in a card (a flex column) it would stretch to the card's
+      // width, and the gold part's % would be of that width, not the stars'.
+      className={cn("relative inline-flex w-fit", className)}
     >
       {row("text-foreground/15")}
       <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>
