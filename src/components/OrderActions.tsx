@@ -453,17 +453,32 @@ export function ReorderSheet({
   const go = useGo();
   const addItem = useCart(st => st.addItem);
   const [lines, setLines] = useState<ReorderLine[] | null>(null);
+  // Every available line starts ticked; the shopper can leave any out
+  // (website ReorderDialog).
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!visible) return;
     setLines(null);
-    checkReorder(order.items).then(setLines);
+    checkReorder(order.items).then(checked => {
+      setLines(checked);
+      setPicked(
+        Object.fromEntries(
+          checked
+            .filter(l => l.availability === 'available')
+            .map(l => [l.item.id, true]),
+        ),
+      );
+    });
   }, [visible, order.items]);
 
-  const available = (lines ?? []).filter(l => l.availability === 'available');
+  const all = lines ?? [];
+  const available = all.filter(l => l.availability === 'available');
+  const chosen = available.filter(l => picked[l.item.id]);
 
   const add = () => {
-    for (const l of available) {
+    if (!chosen.length) return;
+    for (const l of chosen) {
       const i = l.item;
       addItem({
         productId: i.product_id,
@@ -487,10 +502,12 @@ export function ReorderSheet({
       });
     }
     tap();
+    const plural = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+    const skipped = all.length - chosen.length;
     toast(
-      `${available.length} item${
-        available.length === 1 ? '' : 's'
-      } added to your bag`,
+      `${plural(chosen.length)} added to your bag.${
+        skipped > 0 ? ` ${plural(skipped)} skipped.` : ''
+      }`,
     );
     onClose();
     go('/bag');
@@ -498,43 +515,97 @@ export function ReorderSheet({
 
   return (
     <Sheet visible={visible} title="Reorder" onClose={onClose} scroll>
+      <Sans style={styles.small}>
+        We checked current price and stock for these items - anything that's
+        changed is shown below.
+      </Sans>
       {!lines ? (
         <ActivityIndicator color={colors.primary} style={styles.gapTop} />
       ) : null}
-      {(lines ?? []).map(l => (
-        <View key={l.item.id} style={styles.reorderRow}>
-          <View style={styles.flex}>
-            <Text style={styles.itemLine} numberOfLines={1}>
-              {l.item.product_title}
-            </Text>
-            <Sans style={styles.small}>
-              {l.availability === 'unavailable'
-                ? 'No longer available'
-                : l.availability === 'out_of_stock'
-                ? 'Out of stock right now'
-                : l.availableQuantity < l.item.quantity
-                ? `Only ${l.availableQuantity} available (you had ${l.item.quantity})`
-                : `Qty ${l.availableQuantity}`}
-              {l.priceChanged && l.currentPrice != null
-                ? ` · now ${formatINR(l.currentPrice)} (was ${formatINR(
-                    l.item.price,
-                  )})`
-                : ''}
-            </Sans>
-          </View>
-        </View>
-      ))}
+      {all.map(l => {
+        const i = l.item;
+        const disabled = l.availability !== 'available';
+        const on = !disabled && !!picked[i.id];
+        return (
+          <Touch
+            key={i.id}
+            disabled={disabled}
+            style={[styles.part, disabled && styles.dim]}
+            onPress={() => setPicked(p => ({ ...p, [i.id]: !p[i.id] }))}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on, disabled }}
+          >
+            <View style={[styles.box, on && styles.boxOn]}>
+              {on ? (
+                <Check
+                  size={13}
+                  color={colors.primaryForeground}
+                  strokeWidth={3}
+                />
+              ) : null}
+            </View>
+            {i.image ? (
+              <Image source={{ uri: i.image }} style={styles.cancelThumb} />
+            ) : (
+              <View style={[styles.cancelThumb, styles.cancelThumbEmpty]} />
+            )}
+            <View style={styles.flex}>
+              <Text style={styles.itemLine} numberOfLines={1}>
+                {i.product_title}
+              </Text>
+              <Sans style={styles.small}>
+                {[
+                  i.size ? `Size: ${i.size}` : null,
+                  i.color ? `Colour: ${i.color}` : null,
+                  `Qty: ${i.quantity}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Sans>
+              {l.availability === 'unavailable' ? (
+                <Sans style={[styles.small, styles.bad]}>
+                  No longer available
+                </Sans>
+              ) : l.availability === 'out_of_stock' ? (
+                <Sans style={[styles.small, styles.bad]}>Out of stock</Sans>
+              ) : l.availableQuantity < i.quantity ? (
+                <Sans style={styles.small}>
+                  Only {l.availableQuantity} left - quantity reduced
+                </Sans>
+              ) : null}
+              {!disabled && l.priceChanged && l.currentPrice != null ? (
+                <Sans style={styles.small}>
+                  <Text style={styles.was}>{formatINR(i.price)}</Text>{' '}
+                  <Text
+                    style={l.currentPrice > i.price ? styles.bad : styles.good}
+                  >
+                    {formatINR(l.currentPrice)} now
+                  </Text>
+                </Sans>
+              ) : null}
+            </View>
+          </Touch>
+        );
+      })}
       {lines ? (
-        <Button
-          label={
-            available.length
-              ? `Add ${available.length} to bag`
-              : 'Nothing can be reordered'
-          }
-          onPress={add}
-          disabled={!available.length}
-          style={styles.gapTop}
-        />
+        available.length ? (
+          <>
+            <Sans style={[styles.small, styles.gapTop]}>
+              {chosen.length} of {all.length} item
+              {all.length === 1 ? '' : 's'} will be added to your bag.
+            </Sans>
+            <Button
+              label="Add to bag"
+              onPress={add}
+              disabled={!chosen.length}
+              style={styles.gapSm}
+            />
+          </>
+        ) : (
+          <Sans style={[styles.small, styles.gapTop]}>
+            None of these items are available anymore.
+          </Sans>
+        )
       ) : null}
     </Sheet>
   );
@@ -736,6 +807,7 @@ const styles = StyleSheet.create({
   cancelItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cancelThumb: { width: 48, height: 48, backgroundColor: colors.ivory },
   cancelThumbEmpty: { backgroundColor: colors.muted },
+  was: { textDecorationLine: 'line-through' },
   together: { marginTop: 0, marginBottom: 6, paddingLeft: 8 },
   receiptLink: {
     flexDirection: 'row',

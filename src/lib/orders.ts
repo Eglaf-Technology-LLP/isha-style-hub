@@ -430,7 +430,9 @@ export const CANCEL_REASONS = [
 
 export const isPaidOnline = (o: Order) =>
   o.payment_method === 'razorpay' && o.payment_status === 'paid';
-export const isPaidFromWallet = (o: Order) => o.payment_method === 'wallet';
+// Paid from the wallet (website OrderHistory): its refunds go back there.
+export const isPaidFromWallet = (o: Order) =>
+  o.payment_method === 'wallet' && o.payment_status === 'paid';
 
 export async function cancelParts(
   vendorOrderIds: string[],

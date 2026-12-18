@@ -320,7 +320,7 @@ export function ReturnSheet({
                 </Text>
                 <Sans style={styles.small}>
                   {[i.size, i.color].filter(Boolean).join(' / ')} · Qty{' '}
-                  {i.quantity} · {formatINR(i.price)}
+                  {i.quantity} · {formatINR(i.price * i.quantity)}
                 </Sans>
                 {!ok ? (
                   <Sans style={[styles.small, styles.bad]}>
@@ -530,7 +530,7 @@ export function ReturnRequests({ orderId }: { orderId: string }) {
                 {orderNumber(r.id)}
               </Text>
               <Text style={styles.status}>
-                {RETURN_STATUS_LABEL[r.status] ?? r.status}
+                {RETURN_STATUS_LABEL[r.status] ?? RETURN_STATUS_LABEL.pending}
               </Text>
             </View>
             <Sans style={styles.small}>
