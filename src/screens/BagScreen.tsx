@@ -45,6 +45,7 @@ import {
   groupQuantity,
   replaceGroupLines,
 } from '@/lib/cartSplit';
+import { useCategories } from '@/lib/catalog';
 import { cartDeliveryDate } from '@/lib/checkout';
 import { formatDateInWordsWithDay } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
@@ -63,6 +64,7 @@ export default function Bag() {
   const go = useGo();
   const insets = useSafeAreaInsets();
   const { items, replaceItems } = useCart();
+  const { data: categories = [] } = useCategories();
   const count = cartCount(items);
   const total = cartTotal(items);
   // Opening the bag pulls today's prices and stock: lines turn made to
@@ -195,6 +197,19 @@ export default function Bag() {
           >
             Discover pieces from India's finest boutiques.
           </Sans>
+          {/* A few categories to start from (website CartDrawer). */}
+          <View style={styles.emptyLinks}>
+            {categories.slice(0, 4).map(c => (
+              <Touch
+                key={c.id}
+                style={styles.emptyLink}
+                onPress={() => go(`/category/${c.slug}`, { replace: true })}
+                accessibilityRole="link"
+              >
+                <Text style={styles.emptyLinkText}>{c.name}</Text>
+              </Touch>
+            ))}
+          </View>
           <Button
             label="Start shopping"
             onPress={() => go('/category/all', { replace: true })}
@@ -613,6 +628,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     color: colors.primary,
+  },
+  emptyLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 24,
+  },
+  emptyLink: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  emptyLinkText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    color: colors.foreground,
   },
   empty: {
     flex: 1,

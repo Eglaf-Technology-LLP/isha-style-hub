@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
-import { Eyebrow, Sans, Serif, Touch } from '@/components/ui';
+import { Button, Eyebrow, Sans, Serif, Touch } from '@/components/ui';
 import { useWallet, WALLET_KIND_LABEL } from '@/lib/account';
 import { formatDateInWords } from '@/lib/dates';
 import { formatINR } from '@/lib/format';
@@ -63,6 +63,13 @@ export default function WalletScreen() {
                 Refunds you choose to take to your wallet land here instantly,
                 and you can use them on your next order.
               </Sans>
+              {(data?.balance ?? 0) > 0 ? (
+                <Button
+                  label="Shop now"
+                  onPress={() => go('/category/all')}
+                  style={styles.shopNow}
+                />
+              ) : null}
             </View>
             <View style={styles.how}>
               <Eyebrow style={styles.howHead}>How your wallet works</Eyebrow>
@@ -103,7 +110,11 @@ export default function WalletScreen() {
                 {formatDateInWords(e.created_at)}
                 {e.order_id ? ` · Order ${orderNumber(e.order_id)}` : ''}
               </Sans>
-              {e.note ? <Sans style={styles.meta}>{e.note}</Sans> : null}
+              {/* Only AllBoutiqs' own adjustments carry a note for the
+                  customer (website WalletSection). */}
+              {e.kind === 'adjustment' && e.note ? (
+                <Sans style={styles.meta}>{e.note}</Sans>
+              ) : null}
             </View>
             <Text
               style={[styles.amount, e.amount < 0 ? styles.out : styles.in]}
@@ -123,6 +134,7 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 32, flexGrow: 1 },
   hero: { backgroundColor: colors.maroonDeep, padding: 20, marginBottom: 8 },
   balance: { fontSize: 38, color: colors.ivory, marginTop: 6 },
+  shopNow: { marginTop: 16, alignSelf: 'flex-start' },
   heroText: {
     color: 'rgba(252,251,248,0.75)',
     marginTop: 8,

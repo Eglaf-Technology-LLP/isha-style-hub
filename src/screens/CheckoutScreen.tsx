@@ -51,6 +51,7 @@ import {
   Coupon,
   emiOffered,
   emiText,
+  listNames,
   MAX_ONLINE_PAYMENT_AMOUNT,
   MIN_ONLINE_PAYMENT_AMOUNT,
   LATE_PAYMENT_MESSAGE,
@@ -138,6 +139,10 @@ export default function CheckoutScreen() {
 
   const [email, setEmail] = useState(user?.email ?? '');
   const [notes, setNotes] = useState('');
+  // The account's email once it has loaded (the shopper can change it).
+  useEffect(() => {
+    if (user?.email) setEmail(e => e || user.email!);
+  }, [user?.email]);
   const [couponCode, setCouponCode] = useState('');
   const [coupon, setCoupon] = useState<Coupon | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
@@ -442,7 +447,7 @@ export default function CheckoutScreen() {
       return openDeliver('edit');
     }
     // Signed in after typing nothing here: the account's email.
-    const mail = (user?.email || email).trim();
+    const mail = email.trim();
     if (!mail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))
       return toast('Please enter a valid email for your order updates', {
         important: true,
@@ -652,26 +657,33 @@ export default function CheckoutScreen() {
 
         {guest ? <GuestDeliverTo /> : <DeliverTo />}
 
-        {!user?.email ? (
-          <View style={styles.block}>
-            <Eyebrow style={styles.head}>Email for order updates</Eyebrow>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="you@example.com"
-              placeholderTextColor={colors.mutedForeground}
-              style={styles.input}
-            />
-          </View>
-        ) : null}
+        {/* Signed in too: the account's email to start with, and it can
+            be changed for this order (website Checkout). */}
+        <View style={styles.block}>
+          <Eyebrow style={styles.head}>Email for order updates</Eyebrow>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="you@example.com"
+            placeholderTextColor={colors.mutedForeground}
+            style={styles.input}
+          />
+        </View>
 
         <View style={styles.block}>
           <Eyebrow style={styles.head}>
             {items.length} {items.length === 1 ? 'item' : 'items'}
           </Eyebrow>
+          {buyNowMode && cartItems.length > 0 ? (
+            <Sans style={styles.buyNowNote}>
+              Buying only this item - the {cartItems.length} other{' '}
+              {cartItems.length === 1 ? 'item' : 'items'} in your bag{' '}
+              {cartItems.length === 1 ? 'stays' : 'stay'} saved for later.
+            </Sans>
+          ) : null}
           {items.map(i => {
             // Sold out in this size and not made to order: can't pay.
             const problem = stockProblem(i);
@@ -743,9 +755,33 @@ export default function CheckoutScreen() {
           {coupon ? (
             <View style={styles.applied}>
               <Tag size={15} color={colors.success} />
-              <Text style={styles.appliedText}>
-                {coupon.code} applied - you save {formatINR(discount)}
-              </Text>
+              <View style={styles.flex1}>
+                <Text style={styles.appliedText}>
+                  {coupon.code} ·{' '}
+                  {coupon.discount_type === 'percentage'
+                    ? `${coupon.discount_value}% off`
+                    : `${formatINR(coupon.discount_value)} off`}
+                </Text>
+                {/* The bag changed and the coupon covers nothing now. */}
+                {split && split.coveredCount === 0 ? (
+                  <Sans style={styles.couponNone}>
+                    {coupon.categoryNames?.length
+                      ? `Only for ${listNames(
+                          coupon.categoryNames,
+                        )} - none in your order now.`
+                      : 'Not for any item in your order now.'}
+                  </Sans>
+                ) : (
+                  <Sans style={styles.couponSaved}>
+                    You're saving {formatINR(discount)} on this order!
+                    {coupon.categoryNames?.length
+                      ? ` (on ${listNames(coupon.categoryNames)} only)`
+                      : split && split.coveredCount < items.length
+                      ? ` (on ${split.coveredCount} of ${items.length} items)`
+                      : ''}
+                  </Sans>
+                )}
+              </View>
               <Touch
                 hitSlop={8}
                 onPress={() => setCoupon(null)}
@@ -1062,6 +1098,15 @@ export default function CheckoutScreen() {
           <Sans style={styles.small}>
             {method === 'cod' && !paidByWallet ? 'Pay on delivery' : 'Total'}
           </Sans>
+          {/* Only when delivery is charged (Admin), one boutique. */}
+          {groups.length === 1 &&
+          groups[0].shippingCost > 0 &&
+          groups[0].freeThreshold != null ? (
+            <Sans style={styles.small}>
+              Add {formatINR(groups[0].freeThreshold - groups[0].subtotal)} more
+              for Free Delivery
+            </Sans>
+          ) : null}
         </View>
         <Button
           label={actionLabel}
@@ -1277,8 +1322,26 @@ const styles = StyleSheet.create({
     padding: 12,
     backgroundColor: '#E7F0E9',
   },
+  couponNone: {
+    fontSize: 12,
+    color: colors.destructive,
+    marginTop: 2,
+  },
+  couponSaved: {
+    fontSize: 12,
+    color: colors.success,
+    marginTop: 2,
+  },
+  buyNowNote: {
+    fontSize: 12,
+    color: colors.mutedForeground,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 10,
+  },
   appliedText: {
-    flex: 1,
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     color: colors.success,

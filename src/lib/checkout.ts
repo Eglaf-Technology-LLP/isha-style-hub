@@ -127,6 +127,8 @@ export interface VendorGroup {
   items: CartItem[];
   subtotal: number;
   shippingCost: number;
+  // Free delivery from this much (null: never free).
+  freeThreshold: number | null;
 }
 
 export function vendorGroups(
@@ -155,6 +157,7 @@ export function vendorGroups(
         items: groupItems,
         subtotal,
         shippingCost: shipping,
+        freeThreshold: PLATFORM_SHIPPING.threshold,
       };
     }
     const info = data.vendors.get(key);
@@ -173,6 +176,7 @@ export function vendorGroups(
       items: groupItems,
       subtotal,
       shippingCost: shipping,
+      freeThreshold: threshold,
     };
   });
 }
@@ -189,6 +193,8 @@ export interface Coupon {
   product_ids: string[] | null;
   vendor_id: string | null;
   min_order_amount: number;
+  // The categories it's limited to, by name (for "on Sarees only").
+  categoryNames?: string[];
 }
 
 const isLimited = (
@@ -236,7 +242,7 @@ export function splitCoupon(
   return { total, perLine, coveredSubtotal, coveredCount: covered.length };
 }
 
-const listNames = (names: string[]) =>
+export const listNames = (names: string[]) =>
   names.length <= 1
     ? names[0] ?? ''
     : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -312,7 +318,7 @@ export async function checkCoupon(
       } required`,
     };
   }
-  return { coupon, error: null };
+  return { coupon: { ...coupon, categoryNames }, error: null };
 }
 
 // ---------- COD fee and delivery date (through our functions) ----------
