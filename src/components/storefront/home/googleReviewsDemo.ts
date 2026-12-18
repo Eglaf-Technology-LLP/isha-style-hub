@@ -1,4 +1,4 @@
-import type { GoogleReviews, StoreHome } from "@/hooks/useStorefront";
+import type { GoogleRating, GoogleReviews, StoreHome } from "@/hooks/useStorefront";
 import { mediaCopyUrl } from "@/lib/mediaStorage";
 
 // Local preview of the Google reviews section, before real reviews come
@@ -9,8 +9,19 @@ import { mediaCopyUrl } from "@/lib/mediaStorage";
 // Development only: GoogleReviews calls this behind import.meta.env.DEV,
 // so a production build leaves this file out (checked with a build on
 // 19 Dec 2026).
+function reviewsDemoOn(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reviews-demo");
+}
+
+const DEMO_RATING: GoogleRating = { rating: 4.6, total: 87, mapsUrl: "https://maps.google.com" };
+
+// The product page badge's sample rating (?reviews-demo on a product page).
+export function demoGoogleRating(): GoogleRating | null {
+  return reviewsDemoOn() ? DEMO_RATING : null;
+}
+
 export function googleReviewsDemo(home: StoreHome | undefined): GoogleReviews | null {
-  if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("reviews-demo")) return null;
+  if (!reviewsDemoOn()) return null;
 
   const products = [...(home?.newest ?? []), ...(home?.handpicked ?? [])];
   // The 720 px copy where there is one: the full photos are ~600 KB each.
@@ -22,9 +33,7 @@ export function googleReviewsDemo(home: StoreHome | undefined): GoogleReviews | 
     pics.length === 0 ? [] : Array.from({ length: count }, (_, i) => ({ thumb: pic(from + i), video: null, label: null }));
 
   return {
-    rating: 4.6,
-    total: 87,
-    mapsUrl: "https://maps.google.com",
+    ...DEMO_RATING,
     writeUrl: "https://maps.google.com",
     reviews: [
       {

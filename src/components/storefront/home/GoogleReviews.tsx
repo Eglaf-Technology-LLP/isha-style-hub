@@ -1,6 +1,6 @@
 import { useState, type ImgHTMLAttributes, type KeyboardEvent, type MouseEvent } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ArrowRight, ChevronLeft, ChevronRight, Play, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { GoogleIcon } from "@/components/BrandIcons";
 import { useStoreHome, type GoogleReview, type GoogleReviews as GoogleReviewsData } from "@/hooks/useStorefront";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
 import { googleReviewsDemo } from "./googleReviewsDemo";
+import { GoogleStars as Stars, GoogleWordmark } from "../GoogleRating";
+import { ratingWord, reviewCount } from "../googleRatingData";
 
 // "Loved by our customers" (client, 18 Dec 2026): AllBoutiqs' reviews on
 // Google - who wrote it, the stars, what they wrote and any photos or
@@ -22,8 +24,6 @@ import { googleReviewsDemo } from "./googleReviewsDemo";
 // reviews (client, 19 Dec 2026: "promote karo ... trust badhe").
 
 const SECTION_ID = "google-reviews";
-// Google's star yellow.
-const STAR_YELLOW = "text-[#FBBC04]";
 
 // The reviews to show, or null. With ?reviews-demo in `npm run dev`, made-up
 // sample reviews (googleReviewsDemo.ts); never in a production build.
@@ -187,40 +187,6 @@ function GoogleBadge({ g, className }: { g: GoogleReviewsData; className?: strin
   );
 }
 
-// "Google" in its own colours.
-const GOOGLE_LETTERS: [string, string][] = [
-  ["G", "#4285F4"],
-  ["o", "#EA4335"],
-  ["o", "#FBBC05"],
-  ["g", "#4285F4"],
-  ["l", "#34A853"],
-  ["e", "#EA4335"],
-];
-
-function GoogleWordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("font-medium tracking-tight", className)}>
-      <span className="sr-only">Google</span>
-      {GOOGLE_LETTERS.map(([letter, color], i) => (
-        <span key={i} aria-hidden style={{ color }}>
-          {letter}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-// A word over the stars, only for a good rating.
-function ratingWord(rating: number): string | null {
-  if (rating >= 4.5) return "Excellent";
-  if (rating >= 4) return "Very good";
-  return null;
-}
-
-function reviewCount(total: number): string {
-  return `${total.toLocaleString("en-IN")} ${total === 1 ? "review" : "reviews"}`;
-}
-
 function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto: (index: number) => void }) {
   const [expanded, setExpanded] = useState(false);
   const long = review.text.length > 220 || review.text.split("\n").length > 5;
@@ -381,33 +347,6 @@ function PhotoViewer({
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-// Five stars in Google's yellow, the filled part as wide as the rating
-// (4.6 fills 92%).
-function Stars({ rating, className, starClassName }: { rating: number; className?: string; starClassName?: string }) {
-  const value = Math.max(0, Math.min(5, rating));
-  const row = (tone: string) => (
-    <span className={cn("flex", tone)}>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <Star key={i} className={cn("shrink-0 fill-current", starClassName)} strokeWidth={0} />
-      ))}
-    </span>
-  );
-  return (
-    <span
-      role="img"
-      aria-label={`Rated ${Number.isInteger(value) ? value : value.toFixed(1)} out of 5`}
-      // w-fit: in a card (a flex column) it would stretch to the card's
-      // width, and the gold part's % would be of that width, not the stars'.
-      className={cn("relative inline-flex w-fit", className)}
-    >
-      {row("text-foreground/15")}
-      <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>
-        {row(STAR_YELLOW)}
-      </span>
-    </span>
   );
 }
 

@@ -134,6 +134,9 @@ export interface StoreSummary {
   hasSale: boolean;
   categories: Map<string, LiveCount>;
   boutiques: Map<string, LiveCount & { categories: string[] }>;
+  // AllBoutiqs' Google rating, for the product page badge (migration
+  // 20261219100000); null until the first sync, and before that migration.
+  googleRating: GoogleRating | null;
 }
 
 export function useStoreSummary() {
@@ -148,6 +151,7 @@ export function useStoreSummary() {
         has_sale: boolean;
         categories: { id: string; pieces: number; cover: string | null }[];
         boutiques: { id: string; pieces: number; cover: string | null; categories: string[] }[];
+        google_rating?: unknown;
       };
       return {
         total: Number(s.total) || 0,
@@ -156,6 +160,7 @@ export function useStoreSummary() {
         boutiques: new Map(
           s.boutiques.map((b) => [b.id, { pieces: Number(b.pieces), cover: b.cover, categories: b.categories ?? [] }]),
         ),
+        googleRating: toGoogleRating(s.google_rating),
       };
     },
   });
@@ -248,11 +253,24 @@ export interface GoogleReview {
   at: string;
 }
 
-export interface GoogleReviews {
-  // Google's average over all reviews (any rating) and their number.
+// AllBoutiqs' rating on Google: the average over all its Google reviews
+// (any rating), their number, and the Google Maps listing.
+export interface GoogleRating {
   rating: number;
   total: number;
   mapsUrl: string | null;
+}
+
+function toGoogleRating(raw: unknown): GoogleRating | null {
+  if (!raw || typeof raw !== "object") return null;
+  const g = raw as Record<string, unknown>;
+  const rating = Number(g.rating) || 0;
+  const total = Number(g.total) || 0;
+  if (rating <= 0 || total <= 0) return null;
+  return { rating, total, mapsUrl: typeof g.maps_url === "string" && g.maps_url ? g.maps_url : null };
+}
+
+export interface GoogleReviews extends GoogleRating {
   writeUrl: string | null;
   // The newest reviews of any rating, up to 12.
   reviews: GoogleReview[];

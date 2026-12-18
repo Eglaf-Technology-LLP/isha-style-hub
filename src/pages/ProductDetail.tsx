@@ -59,6 +59,7 @@ import {
 } from "@/lib/soldOutMadeToOrder";
 import { groupKeyOf, groupLines, groupQuantity, replaceGroupLines } from "@/lib/cartSplit";
 import { VerifiedBoutiqueBadge } from "@/components/VerifiedBoutiqueBadge";
+import { GoogleRatingBadge } from "@/components/storefront/GoogleRating";
 import { FoundingBoutiqueBadge } from "@/components/FoundingBoutiqueBadge";
 import { ProductCustomiser, buildCustomisation, emptyCustomiser, type CustomiserState } from "@/components/ProductCustomiser";
 import { CUSTOMISATION_ENABLED, customisationPrice, customisationSummary, inr, readSetup } from "@/lib/customisation";
@@ -926,6 +927,10 @@ export default function ProductDetail() {
                   {soldOut && <StockNotificationButton productId={product.id} productName={product.name} />}
                 </div>
               )}
+
+              {/* AllBoutiqs' Google rating (client, 19 Dec 2026): hidden until
+                  there are Google reviews, and for staff looking only. */}
+              {!viewOnly && <GoogleRatingBadge className="mt-5" />}
 
               <div className="mt-5 flex items-center justify-between gap-4">
                 {viewOnly ? (
