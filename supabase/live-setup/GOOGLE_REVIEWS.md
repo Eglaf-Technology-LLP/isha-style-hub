@@ -54,10 +54,12 @@ In the Google Cloud console, in the same project. Google now calls the consent s
 1. **Google Auth Platform → Get started** (or Branding):
    - App name: `AllBoutiqs`
    - User support email: the owner email
-   - Audience: **External** for a gmail.com account. Choose **Internal** if the account is a Google Workspace (company domain) account, which skips step 3.3.
+   - Audience: **External** for a gmail.com account. Choose **Internal** if the account is a Google Workspace (company domain) account, which skips step 3.3. Internal (and **Audience → Make internal**) is greyed out when the Cloud project has no organization; then use External. The allboutiqs-reviews project is External.
    - Contact email: the owner email. Agree to the policy, then **Create**.
 2. **Data Access → Add or remove scopes**. In **Manually add scopes**, paste `https://www.googleapis.com/auth/business.manage`, click **Add to table**, then **Update** and **Save**.
 3. **Audience → Publish app** sets the status to **In production**. Don't skip this for an External app: in "Testing" Google ends the sign-in after 7 days and the reviews stop updating. Google doesn't need to verify the app for this one-time owner sign-in. It shows a "Google hasn't verified this app" screen in step 4, which is expected.
+   - If **Publish app** is greyed out with "you must complete your configuration on the Branding page", fill in **Branding** first and **Save**: Application home page `https://allboutiqs.com`, Privacy policy `https://allboutiqs.com/privacy-policy`, Terms of service `https://allboutiqs.com/terms`, Authorized domains `allboutiqs.com`, Developer contact the owner email. Leave the app logo empty: a logo makes Google ask for brand verification.
+   - Signing in while the app is still in "Testing" ends with **"Access blocked: AllBoutiqs has not completed the Google verification process" (Error 403: access_denied)**, because the account isn't a test user. Publish the app and sign in again. Adding the owner under **Test users** also gets past it, but that sign-in ends after 7 days.
 4. **Clients → Create client**:
    - Application type: **Web application**
    - Name: `AllBoutiqs reviews`
