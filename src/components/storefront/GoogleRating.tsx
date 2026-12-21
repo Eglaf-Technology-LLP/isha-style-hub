@@ -26,7 +26,11 @@ export function GoogleStars({
   const row = (tone: string) => (
     <span className={cn("flex", tone)}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <Star key={i} className={cn("shrink-0 fill-current", starClassName)} strokeWidth={0} />
+        <Star
+          key={i}
+          className={cn("shrink-0 fill-current", starClassName)}
+          strokeWidth={0}
+        />
       ))}
     </span>
   );
@@ -39,7 +43,10 @@ export function GoogleStars({
       className={cn("relative inline-flex w-fit", className)}
     >
       {row("text-foreground/15")}
-      <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>
+      <span
+        className="absolute inset-y-0 left-0 overflow-hidden"
+        style={{ width: `${(value / 5) * 100}%` }}
+      >
         {row(STAR_YELLOW)}
       </span>
     </span>
@@ -94,7 +101,8 @@ export function GoogleRatingBadge({ className }: { className?: string }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm leading-snug text-foreground">
             <span className="font-semibold">AllBoutiqs</span> is rated{" "}
-            <strong className="font-semibold">{g.rating.toFixed(1)}</strong> on <GoogleWordmark />
+            <strong className="font-semibold">{g.rating.toFixed(1)}</strong> on{" "}
+            <GoogleWordmark />
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <GoogleStars rating={g.rating} starClassName="h-3.5 w-3.5" />
@@ -110,10 +118,12 @@ export function GoogleRatingBadge({ className }: { className?: string }) {
       </span>
     </>
   );
-  const box = cn("group block overflow-hidden border border-border bg-white", className);
+  const box = cn(
+    "group block overflow-hidden border border-border bg-white",
+    className,
+  );
 
-  return  <div className={box}>{body}</div>
-  // g.mapsUrl ? (
+  // return g.mapsUrl ? (
   //   <a
   //     href={g.mapsUrl}
   //     target="_blank"
@@ -126,4 +136,14 @@ export function GoogleRatingBadge({ className }: { className?: string }) {
   // ) : (
   //   <div className={box}>{body}</div>
   // );
+
+  return (
+    <a
+      href="#google-reviews"
+      aria-label="Jump to Google Reviews"
+      className={cn(box, "cursor-pointer transition-shadow hover:shadow-md")}
+    >
+      {body}
+    </a>
+  );
 }
