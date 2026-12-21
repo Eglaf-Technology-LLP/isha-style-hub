@@ -13,6 +13,15 @@
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_RewgMacXsXjHLZwqXvio6A__fBsWqhM"
   # No VITE_MEDIA_BASE_URL: stage has no R2, photos go to Supabase Storage.
 
+# Stage site: keep it out of search engines. It is a test copy of the shop,
+# with test data and (until the client approves the design) sample Google
+# reviews, and it would compete with allboutiqs.com in search. Stage only:
+# never copy this to a live branch.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # Launch on allboutiqs.com (29 Nov 2026). Netlify uses the first rule that
 # matches, so these come before the single-page-app rule at the end.
 
