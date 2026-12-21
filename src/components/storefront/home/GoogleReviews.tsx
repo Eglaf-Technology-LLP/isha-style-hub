@@ -124,10 +124,10 @@ export function GoogleRatingStrip() {
           <Stars rating={g.rating} starClassName="h-4 w-4" />
           <span className="text-muted-foreground">{reviewCount(g.total)}</span>
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+        {/* <span className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
           <span className="link-draw pb-0.5">Read reviews</span>
           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-        </span>
+        </span> */}
       </a>
     </div>
   );
@@ -173,19 +173,20 @@ function GoogleBadge({ g, className }: { g: GoogleReviewsData; className?: strin
     "block overflow-hidden border border-foreground/10 bg-white shadow-[0_14px_32px_-18px_rgba(0,0,0,0.35)]",
     className,
   );
-  return g.mapsUrl ? (
-    <a
-      href={g.mapsUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Rated ${g.rating.toFixed(1)} out of 5 on Google, ${reviewCount(g.total)}. Open on Google.`}
-      className={cn(box, "transition-shadow hover:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]")}
-    >
-      {body}
-    </a>
-  ) : (
-    <div className={box}>{body}</div>
-  );
+  return <div className={box}>{body}</div>
+  // g.mapsUrl ? (
+  //   <a
+  //     href={g.mapsUrl}
+  //     target="_blank"
+  //     rel="noopener noreferrer"
+  //     aria-label={`Rated ${g.rating.toFixed(1)} out of 5 on Google, ${reviewCount(g.total)}. Open on Google.`}
+  //     className={cn(box, "transition-shadow hover:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]")}
+  //   >
+  //     {body}
+  //   </a>
+  // ) : (
+  //   <div className={box}>{body}</div>
+  // );
 }
 
 function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto: (index: number) => void }) {
