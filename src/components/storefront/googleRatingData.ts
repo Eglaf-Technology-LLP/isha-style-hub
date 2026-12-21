@@ -1,5 +1,5 @@
 import { useStoreSummary, type GoogleRating } from "@/hooks/useStorefront";
-import { demoGoogleRating } from "./home/googleReviewsDemo";
+import { REVIEWS_DEMO_ALLOWED, demoGoogleRating } from "./home/googleReviewsDemo";
 
 // AllBoutiqs' Google rating, and the words around it - for GoogleRating.tsx
 // and home/GoogleReviews.tsx (kept apart from the components so fast
@@ -18,10 +18,10 @@ export function reviewCount(total: number): string {
 
 // AllBoutiqs' Google rating from storefront_summary, which the header loads
 // on every shop page (so no extra request), or null before the first sync.
-// With ?reviews-demo in `npm run dev`, a sample rating; never in a
-// production build.
+// With ?reviews-demo in `npm run dev` or a stage build, a sample rating for
+// the design preview; never in a live build.
 export function useGoogleRating(): GoogleRating | null {
   const { data } = useStoreSummary();
-  const demo = import.meta.env.DEV ? demoGoogleRating() : null;
+  const demo = REVIEWS_DEMO_ALLOWED ? demoGoogleRating() : null;
   return demo ?? data?.googleRating ?? null;
 }

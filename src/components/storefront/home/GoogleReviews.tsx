@@ -7,7 +7,7 @@ import { useStoreHome, type GoogleReview, type GoogleReviews as GoogleReviewsDat
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
-import { googleReviewsDemo } from "./googleReviewsDemo";
+import { REVIEWS_DEMO_ALLOWED, googleReviewsDemo } from "./googleReviewsDemo";
 import { GoogleStars as Stars, GoogleWordmark } from "../GoogleRating";
 import { ratingWord, reviewCount } from "../googleRatingData";
 
@@ -25,11 +25,12 @@ import { ratingWord, reviewCount } from "../googleRatingData";
 
 const SECTION_ID = "google-reviews";
 
-// The reviews to show, or null. With ?reviews-demo in `npm run dev`, made-up
-// sample reviews (googleReviewsDemo.ts); never in a production build.
+// The reviews to show, or null. With ?reviews-demo in `npm run dev` or a
+// stage build, sample reviews for the design preview (googleReviewsDemo.ts);
+// never in a live build.
 function useGoogleReviews(): { g: GoogleReviewsData | null; demo: boolean } {
   const { data: home } = useStoreHome();
-  const demo = import.meta.env.DEV ? googleReviewsDemo(home) : null;
+  const demo = REVIEWS_DEMO_ALLOWED ? googleReviewsDemo(home) : null;
   const g = demo ?? home?.googleReviews ?? null;
   return { g: g && g.reviews.length > 0 ? g : null, demo: !!demo };
 }
@@ -43,9 +44,9 @@ export function GoogleReviews() {
     <section id={SECTION_ID} className="scroll-mt-32 py-16 md:py-24">
       <div className="store-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-center lg:gap-14">
         <div>
-          {import.meta.env.DEV && demo && (
+          {REVIEWS_DEMO_ALLOWED && demo && (
             <p className="mb-6 inline-block bg-primary px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-foreground">
-              Sample reviews - local preview only
+              Sample reviews - design preview
             </p>
           )}
           <SectionHeading eyebrow="Real reviews from Google" title="Loved by" accent="our customers" className="mb-0 md:mb-0" />
