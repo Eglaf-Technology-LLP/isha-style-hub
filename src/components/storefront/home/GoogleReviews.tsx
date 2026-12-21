@@ -228,14 +228,16 @@ function ReviewCard({ review, onOpenPhoto }: { review: GoogleReview; onOpenPhoto
       )}
       <div className="mt-auto pt-5">
         {shown.length > 0 && (
-          <div className="mb-4 flex gap-2">
+          // Four equal squares across the card: four fixed 64 px ones ran
+          // past the card's edge on a laptop.
+          <div className="mb-4 grid max-w-[18rem] grid-cols-4 gap-2">
             {shown.map((p, i) => (
               <button
                 key={`${i}-${p.thumb}`}
                 type="button"
                 onClick={() => onOpenPhoto(i)}
                 aria-label={`Open ${p.video ? "video" : "photo"} ${i + 1} of ${review.photos.length} from ${review.name}`}
-                className="relative h-16 w-16 shrink-0 overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="relative aspect-square w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <GooglePhoto src={p.thumb} size={160} alt="" className="h-full w-full object-cover" />
                 {p.video && (
