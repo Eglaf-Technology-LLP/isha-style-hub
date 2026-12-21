@@ -8,10 +8,11 @@ import { mediaCopyUrl } from "@/lib/mediaStorage";
 // media, from the home page data.
 //
 // Only where REVIEWS_DEMO_ALLOWED is true:
-// - a build with VITE_REVIEWS_DEMO="true" (set only in the stage branch's
-//   .env.production): the stage site shows them on every visit, no
-//   ?reviews-demo needed (client, 21 Dec 2026);
-// - `npm run dev`: with ?reviews-demo on the home page or a product page.
+// - with VITE_REVIEWS_DEMO="true" (set only in the stage branch's
+//   .env.production and .env.development): the stage site and `npm run dev`
+//   show them on every visit, no ?reviews-demo needed (client, 21 Dec 2026);
+// - `npm run dev` without that line: with ?reviews-demo on the home page or
+//   a product page.
 // A live build has neither, so the check folds to false there and the
 // sample reviews are never shown on allboutiqs.com.
 const DEMO_BUILD = import.meta.env.VITE_REVIEWS_DEMO === "true";
