@@ -4,7 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { GrievanceOfficerNote } from "@/components/legal/GrievanceOfficerNote";
 import {
   ArrowRight,
@@ -30,7 +35,12 @@ import { useBuyNowStore } from "@/stores/buyNowStore";
 import { pixelAddToCart, pixelViewContent } from "@/lib/metaPixel";
 import { useUiStore } from "@/stores/uiStore";
 import { toast } from "sonner";
-import { Product, ProductVariant, mapDbVariant, variantImages } from "@/hooks/useProducts";
+import {
+  Product,
+  ProductVariant,
+  mapDbVariant,
+  variantImages,
+} from "@/hooks/useProducts";
 import { shopperVideo } from "@/lib/productMedia";
 import { useStoreBoutiques } from "@/hooks/useStorefront";
 import { ProductMediaGallery } from "@/components/ProductMediaGallery";
@@ -47,7 +57,11 @@ import { useRecentlyViewed } from "@/hooks/useRecentlyViewed";
 import { SocialShareButtons } from "@/components/SocialShareButtons";
 import { StockNotificationButton } from "@/components/StockNotificationButton";
 import { VirtualTryOn } from "@/components/VirtualTryOn";
-import { AI_SIZE_FINDER_ENABLED, COMPLETE_THE_LOOK_ENABLED, VIRTUAL_TRY_ON_ENABLED } from "@/lib/aiFeatures";
+import {
+  AI_SIZE_FINDER_ENABLED,
+  COMPLETE_THE_LOOK_ENABLED,
+  VIRTUAL_TRY_ON_ENABLED,
+} from "@/lib/aiFeatures";
 import { DeliveryEstimate } from "@/components/DeliveryEstimate";
 import { daysUntil, useShipsBy } from "@/hooks/useShipsBy";
 import {
@@ -57,28 +71,52 @@ import {
   soldOutTermsFor,
   takesSoldOutOrders,
 } from "@/lib/soldOutMadeToOrder";
-import { groupKeyOf, groupLines, groupQuantity, replaceGroupLines } from "@/lib/cartSplit";
+import {
+  groupKeyOf,
+  groupLines,
+  groupQuantity,
+  replaceGroupLines,
+} from "@/lib/cartSplit";
 import { VerifiedBoutiqueBadge } from "@/components/VerifiedBoutiqueBadge";
 import { GoogleRatingBadge } from "@/components/storefront/GoogleRating";
 import { FoundingBoutiqueBadge } from "@/components/FoundingBoutiqueBadge";
-import { ProductCustomiser, buildCustomisation, emptyCustomiser, type CustomiserState } from "@/components/ProductCustomiser";
-import { CUSTOMISATION_ENABLED, customisationPrice, customisationSummary, inr, readSetup } from "@/lib/customisation";
+import {
+  ProductCustomiser,
+  buildCustomisation,
+  emptyCustomiser,
+  type CustomiserState,
+} from "@/components/ProductCustomiser";
+import {
+  CUSTOMISATION_ENABLED,
+  customisationPrice,
+  customisationSummary,
+  inr,
+  readSetup,
+} from "@/lib/customisation";
 import { useAuth } from "@/hooks/useAuth";
 import { useStaffRole } from "@/hooks/useStaffRole";
-import { returnWindowAdjective, returnWindowSpan, useReturnWindowHours } from "@/hooks/useReturnWindowHours";
+import {
+  returnWindowAdjective,
+  returnWindowSpan,
+  useReturnWindowHours,
+} from "@/hooks/useReturnWindowHours";
 import { isStaffProductView } from "@/lib/staffMode";
 import { discountPercent, formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FreeDeliveryBadge } from "@/components/storefront/FreeDeliveryBadge";
 import { colourCodes } from "@/lib/colors";
 import { uuid } from "@/lib/uuid";
+import { GoogleReviews } from "@/components/storefront/home/GoogleReviews";
 
 export default function ProductDetail() {
   const { handle } = useParams<{ handle: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const [product, setProduct] = useState<Product | null>(null);
-  const [category, setCategory] = useState<{ name: string; slug: string } | null>(null);
+  const [category, setCategory] = useState<{
+    name: string;
+    slug: string;
+  } | null>(null);
   const [vendorInfo, setVendorInfo] = useState<{
     name: string;
     slug: string;
@@ -101,8 +139,11 @@ export default function ProductDetail() {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   // Required choices the customer left out when adding to cart (shown together).
-  const [missingChoices, setMissingChoices] = useState<("size" | "color")[]>([]);
-  const [customiser, setCustomiser] = useState<CustomiserState>(emptyCustomiser);
+  const [missingChoices, setMissingChoices] = useState<("size" | "color")[]>(
+    [],
+  );
+  const [customiser, setCustomiser] =
+    useState<CustomiserState>(emptyCustomiser);
   const { user } = useAuth();
   // Admins and boutiques see the product on its own, to look at only.
   const { role, loading: roleLoading } = useStaffRole();
@@ -121,9 +162,17 @@ export default function ProductDetail() {
     queryKey: ["product-rating", handle],
     enabled: !!handle,
     queryFn: async () => {
-      const { data } = await supabase.from("product_reviews").select("rating").eq("product_id", handle!);
+      const { data } = await supabase
+        .from("product_reviews")
+        .select("rating")
+        .eq("product_id", handle!);
       const rows = data || [];
-      return { count: rows.length, avg: rows.length ? rows.reduce((sum, r) => sum + r.rating, 0) / rows.length : 0 };
+      return {
+        count: rows.length,
+        avg: rows.length
+          ? rows.reduce((sum, r) => sum + r.rating, 0) / rows.length
+          : 0,
+      };
     },
   });
 
@@ -173,10 +222,15 @@ export default function ProductDetail() {
   // same rule as "recently viewed" above.
   const pixelViewSent = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || roleLoading || viewOnly || !product || product.id !== handle) return;
+    if (loading || roleLoading || viewOnly || !product || product.id !== handle)
+      return;
     if (pixelViewSent.current === product.id) return;
     pixelViewSent.current = product.id;
-    pixelViewContent({ id: product.id, name: product.name, price: product.price });
+    pixelViewContent({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+    });
   }, [loading, roleLoading, viewOnly, product, handle]);
 
   useEffect(() => {
@@ -196,7 +250,8 @@ export default function ProductDetail() {
           ...data,
           images: (data.images as string[]) || [],
           variants: (data.product_variants || []).map(mapDbVariant),
-          specifications: (data.specifications as unknown as Product["specifications"]) || [],
+          specifications:
+            (data.specifications as unknown as Product["specifications"]) || [],
         };
 
         setProduct(typedProduct);
@@ -220,7 +275,7 @@ export default function ProductDetail() {
           const { data: vData } = await supabase
             .from("vendors")
             .select(
-              "name, slug, is_trusted, is_verified, is_founding, return_window_days, returns_enabled, cod_enabled, address, contact_email, gst_number, shipping_flat_rate, free_shipping_threshold, default_prep_days"
+              "name, slug, is_trusted, is_verified, is_founding, return_window_days, returns_enabled, cod_enabled, address, contact_email, gst_number, shipping_flat_rate, free_shipping_threshold, default_prep_days",
             )
             .eq("id", (data as any).vendor_id)
             .maybeSingle();
@@ -256,23 +311,27 @@ export default function ProductDetail() {
       });
     } else {
       // Handle plain object format: { sizes: string[], colors: string[] }
-      const variantObj = product.variants as unknown as { sizes?: string[]; colors?: string[] };
-      if (variantObj.sizes) variantObj.sizes.forEach(s => sizes.add(s));
-      if (variantObj.colors) variantObj.colors.forEach(c => colors.add(c));
+      const variantObj = product.variants as unknown as {
+        sizes?: string[];
+        colors?: string[];
+      };
+      if (variantObj.sizes) variantObj.sizes.forEach((s) => sizes.add(s));
+      if (variantObj.colors) variantObj.colors.forEach((c) => colors.add(c));
     }
 
     // Find matching variant based on selection
     let matchedVariant: ProductVariant | null = null;
     if ((selectedSize || selectedColor) && Array.isArray(product.variants)) {
-      matchedVariant = product.variants.find((v) => {
-        const variantSize = v.options?.size || v.options?.Size;
-        const variantColor = v.options?.color || v.options?.Color;
-        
-        const sizeMatch = !selectedSize || variantSize === selectedSize;
-        const colorMatch = !selectedColor || variantColor === selectedColor;
-        
-        return sizeMatch && colorMatch;
-      }) || null;
+      matchedVariant =
+        product.variants.find((v) => {
+          const variantSize = v.options?.size || v.options?.Size;
+          const variantColor = v.options?.color || v.options?.Color;
+
+          const sizeMatch = !selectedSize || variantSize === selectedSize;
+          const colorMatch = !selectedColor || variantColor === selectedColor;
+
+          return sizeMatch && colorMatch;
+        }) || null;
     }
 
     return {
@@ -285,18 +344,26 @@ export default function ProductDetail() {
   // One size and one color are always chosen: on opening a product, the
   // first variant in stock (else the first); changing one keeps the pair a
   // real variant (another color in that size, or another size in that color).
-  const variantList = Array.isArray(product?.variants) ? (product!.variants as ProductVariant[]) : [];
-  const sizeOf = (v: ProductVariant) => v.options?.size || v.options?.Size || null;
-  const colorOf = (v: ProductVariant) => v.options?.color || v.options?.Color || null;
+  const variantList = Array.isArray(product?.variants)
+    ? (product!.variants as ProductVariant[])
+    : [];
+  const sizeOf = (v: ProductVariant) =>
+    v.options?.size || v.options?.Size || null;
+  const colorOf = (v: ProductVariant) =>
+    v.options?.color || v.options?.Color || null;
   useEffect(() => {
     if (!product) return;
     setMissingChoices([]);
     if (variantList.length > 0) {
-      const pick = variantList.find((v) => (v.stock ?? 0) > 0) ?? variantList[0];
+      const pick =
+        variantList.find((v) => (v.stock ?? 0) > 0) ?? variantList[0];
       setSelectedSize(sizeOf(pick));
       setSelectedColor(colorOf(pick));
     } else {
-      const obj = product.variants as unknown as { sizes?: string[]; colors?: string[] } | null;
+      const obj = product.variants as unknown as {
+        sizes?: string[];
+        colors?: string[];
+      } | null;
       setSelectedSize(obj?.sizes?.[0] ?? null);
       setSelectedColor(obj?.colors?.[0] ?? null);
     }
@@ -306,16 +373,32 @@ export default function ProductDetail() {
   const chooseSize = (size: string) => {
     setSelectedSize(size);
     setMissingChoices((m) => m.filter((x) => x !== "size"));
-    if (variantList.length && selectedColor && !variantList.some((v) => sizeOf(v) === size && colorOf(v) === selectedColor)) {
-      const alt = variantList.find((v) => sizeOf(v) === size && (v.stock ?? 0) > 0) ?? variantList.find((v) => sizeOf(v) === size);
+    if (
+      variantList.length &&
+      selectedColor &&
+      !variantList.some(
+        (v) => sizeOf(v) === size && colorOf(v) === selectedColor,
+      )
+    ) {
+      const alt =
+        variantList.find((v) => sizeOf(v) === size && (v.stock ?? 0) > 0) ??
+        variantList.find((v) => sizeOf(v) === size);
       setSelectedColor(alt ? colorOf(alt) : null);
     }
   };
   const chooseColor = (color: string) => {
     setSelectedColor(color);
     setMissingChoices((m) => m.filter((x) => x !== "color"));
-    if (variantList.length && selectedSize && !variantList.some((v) => colorOf(v) === color && sizeOf(v) === selectedSize)) {
-      const alt = variantList.find((v) => colorOf(v) === color && (v.stock ?? 0) > 0) ?? variantList.find((v) => colorOf(v) === color);
+    if (
+      variantList.length &&
+      selectedSize &&
+      !variantList.some(
+        (v) => colorOf(v) === color && sizeOf(v) === selectedSize,
+      )
+    ) {
+      const alt =
+        variantList.find((v) => colorOf(v) === color && (v.stock ?? 0) > 0) ??
+        variantList.find((v) => colorOf(v) === color);
       setSelectedSize(alt ? sizeOf(alt) : null);
     }
   };
@@ -323,22 +406,32 @@ export default function ProductDetail() {
   // Get current price and stock based on variant selection
   const currentPrice = selectedVariant?.price || product?.price || 0;
   // (Off while customisation is hidden - nothing to customise, no panel.)
-  const customisationSetup = useMemo(() => readSetup(CUSTOMISATION_ENABLED ? (product as any) : null), [product]);
-  const customised = buildCustomisation(customisationSetup, customiser, currentPrice);
-  const customisationExtra = "choice" in customised ? customisationPrice(customised.choice) : 0;
+  const customisationSetup = useMemo(
+    () => readSetup(CUSTOMISATION_ENABLED ? (product as any) : null),
+    [product],
+  );
+  const customised = buildCustomisation(
+    customisationSetup,
+    customiser,
+    currentPrice,
+  );
+  const customisationExtra =
+    "choice" in customised ? customisationPrice(customised.choice) : 0;
   // A customisation is chosen: its extra making days count in the delivery date.
   const isCustomised = "choice" in customised && !!customised.choice;
   const currentStock = selectedVariant?.stock ?? product?.stock_quantity ?? 0;
   // The chosen colour / size's own SKU (client, 8 Dec 2026: a colour with
   // its own SKU shows it when picked) - the same SKU the order line gets.
-  const productCode = selectedVariant?.sku || product?.sku || product?.id.slice(0, 8) || "";
+  const productCode =
+    selectedVariant?.sku || product?.sku || product?.id.slice(0, 8) || "";
   // "When a size sells out" (Ready to Ship): sold-out sizes made to order,
   // or left off the page - src/lib/soldOutMadeToOrder.ts.
   const soldOutSetup = readSoldOutSetup(product);
   // A Made to Order listing has no stock: it's made after every order.
   const listingMadeToOrder = !!product?.made_to_order;
   // The boutique makes this piece to order once its stock runs out.
-  const makesToOrder = !!product && !listingMadeToOrder && takesSoldOutOrders(soldOutSetup);
+  const makesToOrder =
+    !!product && !listingMadeToOrder && takesSoldOutOrders(soldOutSetup);
   const stockLeft = Math.max(0, currentStock);
   // This size has none left, but the boutique makes it to order.
   const sizeMadeToOrder = makesToOrder && currentStock <= 0;
@@ -347,7 +440,9 @@ export default function ProductDetail() {
   // charge and days (lib/cartSplit.ts).
   const madeToOrderQty = makesToOrder ? Math.max(0, quantity - stockLeft) : 0;
   const fromStockQty = quantity - madeToOrderQty;
-  const madeToOrderTerms = makesToOrder ? soldOutTermsFor(soldOutSetup, currentPrice) : null;
+  const madeToOrderTerms = makesToOrder
+    ? soldOutTermsFor(soldOutSetup, currentPrice)
+    : null;
   const soldOutTerms = madeToOrderQty > 0 ? madeToOrderTerms : null;
   const madeToOrderExtra = soldOutTerms?.extra ?? 0;
   // "Estimated N days" = the days to the day it ships (making + courier to
@@ -361,7 +456,8 @@ export default function ProductDetail() {
     customised: isCustomised,
   });
   const shipsInDays = shipsByDate ? Math.max(daysUntil(shipsByDate), 0) : null;
-  const estimatedDays = shipsInDays != null ? `Estimated ${shipsInDays} days` : null;
+  const estimatedDays =
+    shipsInDays != null ? `Estimated ${shipsInDays} days` : null;
   // Stock limits the quantity of a piece that ships from stock; when the
   // boutique makes it to order, up to 10 more are made (a Made to Order
   // listing: 10).
@@ -376,17 +472,29 @@ export default function ProductDetail() {
   }, [maxQuantity]);
   // Same rule OrderHistory applies after purchase: the product's own flag
   // AND the vendor's store-wide returns switch must both allow it.
-  const isRefundable = (product?.is_returnable ?? true) && vendorInfo?.returns_enabled !== false;
+  const isRefundable =
+    (product?.is_returnable ?? true) && vendorInfo?.returns_enabled !== false;
   // Same rule checkout applies: the product and its boutique must both allow COD.
-  const codAvailable = (product?.cod_available ?? true) && vendorInfo?.cod_enabled !== false;
+  const codAvailable =
+    (product?.cod_available ?? true) && vendorInfo?.cod_enabled !== false;
   // A variant with its own photos (every size of a colour shares them)
   // replaces the shared gallery while selected; otherwise the product's own
   // photos show.
   const colourImages = (colour: string | null) =>
-    colour ? variantImages(variantList.find((v) => colorOf(v) === colour && variantImages(v).length)) : [];
+    colour
+      ? variantImages(
+          variantList.find(
+            (v) => colorOf(v) === colour && variantImages(v).length,
+          ),
+        )
+      : [];
   const ownImages = variantImages(selectedVariant);
-  const variantGallery = ownImages.length ? ownImages : colourImages(selectedColor);
-  const galleryImages = variantGallery.length ? variantGallery : product?.images || [];
+  const variantGallery = ownImages.length
+    ? ownImages
+    : colourImages(selectedColor);
+  const galleryImages = variantGallery.length
+    ? variantGallery
+    : product?.images || [];
 
   // Shared by both "Add to Cart" and "Buy Now" - the validation and the
   // item that ends up in the cart must be identical either way, since Shop
@@ -396,7 +504,10 @@ export default function ProductDetail() {
   // and, above the stock, the made-to-order ones (lib/cartSplit.ts) - or null
   // (with the reason shown) when something still has to be picked.
   // stockLine: the piece as from stock, for joining what's already in the cart.
-  const buildSelectedLines = (): { stockLine: CartItem; lines: CartItem[] } | null => {
+  const buildSelectedLines = (): {
+    stockLine: CartItem;
+    lines: CartItem[];
+  } | null => {
     if (!product) {
       toast.error("Product not available");
       return null;
@@ -404,19 +515,32 @@ export default function ProductDetail() {
     // Size and color are required wherever the product has them - every
     // missing one is flagged at once, not one prompt at a time.
     const missing: ("size" | "color")[] = [
-      ...(availableSizes.length > 0 && !selectedSize ? (["size"] as const) : []),
-      ...(availableColors.length > 0 && !selectedColor ? (["color"] as const) : []),
+      ...(availableSizes.length > 0 && !selectedSize
+        ? (["size"] as const)
+        : []),
+      ...(availableColors.length > 0 && !selectedColor
+        ? (["color"] as const)
+        : []),
     ];
     if (missing.length === 0 && variantList.length > 0 && !selectedVariant) {
       // The chosen pair isn't a variant of this product.
-      missing.push(...(availableSizes.length ? (["size"] as const) : []), ...(availableColors.length ? (["color"] as const) : []));
+      missing.push(
+        ...(availableSizes.length ? (["size"] as const) : []),
+        ...(availableColors.length ? (["color"] as const) : []),
+      );
     }
     if (missing.length > 0) {
       setMissingChoices(missing);
       toast.error(
-        missing.length === 2 ? "Please select a size and a colour" : missing[0] === "size" ? "Please select a size" : "Please select a colour",
+        missing.length === 2
+          ? "Please select a size and a colour"
+          : missing[0] === "size"
+            ? "Please select a size"
+            : "Please select a colour",
       );
-      document.getElementById(`choose-${missing[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document
+        .getElementById(`choose-${missing[0]}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
       return null;
     }
 
@@ -426,11 +550,16 @@ export default function ProductDetail() {
     }
     const customisation = customised.choice;
 
-    const variantId = selectedVariant?.id || `${product.id}-${selectedSize || 'default'}-${selectedColor || 'default'}`;
-    const variantTitle = [selectedSize, selectedColor].filter(Boolean).join(" / ") || "Default";
+    const variantId =
+      selectedVariant?.id ||
+      `${product.id}-${selectedSize || "default"}-${selectedColor || "default"}`;
+    const variantTitle =
+      [selectedSize, selectedColor].filter(Boolean).join(" / ") || "Default";
     const selectedOptions = [];
-    if (selectedSize) selectedOptions.push({ name: "Size", value: selectedSize });
-    if (selectedColor) selectedOptions.push({ name: "Colour", value: selectedColor });
+    if (selectedSize)
+      selectedOptions.push({ name: "Size", value: selectedSize });
+    if (selectedColor)
+      selectedOptions.push({ name: "Colour", value: selectedColor });
 
     const stockLine: CartItem = {
       productId: product.id,
@@ -441,7 +570,9 @@ export default function ProductDetail() {
       variantId,
       variantTitle,
       price: {
-        amount: (currentPrice + (customisation ? customisationPrice(customisation) : 0)).toString(),
+        amount: (
+          currentPrice + (customisation ? customisationPrice(customisation) : 0)
+        ).toString(),
         currencyCode: "INR",
       },
       quantity,
@@ -456,12 +587,19 @@ export default function ProductDetail() {
     // (the server checks them again when the order is placed).
     return { stockLine, lines: groupLines(stockLine, quantity, splitOptions) };
   };
-  const splitOptions = { available: stockLeft, terms: madeToOrderTerms, listingMadeToOrder };
+  const splitOptions = {
+    available: stockLeft,
+    terms: madeToOrderTerms,
+    listingMadeToOrder,
+  };
 
   // Joins what's already in the cart for this size, never above the stock
   // (or the stock + 10 made to order): the most that can be ordered.
   // Returns how many were added and how many of the piece are now made to order.
-  const addSelectedToCart = (): { added: number; madeToOrder: number } | null => {
+  const addSelectedToCart = (): {
+    added: number;
+    madeToOrder: number;
+  } | null => {
     const built = buildSelectedLines();
     if (!built) return null;
     const key = groupKeyOf(built.stockLine);
@@ -471,7 +609,10 @@ export default function ProductDetail() {
     if (total <= inCart) {
       toast.error(
         `Your cart already has ${inCart} of this${selectedSize ? ` in size ${selectedSize}` : ""} - that's the most you can order.`,
-        { position: "top-center", action: { label: "View cart", onClick: () => setBagOpen(true) } },
+        {
+          position: "top-center",
+          action: { label: "View cart", onClick: () => setBagOpen(true) },
+        },
       );
       return null;
     }
@@ -479,7 +620,10 @@ export default function ProductDetail() {
     replaceCartItems(replaceGroupLines(cartItems, key, lines));
     pixelAddToCart(built.lines);
     if (built.stockLine.customisation) setCustomiser(emptyCustomiser);
-    return { added: total - inCart, madeToOrder: lines.find((l) => l.soldOutTerms)?.quantity ?? 0 };
+    return {
+      added: total - inCart,
+      madeToOrder: lines.find((l) => l.soldOutTerms)?.quantity ?? 0,
+    };
   };
 
   const handleAddToCart = () => {
@@ -490,15 +634,22 @@ export default function ProductDetail() {
     const details = [product.name];
     if (selectedSize) details.push(`Size: ${selectedSize}`);
     if (selectedColor) details.push(`Colour: ${selectedColor}`);
-    if ("choice" in customised && customised.choice) details.push(`Customised: ${customisationSummary(customised.choice)}`);
-    if (result.madeToOrder > 0) details.push(`${result.madeToOrder} make to order`);
+    if ("choice" in customised && customised.choice)
+      details.push(`Customised: ${customisationSummary(customised.choice)}`);
+    if (result.madeToOrder > 0)
+      details.push(`${result.madeToOrder} make to order`);
     details.push(`Qty: ${result.added}`);
 
-    toast.success(result.added < quantity ? `Added ${result.added} to cart - the most you can order` : "Added to cart", {
-      description: details.join(" • "),
-      position: "top-center",
-      action: { label: "View cart", onClick: () => setBagOpen(true) },
-    });
+    toast.success(
+      result.added < quantity
+        ? `Added ${result.added} to cart - the most you can order`
+        : "Added to cart",
+      {
+        description: details.join(" • "),
+        position: "top-center",
+        action: { label: "View cart", onClick: () => setBagOpen(true) },
+      },
+    );
   };
 
   // Straight to checkout, no stop at the cart page/drawer - same item the
@@ -522,7 +673,10 @@ export default function ProductDetail() {
             <div className="flex gap-4">
               <div className="hidden w-[76px] flex-col gap-3 lg:flex">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="aspect-[3/4] w-full rounded-none" />
+                  <Skeleton
+                    key={i}
+                    className="aspect-[3/4] w-full rounded-none"
+                  />
                 ))}
               </div>
               <Skeleton className="aspect-[3/4] flex-1 rounded-none" />
@@ -553,9 +707,12 @@ export default function ProductDetail() {
         {!viewOnly && <Header />}
         <main className="store-container py-28 text-center">
           <p className="eyebrow text-gold">AllBoutiqs</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-5xl">This piece isn't available</h1>
+          <h1 className="mt-3 font-serif text-4xl md:text-5xl">
+            This piece isn't available
+          </h1>
           <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-            It may have sold out or been taken down by the boutique.{!viewOnly && " There's plenty more to discover."}
+            It may have sold out or been taken down by the boutique.
+            {!viewOnly && " There's plenty more to discover."}
           </p>
           {!viewOnly && (
             <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -580,12 +737,17 @@ export default function ProductDetail() {
   }
 
   // MRP is shown whenever it's above the price being charged right now.
-  const mrp = product.compare_at_price && product.compare_at_price > currentPrice ? product.compare_at_price : null;
+  const mrp =
+    product.compare_at_price && product.compare_at_price > currentPrice
+      ? product.compare_at_price
+      : null;
   const off = discountPercent(currentPrice, product.compare_at_price);
   const soldOut = currentStock <= 0 && !listingMadeToOrder && !sizeMadeToOrder;
   const madeToOrder = listingMadeToOrder;
   const piecePrice = currentPrice + madeToOrderExtra;
-  const boutique = product.vendor_id ? boutiques.find((b) => b.id === product.vendor_id) : undefined;
+  const boutique = product.vendor_id
+    ? boutiques.find((b) => b.id === product.vendor_id)
+    : undefined;
 
   // Sizes/colours with nothing in stock (for the chosen colour, where there is
   // one) - shown crossed out but still selectable for "notify me".
@@ -593,32 +755,48 @@ export default function ProductDetail() {
   // listing, or sold-out sizes made to order).
   const unavailableSizes = new Set<string>();
   const unavailableColors = new Set<string>();
-  if (variantList.length > 0 && !listingMadeToOrder && !takesSoldOutOrders(soldOutSetup)) {
+  if (
+    variantList.length > 0 &&
+    !listingMadeToOrder &&
+    !takesSoldOutOrders(soldOutSetup)
+  ) {
     for (const s of availableSizes) {
       const pool = variantList.filter((v) => sizeOf(v) === s);
-      const inColour = selectedColor ? pool.filter((v) => colorOf(v) === selectedColor) : [];
-      if (!(inColour.length ? inColour : pool).some((v) => (v.stock ?? 0) > 0)) unavailableSizes.add(s);
+      const inColour = selectedColor
+        ? pool.filter((v) => colorOf(v) === selectedColor)
+        : [];
+      if (!(inColour.length ? inColour : pool).some((v) => (v.stock ?? 0) > 0))
+        unavailableSizes.add(s);
     }
     for (const c of availableColors) {
-      if (!variantList.some((v) => colorOf(v) === c && (v.stock ?? 0) > 0)) unavailableColors.add(c);
+      if (!variantList.some((v) => colorOf(v) === c && (v.stock ?? 0) > 0))
+        unavailableColors.add(c);
     }
   }
   // "Hide that size": sold-out sizes are left off (the chosen one stays, shown
   // sold out). When every size is sold out they all show, sold out.
   const sizeOptions =
-    soldOutSetup.action === "hide" && unavailableSizes.size < availableSizes.length
-      ? availableSizes.filter((s) => !unavailableSizes.has(s) || s === selectedSize)
+    soldOutSetup.action === "hide" &&
+    unavailableSizes.size < availableSizes.length
+      ? availableSizes.filter(
+          (s) => !unavailableSizes.has(s) || s === selectedSize,
+        )
       : availableSizes;
 
   const vendorAddress = vendorInfo?.address?.address_line1
     ? `${vendorInfo.address.address_line1}${vendorInfo.address.address_line2 ? `, ${vendorInfo.address.address_line2}` : ""}, ${vendorInfo.address.city}, ${vendorInfo.address.state} - ${vendorInfo.address.pincode}, ${vendorInfo.address.country || "India"}`
     : null;
 
-  const shippingTitle = !shippingCharged || vendorInfo?.free_shipping_threshold != null ? "Free Delivery" : "Shipping";
+  const shippingTitle =
+    !shippingCharged || vendorInfo?.free_shipping_threshold != null
+      ? "Free Delivery"
+      : "Shipping";
   // This piece alone ships free: delivery is free site-wide, or it's above
   // the boutique's free-delivery amount.
   const freeDelivery =
-    !shippingCharged || (vendorInfo?.free_shipping_threshold != null && currentPrice >= Number(vendorInfo.free_shipping_threshold));
+    !shippingCharged ||
+    (vendorInfo?.free_shipping_threshold != null &&
+      currentPrice >= Number(vendorInfo.free_shipping_threshold));
   const shippingText = !shippingCharged
     ? "On all orders"
     : vendorInfo?.free_shipping_threshold != null
@@ -632,13 +810,20 @@ export default function ProductDetail() {
   // points 3-4). Cash on Delivery shows only when it's on (client, 16 Dec
   // 2026 point 4): no "Cash on Delivery - Not available" box. A size made to
   // order is online only, which its own note above already says.
-  const returnsTitle = isRefundable ? `${returnWindowAdjective(windowHours)} returns` : "Not returnable";
+  const returnsTitle = isRefundable
+    ? `${returnWindowAdjective(windowHours)} returns`
+    : "Not returnable";
   const returnsText = isRefundable
     ? `Return within ${returnWindowSpan(windowHours)} of delivery`
     : `Damaged, defective or wrong item: report within ${returnWindowSpan(windowHours)} of delivery`;
   // The returns line links to the Return & Refund Policy (client
   // corrections, point 5).
-  const services: { icon: typeof Truck; title: string; text: string; link?: { to: string; label: string } }[] = [
+  const services: {
+    icon: typeof Truck;
+    title: string;
+    text: string;
+    link?: { to: string; label: string };
+  }[] = [
     { icon: Truck, title: shippingTitle, text: shippingText },
     {
       icon: RotateCcw,
@@ -646,9 +831,25 @@ export default function ProductDetail() {
       text: returnsText,
       link: { to: LEGAL_PATHS.returns, label: "Return & Refund Policy" },
     },
-    ...(codAvailable && !sizeMadeToOrder ? [{ icon: Banknote, title: "Cash on Delivery available", text: "+ COD fee 3% + GST" }] : []),
-    { icon: Globe2, title: "Country of origin", text: product.country_of_origin || "India" },
-    { icon: ShieldCheck, title: "Quality-checked", text: "Checked by AllBoutiqs before it ships" },
+    ...(codAvailable && !sizeMadeToOrder
+      ? [
+          {
+            icon: Banknote,
+            title: "Cash on Delivery available",
+            text: "+ COD fee 3% + GST",
+          },
+        ]
+      : []),
+    {
+      icon: Globe2,
+      title: "Country of origin",
+      text: product.country_of_origin || "India",
+    },
+    {
+      icon: ShieldCheck,
+      title: "Quality-checked",
+      text: "Checked by AllBoutiqs before it ships",
+    },
   ];
 
   // The boutique's name links to its store - not for staff, who see this page
@@ -670,14 +871,20 @@ export default function ProductDetail() {
         <div className="store-container pb-14 pt-5 md:pb-20 md:pt-8">
           {/* Breadcrumb */}
           {!viewOnly && (
-            <nav aria-label="Breadcrumb" className="mb-5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:mb-8">
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:mb-8"
+            >
               <Link to="/" className="shrink-0 hover:text-foreground">
                 Home
               </Link>
               <ChevronRight className="h-3 w-3 shrink-0" />
               {category ? (
                 <>
-                  <Link to={`/category/${category.slug}`} className="shrink-0 hover:text-foreground">
+                  <Link
+                    to={`/category/${category.slug}`}
+                    className="shrink-0 hover:text-foreground"
+                  >
                     {category.name}
                   </Link>
                   <ChevronRight className="h-3 w-3 shrink-0" />
@@ -699,7 +906,10 @@ export default function ProductDetail() {
             <div className="min-w-0 lg:max-w-[560px]">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {vendorInfo ? (
-                  boutiqueLink("eyebrow text-gold transition-colors hover:text-primary", vendorInfo.name)
+                  boutiqueLink(
+                    "eyebrow text-gold transition-colors hover:text-primary",
+                    vendorInfo.name,
+                  )
                 ) : (
                   <span className="eyebrow text-gold">AllBoutiqs</span>
                 )}
@@ -707,65 +917,107 @@ export default function ProductDetail() {
                 {vendorInfo?.is_founding && <FoundingBoutiqueBadge size="sm" />}
                 {vendorInfo?.is_trusted && (
                   <span className="inline-flex items-center gap-1 border border-gold/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.15em]">
-                    <ShieldCheck className="h-3 w-3 text-gold" /> Trusted Partner
+                    <ShieldCheck className="h-3 w-3 text-gold" /> Trusted
+                    Partner
                   </span>
                 )}
               </div>
 
-              <h1 className="mt-3 font-serif text-[2rem] leading-[1.1] tracking-tight md:text-[2.6rem]">{product.name}</h1>
+              <h1 className="mt-3 font-serif text-[2rem] leading-[1.1] tracking-tight md:text-[2.6rem]">
+                {product.name}
+              </h1>
 
               {!!ratingSummary?.count && (
-                <a href="#reviews" className="mt-3 inline-flex items-center gap-2 text-sm hover:text-primary">
+                <a
+                  href="#reviews"
+                  className="mt-3 inline-flex items-center gap-2 text-sm hover:text-primary"
+                >
                   <span className="flex gap-0.5">
                     {[1, 2, 3, 4, 5].map((n) => (
-                      <Star key={n} className={cn("h-3.5 w-3.5", n <= Math.round(ratingSummary.avg) ? "fill-gold text-gold" : "text-foreground/20")} />
+                      <Star
+                        key={n}
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          n <= Math.round(ratingSummary.avg)
+                            ? "fill-gold text-gold"
+                            : "text-foreground/20",
+                        )}
+                      />
                     ))}
                   </span>
                   {ratingSummary.avg.toFixed(1)}
                   <span className="text-muted-foreground underline-offset-4 hover:underline">
-                    ({ratingSummary.count} review{ratingSummary.count === 1 ? "" : "s"})
+                    ({ratingSummary.count} review
+                    {ratingSummary.count === 1 ? "" : "s"})
                   </span>
                 </a>
               )}
 
               {/* Price */}
               <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-2xl font-medium tracking-tight">{formatINR(currentPrice)}</span>
-                {mrp && <span className="text-base text-muted-foreground line-through">{formatINR(mrp)}</span>}
-                {off && <span className="text-sm font-medium text-primary">{off}% off</span>}
+                <span className="text-2xl font-medium tracking-tight">
+                  {formatINR(currentPrice)}
+                </span>
+                {mrp && (
+                  <span className="text-base text-muted-foreground line-through">
+                    {formatINR(mrp)}
+                  </span>
+                )}
+                {off && (
+                  <span className="text-sm font-medium text-primary">
+                    {off}% off
+                  </span>
+                )}
               </div>
               {sizeMadeToOrder && soldOutTerms && madeToOrderExtra > 0 && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  + {inr(madeToOrderExtra)} Make to order charge{soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
+                  + {inr(madeToOrderExtra)} Make to order charge
+                  {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
                   <strong className="text-foreground">{inr(piecePrice)}</strong>
                 </p>
               )}
               {customisationExtra > 0 && (
                 <p className="mt-1 text-sm text-muted-foreground">
                   + {inr(customisationExtra)} customisation
-                  {customisationSetup.customisation_pct ? ` (${customisationSetup.customisation_pct}%)` : ""} ={" "}
-                  <strong className="text-foreground">{inr(piecePrice + customisationExtra)}</strong>
+                  {customisationSetup.customisation_pct
+                    ? ` (${customisationSetup.customisation_pct}%)`
+                    : ""}{" "}
+                  ={" "}
+                  <strong className="text-foreground">
+                    {inr(piecePrice + customisationExtra)}
+                  </strong>
                 </p>
               )}
               {/* "EMI available" under the price (client corrections Part 2, A4.1). */}
-              <p className="mt-1 text-xs text-muted-foreground">Inclusive of all taxes · EMI available</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Inclusive of all taxes · EMI available
+              </p>
               {freeDelivery && <FreeDeliveryBadge className="mt-2" />}
 
-              {(madeToOrder || sizeMadeToOrder || soldOut || currentStock <= 5) && (
+              {(madeToOrder ||
+                sizeMadeToOrder ||
+                soldOut ||
+                currentStock <= 5) && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {(madeToOrder || sizeMadeToOrder) && estimatedDays && (
                     <span className="inline-flex items-center gap-1.5 border border-gold/40 bg-ivory px-3 py-1.5 text-[11px] uppercase tracking-[0.16em]">
-                      <Clock className="h-3.5 w-3.5 text-gold" /> {estimatedDays}
+                      <Clock className="h-3.5 w-3.5 text-gold" />{" "}
+                      {estimatedDays}
                     </span>
                   )}
                   {soldOut && (
-                    <span className="inline-flex items-center bg-foreground px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-background">Out of Stock</span>
-                  )}
-                  {!soldOut && !madeToOrder && !sizeMadeToOrder && currentStock <= 5 && (
-                    <span className="inline-flex items-center border border-primary/30 px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-primary">
-                      Only {currentStock} left
+                    <span className="inline-flex items-center bg-foreground px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-background">
+                      Out of Stock
                     </span>
                   )}
+                  {!soldOut &&
+                    !madeToOrder &&
+                    !sizeMadeToOrder &&
+                    currentStock <= 5 && (
+                      <span className="inline-flex items-center border border-primary/30 px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-primary">
+                        Only {currentStock} left
+                      </span>
+                    )}
                 </div>
               )}
 
@@ -777,14 +1029,22 @@ export default function ProductDetail() {
                   label="Colour"
                   type="color"
                   options={availableColors}
-                  swatches={colourCodes(Array.isArray(product.variants) ? product.variants : [])}
+                  swatches={colourCodes(
+                    Array.isArray(product.variants) ? product.variants : [],
+                  )}
                   thumbnails={Object.fromEntries(
-                    availableColors.map((c) => [c, colourImages(c)[0]]).filter(([, url]) => !!url),
+                    availableColors
+                      .map((c) => [c, colourImages(c)[0]])
+                      .filter(([, url]) => !!url),
                   )}
                   selected={selectedColor}
                   onSelect={chooseColor}
                   unavailable={unavailableColors}
-                  error={missingChoices.includes("color") ? "Please select a colour" : null}
+                  error={
+                    missingChoices.includes("color")
+                      ? "Please select a colour"
+                      : null
+                  }
                 />
                 <OptionPicker
                   id="choose-size"
@@ -794,18 +1054,32 @@ export default function ProductDetail() {
                   selected={selectedSize}
                   onSelect={chooseSize}
                   unavailable={unavailableSizes}
-                  error={missingChoices.includes("size") ? "Please select a size" : null}
+                  error={
+                    missingChoices.includes("size")
+                      ? "Please select a size"
+                      : null
+                  }
                   aside={
                     <div className="flex items-center gap-3 [&_button]:text-xs [&_button]:uppercase [&_button]:tracking-[0.16em] [&_button]:text-muted-foreground hover:[&_button]:text-foreground">
-                      <SizeGuideModal categoryId={product.category_id} vendorId={product.vendor_id} />
+                      <SizeGuideModal
+                        categoryId={product.category_id}
+                        vendorId={product.vendor_id}
+                      />
                       {AI_SIZE_FINDER_ENABLED && (
-                        <SizeRecommender productId={product.id} availableSizes={availableSizes} onSizeRecommended={chooseSize} />
+                        <SizeRecommender
+                          productId={product.id}
+                          availableSizes={availableSizes}
+                          onSizeRecommended={chooseSize}
+                        />
                       )}
                     </div>
                   }
                 />
                 {soldOutTerms && (
-                  <div className="border border-gold/40 bg-ivory p-4" role="note">
+                  <div
+                    className="border border-gold/40 bg-ivory p-4"
+                    role="note"
+                  >
                     <p className="flex items-center gap-2 text-sm font-medium">
                       <Scissors className="h-4 w-4 shrink-0 text-gold" />
                       {fromStockQty > 0
@@ -815,35 +1089,56 @@ export default function ProductDetail() {
                     <ul className="mt-2.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
                       {fromStockQty > 0 && (
                         <li>
-                          {fromStockQty} × {inr(currentPrice)} from stock + {madeToOrderQty} × {inr(piecePrice)} make to order ={" "}
+                          {fromStockQty} × {inr(currentPrice)} from stock +{" "}
+                          {madeToOrderQty} × {inr(piecePrice)} make to order ={" "}
                           <strong className="text-foreground">
-                            {inr(fromStockQty * currentPrice + madeToOrderQty * piecePrice)}
+                            {inr(
+                              fromStockQty * currentPrice +
+                                madeToOrderQty * piecePrice,
+                            )}
                           </strong>
-                          , GST included. Only the Make to order pieces have the extra charge.
+                          , GST included. Only the Make to order pieces have the
+                          extra charge.
                         </li>
                       )}
                       <li>
                         {madeToOrderExtra > 0 ? (
                           <>
-                            Price: {inr(currentPrice)} + {inr(madeToOrderExtra)} Make to order charge
-                            {soldOutTerms.pct ? ` (${soldOutTerms.pct}%)` : ""} ={" "}
-                            <strong className="text-foreground">{inr(piecePrice)}</strong> per piece, GST included.
+                            Price: {inr(currentPrice)} + {inr(madeToOrderExtra)}{" "}
+                            Make to order charge
+                            {soldOutTerms.pct
+                              ? ` (${soldOutTerms.pct}%)`
+                              : ""}{" "}
+                            ={" "}
+                            <strong className="text-foreground">
+                              {inr(piecePrice)}
+                            </strong>{" "}
+                            per piece, GST included.
                           </>
                         ) : (
-                          <>Price: {inr(currentPrice)} per piece - no extra charge for making it.</>
+                          <>
+                            Price: {inr(currentPrice)} per piece - no extra
+                            charge for making it.
+                          </>
                         )}
                       </li>
                       <li>
                         {estimatedDays
                           ? `${estimatedDays} to ship, making and our quality check included.`
                           : `Estimated ${soldOutTerms.days} extra days to make it.`}{" "}
-                        {fromStockQty > 0 && "The pieces from stock ship with them. "}
+                        {fromStockQty > 0 &&
+                          "The pieces from stock ship with them. "}
                         The delivery date below includes this.
                       </li>
-                      <li>Pay online - Cash on Delivery isn't available for Make to order pieces.</li>
+                      <li>
+                        Pay online - Cash on Delivery isn't available for Make
+                        to order pieces.
+                      </li>
                       <li>
                         You can cancel within 24 hours of ordering.{" "}
-                        {isRefundable ? "Returns as usual for this piece." : "This piece isn't returnable."}
+                        {isRefundable
+                          ? "Returns as usual for this piece."
+                          : "This piece isn't returnable."}
                       </li>
                     </ul>
                   </div>
@@ -881,19 +1176,26 @@ export default function ProductDetail() {
                     <div className="flex h-12 shrink-0 items-center border border-foreground/20">
                       <button
                         type="button"
-                        onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                        onClick={() =>
+                          setQuantity((prev) => Math.max(1, prev - 1))
+                        }
                         className="flex h-full w-10 items-center justify-center hover:text-primary disabled:opacity-30"
                         disabled={quantity <= 1}
                         aria-label="Decrease quantity"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">
+                      <span
+                        className="w-8 text-center text-sm tabular-nums"
+                        aria-live="polite"
+                      >
                         {quantity}
                       </span>
                       <button
                         type="button"
-                        onClick={() => setQuantity((prev) => Math.min(maxQuantity, prev + 1))}
+                        onClick={() =>
+                          setQuantity((prev) => Math.min(maxQuantity, prev + 1))
+                        }
                         className="flex h-full w-10 items-center justify-center hover:text-primary disabled:opacity-30"
                         disabled={soldOut || quantity >= maxQuantity}
                         aria-label="Increase quantity"
@@ -924,7 +1226,12 @@ export default function ProductDetail() {
                     </button>
                   )}
                   {/* Stock Notification for Out of Stock */}
-                  {soldOut && <StockNotificationButton productId={product.id} productName={product.name} />}
+                  {soldOut && (
+                    <StockNotificationButton
+                      productId={product.id}
+                      productName={product.name}
+                    />
+                  )}
                 </div>
               )}
 
@@ -942,13 +1249,18 @@ export default function ProductDetail() {
                     description={product.description || undefined}
                   />
                 )}
-                <span className="text-xs text-muted-foreground">Code: {productCode}</span>
+                <span className="text-xs text-muted-foreground">
+                  Code: {productCode}
+                </span>
               </div>
 
               {/* Virtual Try-On (hidden for now - src/lib/aiFeatures.ts) */}
               {VIRTUAL_TRY_ON_ENABLED && (
                 <div className="mt-6">
-                  <VirtualTryOn productName={product.name} productImageUrl={product.images?.[0]} />
+                  <VirtualTryOn
+                    productName={product.name}
+                    productImageUrl={product.images?.[0]}
+                  />
                 </div>
               )}
 
@@ -956,7 +1268,9 @@ export default function ProductDetail() {
               <div className="mt-8 border border-border">
                 {product.vendor_id && (
                   <div className="border-b border-border p-5">
-                    <p className="mb-3 text-[12px] font-medium uppercase tracking-[0.2em]">Delivery date</p>
+                    <p className="mb-3 text-[12px] font-medium uppercase tracking-[0.2em]">
+                      Delivery date
+                    </p>
                     <DeliveryEstimate
                       vendorId={product.vendor_id}
                       productId={product.id}
@@ -980,13 +1294,20 @@ export default function ProductDetail() {
                         i < 2 && "sm:border-t-0",
                         i % 2 === 1 && "sm:border-l",
                         // An odd one out fills the last row.
-                        i === services.length - 1 && i % 2 === 0 && "sm:col-span-2",
+                        i === services.length - 1 &&
+                          i % 2 === 0 &&
+                          "sm:col-span-2",
                       )}
                     >
-                      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-gold" strokeWidth={1.5} />
+                      <Icon
+                        className="mt-0.5 h-5 w-5 shrink-0 text-gold"
+                        strokeWidth={1.5}
+                      />
                       <div>
                         <p className="text-sm font-medium">{title}</p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{text}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                          {text}
+                        </p>
                         {link && (
                           <Link
                             to={link.to}
@@ -1002,7 +1323,11 @@ export default function ProductDetail() {
               </div>
 
               {/* Details */}
-              <Accordion type="multiple" defaultValue={["description"]} className="mt-8 border-t border-border">
+              <Accordion
+                type="multiple"
+                defaultValue={["description"]}
+                className="mt-8 border-t border-border"
+              >
                 <AccordionItem value="description" className="border-border">
                   <AccordionTrigger className="py-5 text-[12px] font-medium uppercase tracking-[0.2em] hover:no-underline">
                     Description
@@ -1020,12 +1345,18 @@ export default function ProductDetail() {
                     <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                       {product.specifications.map((spec, i) => (
                         <div key={i}>
-                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{spec.label}</dt>
-                          <dd className="mt-0.5 text-sm">{spec.value || "-"}</dd>
+                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                            {spec.label}
+                          </dt>
+                          <dd className="mt-0.5 text-sm">
+                            {spec.value || "-"}
+                          </dd>
                         </div>
                       ))}
                       <div>
-                        <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Availability</dt>
+                        <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                          Availability
+                        </dt>
                         <dd className="mt-0.5 text-sm">
                           {/* The chosen size / colour's own stock, not the whole product's. */}
                           {madeToOrder
@@ -1034,30 +1365,40 @@ export default function ProductDetail() {
                               : "Made after you order"
                             : sizeMadeToOrder
                               ? `Sold out${selectedSize ? ` in size ${selectedSize}` : ""} - made for you${
-                                  estimatedDays ? `, ${estimatedDays.toLowerCase()} to ship` : ""
+                                  estimatedDays
+                                    ? `, ${estimatedDays.toLowerCase()} to ship`
+                                    : ""
                                 }`
                               : currentStock > 0
-                            ? `In stock (${currentStock} available${
-                                [selectedSize, selectedColor].some(Boolean)
-                                  ? ` in ${[selectedSize, selectedColor].filter(Boolean).join(" / ")}`
-                                  : ""
-                              })${makesToOrder ? " - more as Make to order" : ""}`
-                            : "Out of stock"}
+                                ? `In stock (${currentStock} available${
+                                    [selectedSize, selectedColor].some(Boolean)
+                                      ? ` in ${[selectedSize, selectedColor].filter(Boolean).join(" / ")}`
+                                      : ""
+                                  })${makesToOrder ? " - more as Make to order" : ""}`
+                                : "Out of stock"}
                         </dd>
                       </div>
                       {vendorInfo && (
                         <div>
-                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Returns</dt>
+                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                            Returns
+                          </dt>
                           <dd className="mt-0.5 text-sm">
-                            {returnsTitle} – {returnsText.charAt(0).toLowerCase() + returnsText.slice(1)}
+                            {returnsTitle} –{" "}
+                            {returnsText.charAt(0).toLowerCase() +
+                              returnsText.slice(1)}
                           </dd>
                         </div>
                       )}
                       {codAvailable && (
                         <div>
-                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Payment</dt>
+                          <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                            Payment
+                          </dt>
                           <dd className="mt-0.5 text-sm">
-                            {sizeMadeToOrder ? "Online only for Make to order sizes" : "Cash on Delivery available"}
+                            {sizeMadeToOrder
+                              ? "Online only for Make to order sizes"
+                              : "Cash on Delivery available"}
                           </dd>
                         </div>
                       )}
@@ -1072,34 +1413,46 @@ export default function ProductDetail() {
                   <AccordionContent className="pb-6">
                     <dl className="space-y-3 text-sm">
                       <InfoRow label="Product code">{productCode}</InfoRow>
-                      <InfoRow label="MRP">{formatINR(product.compare_at_price ?? product.price)} inclusive of all taxes</InfoRow>
+                      <InfoRow label="MRP">
+                        {formatINR(product.compare_at_price ?? product.price)}{" "}
+                        inclusive of all taxes
+                      </InfoRow>
                       <InfoRow label="Sold by">
-                        {vendorInfo ? (
-                          boutiqueLink("underline-offset-4 hover:text-primary hover:underline", vendorInfo.name)
-                        ) : (
-                          "AllBoutiqs"
-                        )}
+                        {vendorInfo
+                          ? boutiqueLink(
+                              "underline-offset-4 hover:text-primary hover:underline",
+                              vendorInfo.name,
+                            )
+                          : "AllBoutiqs"}
                       </InfoRow>
                       <InfoRow label="Marketed / manufactured by">
                         {vendorInfo?.name || "AllBoutiqs"}
                         {vendorAddress && `, ${vendorAddress}`}
                       </InfoRow>
-                      <InfoRow label="Net quantity">{product.net_quantity}</InfoRow>
-                      <InfoRow label="Country of origin">{product.country_of_origin}</InfoRow>
+                      <InfoRow label="Net quantity">
+                        {product.net_quantity}
+                      </InfoRow>
+                      <InfoRow label="Country of origin">
+                        {product.country_of_origin}
+                      </InfoRow>
                       <InfoRow label="Customer care address">
                         {vendorInfo ? (
                           <>
                             {vendorAddress && `${vendorAddress}. `}
-                            {vendorInfo.contact_email && `Email: ${vendorInfo.contact_email}`}
+                            {vendorInfo.contact_email &&
+                              `Email: ${vendorInfo.contact_email}`}
                           </>
                         ) : (
                           `${COMPANY.supportEmail} · ${COMPANY.supportPhone}`
                         )}
                       </InfoRow>
                       <InfoRow label="AllBoutiqs customer care">
-                        {COMPANY.supportEmail} · {COMPANY.supportPhone} · WhatsApp {COMPANY.whatsapp}
+                        {COMPANY.supportEmail} · {COMPANY.supportPhone} ·
+                        WhatsApp {COMPANY.whatsapp}
                       </InfoRow>
-                      <InfoRow label="Commodity">{category?.name || "Fashion"}</InfoRow>
+                      <InfoRow label="Commodity">
+                        {category?.name || "Fashion"}
+                      </InfoRow>
                     </dl>
                   </AccordionContent>
                 </AccordionItem>
@@ -1112,23 +1465,44 @@ export default function ProductDetail() {
                   <>
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold/30 bg-background">
                       {boutique?.logo_url ? (
-                        <img src={boutique.logo_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                        <img
+                          src={boutique.logo_url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
                       ) : (
-                        <span className="font-serif text-2xl text-primary">{vendorInfo.name.charAt(0).toUpperCase()}</span>
+                        <span className="font-serif text-2xl text-primary">
+                          {vendorInfo.name.charAt(0).toUpperCase()}
+                        </span>
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="eyebrow block text-muted-foreground">Sold by</span>
-                      <span className="mt-1 block font-serif text-xl leading-tight group-hover:text-primary">{vendorInfo.name}</span>
+                      <span className="eyebrow block text-muted-foreground">
+                        Sold by
+                      </span>
+                      <span className="mt-1 block font-serif text-xl leading-tight group-hover:text-primary">
+                        {vendorInfo.name}
+                      </span>
                       {boutique?.description && (
-                        <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{boutique.description}</span>
+                        <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
+                          {boutique.description}
+                        </span>
                       )}
-                      {vendorAddress && <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">{vendorAddress}</span>}
+                      {vendorAddress && (
+                        <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">
+                          {vendorAddress}
+                        </span>
+                      )}
                       {vendorInfo.gst_number && (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">GSTIN {vendorInfo.gst_number}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          GSTIN {vendorInfo.gst_number}
+                        </span>
                       )}
                     </span>
-                    {!viewOnly && <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" />}
+                    {!viewOnly && (
+                      <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" />
+                    )}
                   </>,
                 )}
 
@@ -1136,12 +1510,20 @@ export default function ProductDetail() {
             </div>
           </div>
         </div>
+        <div className="border-t">
+          <GoogleReviews />
+        </div>
 
         {/* AI Complete the Look (hidden for now - src/lib/aiFeatures.ts) */}
-        {!viewOnly && COMPLETE_THE_LOOK_ENABLED && <CompleteTheLook productId={product.id} />}
+        {!viewOnly && COMPLETE_THE_LOOK_ENABLED && (
+          <CompleteTheLook productId={product.id} />
+        )}
 
         {/* Product Reviews Section */}
-        <section id="reviews" className="scroll-mt-32 border-t border-border py-14 md:py-20">
+        <section
+          id="reviews"
+          className="scroll-mt-32 border-t border-border py-14 md:py-20"
+        >
           <div className="store-container">
             <ProductReviews productId={product.id} readOnly={viewOnly} />
           </div>
@@ -1152,7 +1534,15 @@ export default function ProductDetail() {
             <RelatedProducts
               currentProductId={product.id}
               categorySlug={category?.slug}
-              vendor={vendorInfo && product.vendor_id ? { id: product.vendor_id, name: vendorInfo.name, slug: vendorInfo.slug } : null}
+              vendor={
+                vendorInfo && product.vendor_id
+                  ? {
+                      id: product.vendor_id,
+                      name: vendorInfo.name,
+                      slug: vendorInfo.slug,
+                    }
+                  : null
+              }
             />
 
             <div className="border-t border-border">
@@ -1179,7 +1569,9 @@ export default function ProductDetail() {
               <p className="text-sm font-medium">
                 {formatINR(piecePrice)}
                 {[selectedSize, selectedColor].filter(Boolean).length > 0 && (
-                  <span className="ml-2 font-normal text-muted-foreground">{[selectedSize, selectedColor].filter(Boolean).join(" / ")}</span>
+                  <span className="ml-2 font-normal text-muted-foreground">
+                    {[selectedSize, selectedColor].filter(Boolean).join(" / ")}
+                  </span>
                 )}
               </p>
             </div>
@@ -1199,7 +1591,13 @@ export default function ProductDetail() {
   );
 }
 
-function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
+function InfoRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid gap-1 sm:grid-cols-[180px_1fr] sm:gap-4">
       <dt className="text-muted-foreground">{label}</dt>
