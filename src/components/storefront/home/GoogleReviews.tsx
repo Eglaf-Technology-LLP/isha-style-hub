@@ -44,14 +44,14 @@ export function GoogleReviews() {
     <section id={SECTION_ID} className="scroll-mt-32 py-16 md:py-24">
       <div className="store-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-center lg:gap-14">
         <div>
-          {REVIEWS_DEMO_ALLOWED && demo && (
+          {/* {REVIEWS_DEMO_ALLOWED && demo && (
             <p className="mb-6 inline-block bg-primary px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-foreground">
               Sample reviews - design preview
             </p>
-          )}
+          )} */}
           <SectionHeading eyebrow="Real reviews from Google" title="Loved by" accent="our customers" className="mb-0 md:mb-0" />
           <GoogleBadge g={g} className="mt-8" />
-          {(g.mapsUrl || g.writeUrl) && (
+          {/* {(g.mapsUrl || g.writeUrl) && (
             <div className="mt-6 flex flex-wrap gap-3">
               {g.mapsUrl && (
                 <a
@@ -74,7 +74,7 @@ export function GoogleReviews() {
                 </a>
               )}
             </div>
-          )}
+          )} */}
         </div>
         <Rail className="min-w-0" itemClassName="basis-[86%] sm:basis-[48%] xl:basis-[32%]">
           {g.reviews.map((r) => (

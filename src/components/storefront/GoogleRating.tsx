@@ -112,17 +112,18 @@ export function GoogleRatingBadge({ className }: { className?: string }) {
   );
   const box = cn("group block overflow-hidden border border-border bg-white", className);
 
-  return g.mapsUrl ? (
-    <a
-      href={g.mapsUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`AllBoutiqs is rated ${g.rating.toFixed(1)} out of 5 on Google, ${reviewCount(g.total)}. Opens Google in a new tab.`}
-      className={cn(box, "transition-shadow hover:shadow-md")}
-    >
-      {body}
-    </a>
-  ) : (
-    <div className={box}>{body}</div>
-  );
+  return  <div className={box}>{body}</div>
+  // g.mapsUrl ? (
+  //   <a
+  //     href={g.mapsUrl}
+  //     target="_blank"
+  //     rel="noopener noreferrer"
+  //     aria-label={`AllBoutiqs is rated ${g.rating.toFixed(1)} out of 5 on Google, ${reviewCount(g.total)}. Opens Google in a new tab.`}
+  //     className={cn(box, "transition-shadow hover:shadow-md")}
+  //   >
+  //     {body}
+  //   </a>
+  // ) : (
+  //   <div className={box}>{body}</div>
+  // );
 }
