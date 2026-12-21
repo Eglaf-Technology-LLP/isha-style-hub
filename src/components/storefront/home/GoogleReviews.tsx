@@ -25,8 +25,8 @@ import { ratingWord, reviewCount } from "../googleRatingData";
 
 const SECTION_ID = "google-reviews";
 
-// The reviews to show, or null. With ?reviews-demo in `npm run dev` or a
-// stage build, sample reviews for the design preview (googleReviewsDemo.ts);
+// The reviews to show, or null. In a stage build, or with ?reviews-demo in
+// `npm run dev`, sample reviews for the design preview (googleReviewsDemo.ts);
 // never in a live build.
 function useGoogleReviews(): { g: GoogleReviewsData | null; demo: boolean } {
   const { data: home } = useStoreHome();

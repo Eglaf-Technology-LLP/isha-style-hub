@@ -2,26 +2,30 @@ import type { GoogleRating, GoogleReviews, StoreHome } from "@/hooks/useStorefro
 import { mediaCopyUrl } from "@/lib/mediaStorage";
 
 // Design preview of the Google reviews section, before real reviews come
-// from Google: add ?reviews-demo to the home page or a product page. The
-// reviews below are SAMPLE text for the client's design approval (21 Dec
-// 2026), not real reviews; the section says so in a "Sample reviews" tag.
-// The photos and the video are the shop's own product media, from the
-// home page data.
+// from Google. The reviews below are SAMPLE text for the client's design
+// approval (21 Dec 2026), not real reviews; the section says so in a
+// "Sample reviews" tag. The photos and the video are the shop's own product
+// media, from the home page data.
 //
-// Only where REVIEWS_DEMO_ALLOWED is true: `npm run dev`, or a build with
-// VITE_REVIEWS_DEMO="true" (set only in the stage branch's .env.production).
+// Only where REVIEWS_DEMO_ALLOWED is true:
+// - a build with VITE_REVIEWS_DEMO="true" (set only in the stage branch's
+//   .env.production): the stage site shows them on every visit, no
+//   ?reviews-demo needed (client, 21 Dec 2026);
+// - `npm run dev`: with ?reviews-demo on the home page or a product page.
 // A live build has neither, so the check folds to false there and the
 // sample reviews are never shown on allboutiqs.com.
-export const REVIEWS_DEMO_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_REVIEWS_DEMO === "true";
+const DEMO_BUILD = import.meta.env.VITE_REVIEWS_DEMO === "true";
+export const REVIEWS_DEMO_ALLOWED = import.meta.env.DEV || DEMO_BUILD;
 
 function reviewsDemoOn(): boolean {
+  if (DEMO_BUILD) return true;
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reviews-demo");
 }
 
 // 17 five-star and 3 four-star reviews: 4.85, shown as 4.9.
 const DEMO_RATING: GoogleRating = { rating: 4.9, total: 20, mapsUrl: "https://maps.google.com" };
 
-// The product page badge's sample rating (?reviews-demo on a product page).
+// The product page badge's sample rating.
 export function demoGoogleRating(): GoogleRating | null {
   return reviewsDemoOn() ? DEMO_RATING : null;
 }

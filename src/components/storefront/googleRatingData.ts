@@ -18,8 +18,8 @@ export function reviewCount(total: number): string {
 
 // AllBoutiqs' Google rating from storefront_summary, which the header loads
 // on every shop page (so no extra request), or null before the first sync.
-// With ?reviews-demo in `npm run dev` or a stage build, a sample rating for
-// the design preview; never in a live build.
+// In a stage build, or with ?reviews-demo in `npm run dev`, a sample rating
+// for the design preview; never in a live build.
 export function useGoogleRating(): GoogleRating | null {
   const { data } = useStoreSummary();
   const demo = REVIEWS_DEMO_ALLOWED ? demoGoogleRating() : null;
