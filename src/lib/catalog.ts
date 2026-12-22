@@ -304,6 +304,78 @@ export interface StoreSummary {
   hasSale: boolean;
   categories: Map<string, LiveCount>;
   boutiques: Map<string, LiveCount & { categories: string[] }>;
+  // AllBoutiqs' Google rating, for the product page badge (website e10ad3c,
+  // migration 20261219100000); null until the first sync from Google.
+  googleRating: GoogleRating | null;
+}
+
+// ---------- AllBoutiqs' Google reviews (website stage, 18-22 Dec 2026) ----------
+// Copied from Google every 3 hours by the website's google-reviews-sync
+// function; storefront_home brings the 12 newest of any rating and
+// storefront_summary the overall rating, so the app makes no extra call.
+
+export interface GoogleReviewPhoto {
+  thumb: string;
+  video: string | null;
+  label: string | null;
+}
+
+export interface GoogleReview {
+  id: string;
+  name: string;
+  photo: string | null;
+  rating: number;
+  text: string;
+  photos: GoogleReviewPhoto[];
+  at: string;
+}
+
+// The average over all of AllBoutiqs' Google reviews, their number and the
+// Google Maps listing.
+export interface GoogleRating {
+  rating: number;
+  total: number;
+  mapsUrl: string | null;
+}
+
+export interface GoogleReviews extends GoogleRating {
+  writeUrl: string | null;
+  reviews: GoogleReview[];
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+
+function toGoogleRating(raw: unknown): GoogleRating | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const g = raw as Record<string, unknown>;
+  const rating = Number(g.rating) || 0;
+  const total = Number(g.total) || 0;
+  if (rating <= 0 || total <= 0) return null;
+  return { rating, total, mapsUrl: str(g.maps_url) };
+}
+
+function toGoogleReviews(raw: unknown): GoogleReviews | null {
+  const base = toGoogleRating(raw);
+  if (!base) return null;
+  const g = raw as Record<string, unknown>;
+  const reviews = (Array.isArray(g.reviews) ? g.reviews : []).map(
+    (r: Record<string, unknown>): GoogleReview => ({
+      id: String(r.id),
+      name: str(r.name) ?? 'A Google user',
+      photo: str(r.photo),
+      rating: Number(r.rating) || 0,
+      text: str(r.text) ?? '',
+      photos: (Array.isArray(r.photos) ? r.photos : [])
+        .filter((p: Record<string, unknown>) => str(p?.thumb))
+        .map((p: Record<string, unknown>) => ({
+          thumb: String(p.thumb),
+          video: str(p.video),
+          label: str(p.label),
+        })),
+      at: String(r.at),
+    }),
+  );
+  return { ...base, writeUrl: str(g.write_url), reviews };
 }
 
 export function useStoreSummary() {
@@ -323,6 +395,7 @@ export function useStoreSummary() {
           cover: string | null;
           categories: string[] | null;
         }[];
+        google_rating?: unknown;
       };
       return {
         total: Number(s.total) || 0,
@@ -343,6 +416,7 @@ export function useStoreSummary() {
             },
           ]),
         ),
+        googleRating: toGoogleRating(s.google_rating),
       };
     },
   });
@@ -410,6 +484,9 @@ export interface StoreHome {
   reels: Product[];
   // "For every occasion" tiles: a random photo per category ('covers').
   covers: Record<string, string>;
+  // "Loved by our customers": AllBoutiqs' Google reviews (migration
+  // 20261218110000); null until the first sync from Google.
+  googleReviews: GoogleReviews | null;
 }
 
 // The home rows in one call: New arrivals (12 newest), a random Handpicked
@@ -433,6 +510,7 @@ export function useStoreHome() {
         sale_total: number;
         arch_covers?: Record<string, string> | null;
         covers?: Record<string, string> | null;
+        google_reviews?: unknown;
       };
       return {
         newest: toProducts(h.newest),
@@ -442,6 +520,7 @@ export function useStoreHome() {
         archCovers: h.arch_covers ?? {},
         reels: toProducts(h.reels).filter(p => !!p.video_url),
         covers: h.covers ?? {},
+        googleReviews: toGoogleReviews(h.google_reviews),
       };
     },
   });

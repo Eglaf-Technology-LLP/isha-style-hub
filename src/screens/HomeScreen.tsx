@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { ComponentRef, useRef, useState } from 'react';
 import { Image, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useGo } from '@/navigation';
 import { ArrowRight } from 'lucide-react-native';
@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
+import { GoogleRatingStrip, GoogleReviews } from '@/components/GoogleReviews';
 import { HeroBanner } from '@/components/HeroBanner';
 import { budgetHref, BUDGETS } from '@/lib/listing';
 import {
@@ -78,6 +79,9 @@ export default function Home() {
   // Whether "Watch & shop" is on screen, so its videos play only then. The
   // page's height and the section's place come from layout; the state only
   // changes when the section comes into or goes out of view.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Where "Loved by our customers" starts, for the strip under the banner.
+  const reviewsY = useRef(0);
   const viewport = useRef(0);
   const reelsBox = useRef({ y: 0, h: 0 });
   const scrollY = useRef(0);
@@ -99,6 +103,7 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader />
       <ScrollView
+        ref={scroller}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={200}
@@ -160,6 +165,14 @@ export default function Home() {
         ) : null}
 
         <HeroBanner />
+
+        {/* "Rated 4.9 on Google" (website stage 0999d17): a tap scrolls down
+            to the reviews. Hidden until there are Google reviews. */}
+        <GoogleRatingStrip
+          onPress={() =>
+            scroller.current?.scrollTo({ y: reviewsY.current, animated: true })
+          }
+        />
 
         {/* The boutique boards are the first section under the banner
             (website, client corrections 15 Nov 2026, 2.1.3). */}
@@ -267,6 +280,12 @@ export default function Home() {
 
         <View style={{ height: 20 }} />
         <PromiseBand />
+
+        {/* Google reviews (website stage, 18-22 Dec 2026): hidden until the
+            first sync from Google; sample ones in a stage build. */}
+        <View onLayout={e => (reviewsY.current = e.nativeEvent.layout.y)}>
+          <GoogleReviews />
+        </View>
 
         <RecentlyViewedRail />
 

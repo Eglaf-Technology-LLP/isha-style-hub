@@ -96,3 +96,23 @@ export function daysUntil(day: string): number {
     (Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86_400_000,
   );
 }
+
+// "3 days ago", "1 month ago", "2 years ago": how long ago a Google review
+// was written, as the website's formatDistanceToNowStrict (date-fns) says it.
+// A month is 30 days and a year 365, each rounded to the nearest whole one.
+export function timeAgo(value: DateInput, now = Date.now()): string {
+  const d = toDate(value);
+  if (!d) return '';
+  const minutes = Math.max(0, (now - d.getTime()) / 60_000);
+  const say = (n: number, unit: string) =>
+    `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return say(Math.round(minutes * 60), 'second');
+  if (minutes < 60) return say(Math.round(minutes), 'minute');
+  if (minutes < 1440) return say(Math.round(minutes / 60), 'hour');
+  if (minutes < 43_200) return say(Math.round(minutes / 1440), 'day');
+  if (minutes < 525_600) {
+    const months = Math.round(minutes / 43_200);
+    return months === 12 ? say(1, 'year') : say(months, 'month');
+  }
+  return say(Math.round(minutes / 525_600), 'year');
+}

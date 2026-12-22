@@ -18,7 +18,7 @@ import {
   Truck,
 } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -34,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
 import { ColourBoxes } from '@/components/ColourBoxes';
 import { Customiser } from '@/components/Customiser';
+import { GoogleRatingBadge, GoogleReviews } from '@/components/GoogleReviews';
 import { GrievanceOfficerNote } from '@/components/GrievanceOfficerNote';
 import { Chip, Sheet } from '@/components/Listing';
 import { PagePhoto, PhotoViewer } from '@/components/PhotoViewer';
@@ -161,6 +162,10 @@ export default function ProductScreen() {
   // Two fingers on a gallery photo (zooming): the page and the gallery
   // don't scroll meanwhile.
   const [pinching, setPinching] = useState(false);
+  // The page, and where its Google reviews start (the rating badge scrolls
+  // there).
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reviewsY = useRef(0);
 
   const sizes = product ? productSizes(product) : [];
   const colours = product ? productColors(product) : [];
@@ -648,6 +653,7 @@ export default function ProductScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader back />
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{ paddingBottom: 90 + insets.bottom }}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!pinching}
@@ -928,6 +934,17 @@ export default function ProductScreen() {
           </View>
         ) : null}
 
+        {/* AllBoutiqs' Google rating (website stage e10ad3c, 9bd22fe): where
+            the website has it, under Buy Now (here the buttons are in the
+            bar at the bottom). A tap scrolls down to the Google reviews.
+            Hidden until there are Google reviews. */}
+        <GoogleRatingBadge
+          style={styles.googleBadge}
+          onPress={() =>
+            scroller.current?.scrollTo({ y: reviewsY.current, animated: true })
+          }
+        />
+
         {/* Delivery & services */}
         <View style={[styles.block, { gap: 14 }]}>
           <Info
@@ -1157,6 +1174,12 @@ export default function ProductScreen() {
 
         <View style={styles.block}>
           <GrievanceOfficerNote />
+        </View>
+
+        {/* "Loved by our customers", as under the website's product details
+            (stage c3d9187). */}
+        <View onLayout={e => (reviewsY.current = e.nativeEvent.layout.y)}>
+          <GoogleReviews />
         </View>
 
         <View style={styles.block}>
@@ -1405,6 +1428,7 @@ const styles = StyleSheet.create({
   },
   flex1: { flex: 1 },
   noTop: { paddingTop: 0 },
+  googleBadge: { marginHorizontal: 16, marginBottom: 8 },
   info: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   infoTop: { alignItems: 'flex-start' },
   seller: { flexDirection: 'row', alignItems: 'center', gap: 14 },
