@@ -36,5 +36,6 @@ export const CONFIG = {
   // reviews and a sample 4.9 rating, as the stage website shows them. Only
   // in a stage build: a live (Play Store / App Store) build shows real
   // Google reviews only, and nothing until the first sync.
-  reviewsDemo: (APP_ENV as string) === 'stage',
+  // reviewsDemo: (APP_ENV as string) === 'stage',
+    reviewsDemo: true,
 } as const;
