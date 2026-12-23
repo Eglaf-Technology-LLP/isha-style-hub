@@ -4,6 +4,7 @@ import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video from 'react-native-video';
 import { colors, fonts } from '@/theme';
+import { LoopVideo } from './LoopVideo';
 import { Touch } from './ui';
 
 // The product video on the product page (website ProductMediaGallery):
@@ -45,15 +46,9 @@ export function GalleryVideo({
       {/* Mounted only while its page shows: a player per page would hold
           memory for nothing. */}
       {playing && !failed ? (
-        <Video
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
+        <LoopVideo
+          uri={uri}
           resizeMode="contain"
-          muted
-          repeat
-          disableFocus
-          playInBackground={false}
-          shutterColor="transparent"
           onError={() => setFailed(true)}
         />
       ) : null}
@@ -97,17 +92,7 @@ export function VideoFrame({
         />
       ) : null}
       {playing && !failed ? (
-        <Video
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          muted
-          repeat
-          disableFocus
-          playInBackground={false}
-          shutterColor="transparent"
-          onError={() => setFailed(true)}
-        />
+        <LoopVideo uri={uri} onError={() => setFailed(true)} />
       ) : null}
       <View style={styles.watch} pointerEvents="none">
         <Play size={10} color={colors.foreground} fill={colors.foreground} />

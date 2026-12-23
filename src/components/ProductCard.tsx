@@ -3,7 +3,6 @@ import { useGo } from '@/navigation';
 import { Heart, Play, Star } from 'lucide-react-native';
 import { memo, useRef, useState } from 'react';
 import { type HostInstance, StyleSheet, Text, View } from 'react-native';
-import Video from 'react-native-video';
 import {
   canBeOrdered,
   displayPrice,
@@ -16,6 +15,7 @@ import { discountPercent, formatINR } from '@/lib/format';
 import { shopperVideo } from '@/lib/productMedia';
 import { useWishlist } from '@/lib/stores';
 import { colors, fonts } from '@/theme';
+import { LoopVideo } from './LoopVideo';
 import { Placeholder, Touch } from './ui';
 
 // The product tile: 3:4 photo, NEW / SOLD OUT tag, wishlist heart, boutique
@@ -151,17 +151,7 @@ function CardVideo({ uri }: { uri: string }) {
       collapsable={false}
     >
       {play && !failed ? (
-        <Video
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          muted
-          repeat
-          disableFocus
-          playInBackground={false}
-          shutterColor="transparent"
-          onError={() => setFailed(true)}
-        />
+        <LoopVideo uri={uri} onError={() => setFailed(true)} />
       ) : null}
     </View>
   );

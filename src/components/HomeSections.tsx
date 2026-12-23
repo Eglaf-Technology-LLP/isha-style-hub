@@ -17,7 +17,6 @@ import {
   ListViewToken,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import Video from 'react-native-video';
 import { OCCASIONS, PROMISES } from '@/content/storefront';
 import {
   categoryCover,
@@ -33,6 +32,7 @@ import { formatINR } from '@/lib/format';
 import { useRecentActions, useRecentIds } from '@/lib/recentlyViewed';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
+import { LoopVideo } from './LoopVideo';
 import { ProductRail } from './ProductLists';
 import { Eyebrow, JaalPattern, Placeholder, Sans, Serif, Touch } from './ui';
 
@@ -216,17 +216,7 @@ function Reel({
           memory for nothing. The photo underneath shows until the first
           frame. */}
       {playing && product.video_url && !failed ? (
-        <Video
-          source={{ uri: product.video_url }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          muted
-          repeat
-          disableFocus
-          playInBackground={false}
-          shutterColor="transparent"
-          onError={() => setFailed(true)}
-        />
+        <LoopVideo uri={product.video_url} onError={() => setFailed(true)} />
       ) : null}
       <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>

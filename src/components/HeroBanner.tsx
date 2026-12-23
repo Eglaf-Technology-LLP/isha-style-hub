@@ -18,7 +18,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import Video from 'react-native-video';
 import { CONFIG } from '@/config';
 import {
   BUNDLED_HERO_IMAGES,
@@ -28,6 +27,7 @@ import {
 import { useHeroSlides } from '@/lib/catalog';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
+import { LoopVideo } from './LoopVideo';
 import { Eyebrow, JaalPattern, Touch } from './ui';
 
 // Home page banner (the website's HeroCarousel): slides from Admin > Home
@@ -245,17 +245,7 @@ function Slide({
           {/* Only the slide on screen plays (and only while Home is open);
               the photo underneath shows until its first frame. */}
           {video && playing ? (
-            <Video
-              source={{ uri: video }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-              muted
-              repeat
-              disableFocus
-              playInBackground={false}
-              shutterColor="transparent"
-              onError={() => setVideoFailed(true)}
-            />
+            <LoopVideo uri={video} onError={() => setVideoFailed(true)} />
           ) : null}
           {overlay ? (
             centered ? (
