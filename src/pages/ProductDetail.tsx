@@ -42,7 +42,7 @@ import {
   variantImages,
 } from "@/hooks/useProducts";
 import { shopperVideo } from "@/lib/productMedia";
-import { useStoreBoutiques } from "@/hooks/useStorefront";
+import { openingVariant, useStoreBoutiques } from "@/hooks/useStorefront";
 import { ProductMediaGallery } from "@/components/ProductMediaGallery";
 import { OptionPicker } from "@/components/storefront/product/OptionPicker";
 import { sortSizes } from "@/components/storefront/listing/useListing";
@@ -242,6 +242,11 @@ export default function ProductDetail() {
           .from("products")
           .select("*, product_variants(*)")
           .eq("id", handle)
+          // Variants in the order they were added, as the cards get them
+          // (storefront_cards), so the page opens on the variant whose
+          // price the card showed.
+          .order("created_at", { referencedTable: "product_variants" })
+          .order("id", { referencedTable: "product_variants" })
           .single();
 
         if (error) throw error;
@@ -342,8 +347,9 @@ export default function ProductDetail() {
   }, [product, selectedSize, selectedColor]);
 
   // One size and one color are always chosen: on opening a product, the
-  // first variant in stock (else the first); changing one keeps the pair a
-  // real variant (another color in that size, or another size in that color).
+  // first variant in stock, else the first (openingVariant, the same rule
+  // the cards price by); changing one keeps the pair a real variant
+  // (another color in that size, or another size in that color).
   const variantList = Array.isArray(product?.variants)
     ? (product!.variants as ProductVariant[])
     : [];
@@ -354,9 +360,8 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!product) return;
     setMissingChoices([]);
-    if (variantList.length > 0) {
-      const pick =
-        variantList.find((v) => (v.stock ?? 0) > 0) ?? variantList[0];
+    const pick = openingVariant(variantList);
+    if (pick) {
       setSelectedSize(sizeOf(pick));
       setSelectedColor(colorOf(pick));
     } else {

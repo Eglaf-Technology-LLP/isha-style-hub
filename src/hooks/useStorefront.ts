@@ -387,6 +387,29 @@ export function useStoreCards(ids: string[]) {
 export const sizeOf = (v: ProductVariant) => v.options?.size || v.options?.Size || null;
 export const colorOf = (v: ProductVariant) => v.options?.color || v.options?.Color || null;
 
+// The variant a product page opens on: the first one in stock, else the
+// first. Variants come in the order they were added: storefront_cards and
+// the product page both sort them by created_at, then id.
+export function openingVariant<V extends ProductVariant>(variants: V[]): V | null {
+  return variants.find((v) => (v.stock ?? 0) > 0) ?? variants[0] ?? null;
+}
+
+// The price the product page shows when it opens (the first variant with the
+// opening variant's size and colour, else the product's own price), so a
+// card, search result or reel shows the same price outside as the page
+// inside (client, 22 Dec 2026: Rs 525 on the card, Rs 11,722.12 on the page).
+export function openingPrice(p: Pick<Product, "price" | "variants">): number {
+  const variants = Array.isArray(p.variants) ? p.variants : [];
+  const pick = openingVariant(variants);
+  const size = pick ? sizeOf(pick) : null;
+  const color = pick ? colorOf(pick) : null;
+  const shown =
+    size || color
+      ? variants.find((v) => (!size || sizeOf(v) === size) && (!color || colorOf(v) === color))
+      : undefined;
+  return shown?.price || p.price;
+}
+
 export function productSizes(p: Pick<Product, "variants">): string[] {
   return [...new Set((p.variants || []).map(sizeOf).filter((s): s is string => !!s))];
 }
