@@ -22,6 +22,8 @@ Needs JDK 21 (`JAVA_HOME` = Android Studio's `jbr` folder works) and the Android
 
 Native libraries added on 9 Dec 2026: `react-native-gesture-handler` 3, `react-native-reanimated` 4 with `react-native-worklets` (photo pinch zoom, Home motion; Reanimated 4 needs the New Architecture, which is on) and `react-native-video` 6 (Home banner videos, "Watch & shop"). An app built before them can't run this JavaScript: build again (Android: `cd android && gradlew clean`, then `npm run android` / `npm run aab`; iOS: `cd ios && bundle exec pod install`, then build in Xcode) and send a new version to the stores. `react-native-worklets/plugin` stays the last Babel plugin; after changing Babel, start Metro with `npm start -- --reset-cache`.
 
+Native libraries added on 23 Dec 2026: `react-native-fbsdk-next` 13 (Meta app events, see below), `react-native-html-to-pdf` 1.3 and `react-native-blob-util` 1.2 (Print / Save as PDF). As on 9 Dec: an app built before them can't run this JavaScript, so build again (iOS: `bundle exec pod install` first) and send a new version to the stores.
+
 Release signing: the template signs release builds with the debug key. Before the Play Store, create an upload key once, keep it out of git, set it in `android/app/build.gradle` (`signingConfigs.release`) and never lose it.
 
 ### Windows: "Filename longer than 260 characters"
@@ -41,6 +43,19 @@ A short repo path (for example `C:\ab`) also helps.
 `src/config.ts`: Supabase project, website URL, WhatsApp link. `APP_ENV` picks the database: `live` (keep this in git and in Play Store builds) or `stage` (the stage website's project, for testing orders and Razorpay). These are public values, the same ones the websites ship.
 
 Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-Regular'` works on both platforms). After adding one: `npm run link-assets`.
+
+### Meta app events (Facebook SDK)
+
+The app's side of the website's Meta Pixel (`src/lib/metaEvents.ts`): ViewContent (product page), AddToCart (Add to bag, reorder), InitiateCheckout (checkout), Purchase ("Your order is placed", once per order, value = order total in INR), plus the SDK's own app installs and opens. Same events and amounts as the website's `src/lib/metaPixel.ts`. **Off** until the client's Facebook app is set up; while off the SDK is never loaded.
+
+To switch it on (the client gives the App ID and Client token from developers.facebook.com > their app > Settings > Basic / Advanced; the app must be connected to the same Meta Business account and dataset as the website's pixel):
+1. `android/app/src/main/res/values/strings.xml`: `facebook_app_id`, `facebook_client_token`.
+2. `ios/AllBoutiqs/Info.plist`: `FacebookAppID`, `FacebookClientToken`.
+3. `src/config.ts`: `metaAppEvents: true`. Only a build with `APP_ENV = 'live'` sends events, so stage tests never reach Ads Manager.
+4. iOS: `bundle exec pod install`, then build. Android: build as usual.
+5. Check in Meta Events Manager > the app > Test events while tapping through on a phone.
+
+Before the store release that has this library (even switched off): Google Play Console > App content > **Advertising ID**: "Yes" (Facebook SDK 18.3.0, fixed in `android/build.gradle`, adds the `AD_ID` permission, the Privacy Sandbox `ACCESS_ADSERVICES_*` permissions and the Play install referrer), and update **Data safety** (device IDs, app interactions and purchase history shared with Meta for advertising). App Store Connect: update **App Privacy** the same way. The app doesn't show Apple's tracking (ATT) prompt, so on iOS Meta gets no advertising ID, only aggregated attribution (SKAdNetwork IDs are in Info.plist).
 
 ## Code map
 
@@ -72,6 +87,9 @@ Fonts are in `assets/fonts` (file name = PostScript name, so `fontFamily: 'Jost-
 | My orders and order detail: cancel within 24 hours of ordering (full refund to the wallet, or to the original payment less a 5% cancellation fee, GST included, with AllBoutiqs' "Cancellation fee invoice" beside the credit note; website 964895b), the tax invoice also on refunded orders (315df30), returns until `return_window_ends_at` (24 hours after delivery), refund charge 5% + GST only on a COD bank refund, "Paid by UPI / Card / ..." | `src/lib/orders.ts`, `src/lib/returns.ts`, `src/lib/paymentMode.ts`, `src/screens/OrdersScreen.tsx`, `OrderScreen.tsx`, `src/components/OrderActions.tsx`, `ReturnSheet.tsx` |
 | Order tracker: "Waiting for boutique confirmation", then every step with date and time; one per boutique part on direct orders | `src/lib/orderStatus.ts`, `src/components/OrderStatusTimeline.tsx` |
 | Tax invoice ("Lehnga – XS – Black" lines, the CA-approved footer) and credit notes | `src/screens/InvoiceScreen.tsx`, `src/lib/invoiceLine.ts`, `src/components/CreditNoteSheet.tsx` |
+| Print / Save as PDF under the tax invoice (with AllBoutiqs' own invoice on page 2), credit notes, cancellation fee invoice and refund receipt: the website's printed layout as HTML, made into an A4 PDF on the phone; iOS opens the preview (Print, Save to Files), Android keeps it in Downloads/AllBoutiqs and opens it | `src/lib/taxDocsHtml.ts`, `src/lib/taxDocs.ts`, `src/lib/pdf.ts`, `src/components/PdfButton.tsx` |
+| Meta (Facebook) app events, off until configured (see Settings) | `src/lib/metaEvents.ts` |
+| Product card video: a product whose video is first plays it on its card, muted and looping, while 40% of the card is on screen (at most 2 at once); others show a Video tag | `src/components/ProductCard.tsx`, `src/lib/cardVideo.ts` |
 | Dates in words, India time, by hand (Hermes' Intl varies by device): "6 Jan 2027", "17 Nov 2026, 10:13 PM IST" | `src/lib/dates.ts` |
 | Supabase backend: migrations and edge functions, copied from `allboutiqs.com-Main` b38e2f2 (30 Nov 2026), plus this app's own migrations 20261130150000 (delete account), 20261130160000 and 20261130170000 (push) | `supabase/` |
 | Colours, fonts | `src/theme.ts` |
@@ -123,6 +141,10 @@ Also ported from stage on 22 Dec 2026: AllBoutiqs' Google reviews (stage **9bd22
 - Data: `storefront_home` -> `google_reviews` and `storefront_summary` -> `google_rating` (migrations `20261218100000`, `20261218110000`, `20261219100000`, filled every 3 hours by the website's `google-reviews-sync` function). Checked 22 Dec 2026: both stage and live already send the keys, but both are `null` (no sync from Google yet), so a live build shows none of it until the client's Google API access is set up. No app migration; the backend files are not copied into `supabase/`.
 - Design preview: with `APP_ENV = 'stage'` in `src/config.ts` the app shows the stage website's 20 sample reviews (client's names and text, 4.9 from 20, the shop's own product photos and one reel video), without a "sample" tag, as the stage site does now. A live build never shows them (`CONFIG.reviewsDemo` is `APP_ENV === 'stage'`). Delete `src/lib/googleReviewsDemo.ts` and `reviewsDemo` once real reviews come.
 
+Also done on 23 Dec 2026 (client's points of 22 Dec):
+- Card price = the price the product page opens on (website ca5d8e6 on stage, 4a00107 on `allboutiqs.com-Main`): the app's cards already did this (`displayPrice`); the Home "Watch & shop" reels now do too. Checked on live: 0 of 1,168 products show a different card price in the app and on the website.
+- Card video like the website's `CardVideo`; Print / Save as PDF; Meta app events (see Code map and Settings).
+
 ## Backend (`supabase/`)
 
 Copied from `allboutiqs.com-Main`, which runs on the live project (`allboutiqs-marketplace-live`). It is shared with the website and the seller/admin areas. Deploy backend changes from **one** branch only (today: `allboutiqs.com-Main`) and copy them here, so the two copies don't drift. Never run `supabase db push` from this branch against live without checking it matches `allboutiqs.com-Main`. This app's own pieces (delete account, push notifications) are applied by hand and not recorded in `schema_migrations`; see `docs/PUSH-NOTIFICATIONS.md`.
@@ -133,6 +155,5 @@ The app uses: `auth-email-otp` (email codes, adding an email), `submit-complaint
 
 ## Not built yet
 
-- Printing / saving the tax invoice, credit note or refund receipt as PDF (the app shows them; the website prints them).
 - The bag's per-boutique shipping estimate (website `CartShippingEstimate`): it shows only when Admin charges customers for delivery, which is off ("Free Delivery on all orders"). Checkout already charges and shows shipping correctly if it is switched on.
-- Different on purpose: the price filter has From / To amount fields instead of the website's slider (a slider needs a new native package); product cards show a Video tag but don't play the video (memory and data on long lists). "Complete the look", AI size finder and virtual try-on are switched off on the website too.
+- Different on purpose: the price filter has From / To amount fields instead of the website's slider (a slider needs a new native package); at most 2 card videos play at once (phones have few video decoders; the website has no limit). "Complete the look", AI size finder and virtual try-on are switched off on the website too.

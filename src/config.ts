@@ -38,4 +38,10 @@ export const CONFIG = {
   // Google reviews only, and nothing until the first sync.
   // reviewsDemo: (APP_ENV as string) === 'stage',
     reviewsDemo: true,
+  // Meta (Facebook) app events for Ads Manager (src/lib/metaEvents.ts), the
+  // app's side of the website's Meta Pixel. Off until the client's Facebook
+  // app ID and client token are in android/app/src/main/res/values/
+  // strings.xml and ios/AllBoutiqs/Info.plist (README, "Meta app events");
+  // then true. Only a live build sends events.
+  metaAppEvents: false as boolean,
 } as const;

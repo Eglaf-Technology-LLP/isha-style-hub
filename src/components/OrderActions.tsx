@@ -48,12 +48,15 @@ import {
   refundDestinationText,
   useOrderRefunds,
 } from '@/lib/orderRefunds';
-import { useCart } from '@/lib/stores';
+import { metaAddToCart } from '@/lib/metaEvents';
+import { type CartItem, useCart } from '@/lib/stores';
+import { refundReceiptHtml } from '@/lib/taxDocsHtml';
 import { toast } from '@/lib/toast';
 import { CONFIG } from '@/config';
 import { useGo } from '@/navigation';
 import { colors, fonts } from '@/theme';
 import { Sheet } from './Listing';
+import { PdfButton } from './PdfButton';
 import { Button, Eyebrow, Sans, Touch } from './ui';
 
 // ---------- where the refund goes ----------
@@ -478,9 +481,10 @@ export function ReorderSheet({
 
   const add = () => {
     if (!chosen.length) return;
+    const added: CartItem[] = [];
     for (const l of chosen) {
       const i = l.item;
-      addItem({
+      const line: CartItem = {
         productId: i.product_id,
         productName: i.product_title,
         productImage: i.image,
@@ -499,8 +503,12 @@ export function ReorderSheet({
           ...(i.size ? [{ name: 'Size', value: i.size }] : []),
           ...(i.color ? [{ name: 'Colour', value: i.color }] : []),
         ],
-      });
+      };
+      addItem(line);
+      added.push(line);
     }
+    // Meta AddToCart, as the website's reorder.
+    metaAddToCart(added);
     tap();
     const plural = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
     const skipped = all.length - chosen.length;
@@ -702,7 +710,8 @@ export function RefundHistory({
   );
 }
 
-// One refund's receipt (website RefundReceiptDialog). The website prints it.
+// One refund's receipt (website RefundReceiptDialog), with the website's
+// "Print / Save as PDF".
 function RefundReceipt({
   refund,
   customerName,
@@ -755,9 +764,10 @@ function RefundReceipt({
               reflect.
             </Sans>
           ) : null}
-          <Sans style={[styles.tiny, styles.receiptRow]}>
-            To print or save as PDF, open My orders on the AllBoutiqs website.
-          </Sans>
+          <PdfButton
+            title={`Refund receipt ${orderNumber(refund.order_id)}`}
+            docs={() => [refundReceiptHtml(refund, customerName)]}
+          />
         </View>
       ) : null}
     </Sheet>

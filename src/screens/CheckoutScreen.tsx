@@ -78,6 +78,7 @@ import {
 } from '@/lib/guestCheckout';
 import { clearPending, readPending } from '@/lib/pendingPayment';
 import { tap } from '@/lib/haptics';
+import { metaInitiateCheckout } from '@/lib/metaEvents';
 import { goodsSplitRows, splitGoods } from '@/lib/orderAmounts';
 import { useReturnWindowHours } from '@/lib/settings';
 import { groupKeyOf } from '@/lib/cartSplit';
@@ -109,6 +110,14 @@ export default function CheckoutScreen() {
     () => (buyNowMode ? buyNowItems : cartItems),
     [buyNowMode, buyNowItems, cartItems],
   );
+  // Meta InitiateCheckout, once per visit to checkout with something to buy
+  // (the bag, or the Buy now piece) - website Checkout.
+  const metaCheckoutSent = useRef(false);
+  useEffect(() => {
+    if (metaCheckoutSent.current || items.length === 0) return;
+    metaCheckoutSent.current = true;
+    metaInitiateCheckout(items);
+  }, [items]);
   const user = useSession(st => st.user);
   // Not signed in: checkout without signing in, where the server takes it
   // (website, client 15 Dec 2026 point 1; src/lib/guestCheckout.ts). The

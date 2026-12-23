@@ -21,6 +21,7 @@ import Video from 'react-native-video';
 import { OCCASIONS, PROMISES } from '@/content/storefront';
 import {
   categoryCover,
+  displayPrice,
   Product,
   useCategories,
   useStoreCards,
@@ -246,7 +247,10 @@ function Reel({
           {product.name}
         </Serif>
         <View style={styles.reelRow}>
-          <Sans style={styles.reelPrice}>{formatINR(product.price)}</Sans>
+          {/* The price the product page opens on, as on its card. */}
+          <Sans style={styles.reelPrice}>
+            {formatINR(displayPrice(product))}
+          </Sans>
           <Text style={styles.shopNow}>Shop now</Text>
         </View>
       </View>

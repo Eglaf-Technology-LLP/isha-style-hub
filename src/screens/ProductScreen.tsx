@@ -74,6 +74,7 @@ import {
 import {
   colorOf,
   defaultVariant,
+  displayPrice,
   productColors,
   productSizes,
   sizeOf,
@@ -88,6 +89,7 @@ import { colourCodes } from '@/lib/colors';
 import { daysUntil } from '@/lib/dates';
 import { discountPercent, formatINR } from '@/lib/format';
 import { success, tap } from '@/lib/haptics';
+import { metaAddToCart, metaViewContent } from '@/lib/metaEvents';
 import { useRecentActions } from '@/lib/recentlyViewed';
 import { CartItem, newLineId, useCart, useWishlist } from '@/lib/stores';
 import {
@@ -128,6 +130,18 @@ export default function ProductScreen() {
     if (product?.id) addRecent(product.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
+  // Meta ViewContent, once per product opened (website ProductDetail), at
+  // the price the page opens on.
+  const viewSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!product || viewSent.current === product.id) return;
+    viewSent.current = product.id;
+    metaViewContent({
+      id: product.id,
+      name: product.name,
+      price: displayPrice(product),
+    });
+  }, [product]);
   // "More from <boutique>" and "You may also like", picked by the database
   // (storefront_related) - not from the whole catalogue.
   const { data: related } = useRelatedProducts(id);
@@ -613,6 +627,8 @@ export default function ProductScreen() {
       .reduce((s, i) => s + i.quantity, 0);
     const lines = groupLines(item, total, splitOptions);
     replaceCartItems(replaceGroupLines(bag, key, lines));
+    // Meta AddToCart: the pieces chosen now (website addSelectedToCart).
+    metaAddToCart(groupLines(item, item.quantity, splitOptions));
     const madeAfter = lines.find(l => l.soldOutTerms)?.quantity ?? 0;
     const addedNow = total - inBag;
     // More made to order than the page said: the bag already holds the

@@ -18,6 +18,7 @@ import {
   handOverGuestOrder,
   useGuestPlaced,
 } from '@/lib/guestCheckout';
+import { metaPurchase } from '@/lib/metaEvents';
 import { goodsSplitRows, useGoodsSplitter } from '@/lib/orderAmounts';
 import { loadPlacedOrder, Order, orderNumber, useMyOrders } from '@/lib/orders';
 import { paymentModeLine } from '@/lib/paymentMode';
@@ -61,6 +62,16 @@ export default function OrderPlacedScreen() {
   const a = o?.shipping_address ?? {};
   const place = [a.city, a.state].filter(Boolean).join(', ');
   const split = o ? splitGoods(o.items, o) : null;
+  // Meta Purchase, once per order (website OrderPlacedSummary).
+  useEffect(() => {
+    if (o)
+      metaPurchase({
+        id: o.id,
+        total: Number(o.total),
+        created_at: o.created_at,
+        items: o.items,
+      });
+  }, [o]);
 
   return (
     <View style={styles.flex}>

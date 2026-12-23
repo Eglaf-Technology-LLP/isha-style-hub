@@ -6,6 +6,8 @@ buildscript {
         targetSdkVersion = 36
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.2.0"
+        // react-native-fbsdk-next asks for "18.+"; fixed so every build is the same.
+        facebookSdkVersion = "18.3.0"
     }
     repositories {
         google()

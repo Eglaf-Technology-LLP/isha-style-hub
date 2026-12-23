@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">AllBoutiqs</string>
+    <!-- Meta (Facebook) app events: the client's Facebook app
+         (developers.facebook.com > the app > Settings > Basic: App ID;
+         Settings > Advanced > Security: Client token). README, "Meta app
+         events". Empty = off. -->
+    <string name="facebook_app_id" translatable="false"></string>
+    <string name="facebook_client_token" translatable="false"></string>
 </resources>

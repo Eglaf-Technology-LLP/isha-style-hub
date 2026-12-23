@@ -1,8 +1,9 @@
 import { Image } from 'react-native';
 import { useGo } from '@/navigation';
 import { Heart, Play, Star } from 'lucide-react-native';
-import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useRef, useState } from 'react';
+import { type HostInstance, StyleSheet, Text, View } from 'react-native';
+import Video from 'react-native-video';
 import {
   canBeOrdered,
   displayPrice,
@@ -10,6 +11,7 @@ import {
   Product,
   useRatings,
 } from '@/lib/catalog';
+import { useOnScreen, useVideoTurn } from '@/lib/cardVideo';
 import { discountPercent, formatINR } from '@/lib/format';
 import { shopperVideo } from '@/lib/productMedia';
 import { useWishlist } from '@/lib/stores';
@@ -38,10 +40,12 @@ export const ProductCard = memo(function ProductCard({
   // "Out of Stock" as on the website (client corrections Part 8, 2).
   const soldOut = !canBeOrdered(product);
   const rating = useRatings().data?.get(product.id);
-  // A piece with an approved video says so (website ProductCard). The card
-  // keeps its photo: a playing video per card would cost phones memory and
-  // data on a long list.
-  const hasVideo = !!shopperVideo(product);
+  // A piece with an approved video (website ProductCard): one the boutique
+  // put first ("Show video first") plays on the card itself; any other
+  // says "Video" on the photo.
+  const video = shopperVideo(product);
+  const leadVideo = video?.position === 0 ? video.url : null;
+  const hasVideo = !!video && !leadVideo;
 
   return (
     <Touch
@@ -59,6 +63,7 @@ export const ProductCard = memo(function ProductCard({
         ) : (
           <Placeholder label={product.name.charAt(0)} />
         )}
+        {leadVideo ? <CardVideo uri={leadVideo} /> : null}
         {soldOut ? (
           <Text style={[styles.tag, { color: colors.mutedForeground }]}>
             Out of Stock
@@ -128,6 +133,39 @@ export const ProductCard = memo(function ProductCard({
     </Touch>
   );
 });
+
+// The lead video over the card's photo (website CardVideo): muted, looping,
+// filling the frame, while at least 40% of the card is on screen. Mounted
+// only while it plays, so a card off screen holds no player; the photo
+// underneath shows until the first frame, and stays if the video fails.
+function CardVideo({ uri }: { uri: string }) {
+  const frame = useRef<HostInstance>(null);
+  const onScreen = useOnScreen(frame, 0.4);
+  const play = useVideoTurn(onScreen);
+  const [failed, setFailed] = useState(false);
+  return (
+    <View
+      ref={frame}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      collapsable={false}
+    >
+      {play && !failed ? (
+        <Video
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          muted
+          repeat
+          disableFocus
+          playInBackground={false}
+          shutterColor="transparent"
+          onError={() => setFailed(true)}
+        />
+      ) : null}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   bottomTags: {

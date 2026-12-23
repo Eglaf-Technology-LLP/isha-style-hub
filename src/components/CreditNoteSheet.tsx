@@ -8,8 +8,22 @@ import { formatMoney } from '@/lib/format';
 import { invoiceLineDescription } from '@/lib/invoiceLine';
 import { amountInWords, orderNumber } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
+import {
+  billingLines,
+  CREDIT_NOTE_REASON,
+  type CreditNote,
+  type PlatformCreditNote,
+  type PlatformInvoice,
+  platformLines,
+} from '@/lib/taxDocs';
+import {
+  creditNoteHtml,
+  platformCreditNoteHtml,
+  platformInvoiceHtml,
+} from '@/lib/taxDocsHtml';
 import { colors, fonts } from '@/theme';
 import { Sheet } from './Listing';
+import { PdfButton } from './PdfButton';
 import { Eyebrow, Sans, Serif, Touch } from './ui';
 
 // The boutique's GST credit note(s) on one part of an order - the website's
@@ -22,49 +36,6 @@ import { Eyebrow, Sans, Serif, Touch } from './ui';
 // invoice when the part is cancelled (website 5a4e286), and beside them
 // AllBoutiqs' invoice for the customer's 5% cancellation fee, when one was
 // kept (website 964895b, 14 Dec 2026).
-
-interface CreditNoteLine {
-  line_no: number;
-  description: string;
-  hsn_code: string | null;
-  quantity: number;
-  taxable_value: number;
-  gst_rate: number;
-  cgst_amount: number;
-  sgst_amount: number;
-  igst_amount: number;
-  total: number;
-}
-
-interface CreditNote {
-  id: string;
-  credit_note_number: string;
-  issued_at: string;
-  reason: string | null;
-  order_id: string;
-  invoice_number: string | null;
-  invoice_date: string | null;
-  seller_name: string;
-  seller_legal_name: string | null;
-  seller_gstin: string | null;
-  seller_state_code: string | null;
-  billing_name: string | null;
-  billing_state: string | null;
-  place_of_supply_code: string | null;
-  supply_type: 'intra_state' | 'inter_state' | null;
-  taxable_value: number;
-  cgst_amount: number;
-  sgst_amount: number;
-  igst_amount: number;
-  total: number;
-  credit_note_lines: CreditNoteLine[];
-}
-
-const REASON_LABEL: Record<string, string> = {
-  cancelled: 'Order cancelled',
-  return: 'Goods returned',
-  undelivered: 'Not delivered',
-};
 
 // ₹1,00,000.00 on every phone (Hermes' toLocaleString varies; website 9648e74).
 const money = formatMoney;
@@ -85,50 +56,6 @@ export function useCreditNotes(vendorOrderId: string, enabled = true) {
       return (data ?? []) as unknown as CreditNote[];
     },
   });
-}
-
-type BillingAddress = {
-  address_line1?: string;
-  address_line2?: string;
-  city?: string;
-  state?: string;
-  pincode?: string;
-} | null;
-
-// AllBoutiqs' own tax invoice to the customer (platform_invoices; website
-// PlatformInvoiceView): for the Cash on Delivery fee (3% + GST) and any
-// shipping charge that isn't the boutique's, issued with the boutique's
-// goods invoice (generate-invoice's platform_invoice, migration
-// 20261110150000); or for a customer's cancellation fee, a row with
-// order_cancellation_id (migration 20261214140000). Amounts include GST.
-export interface PlatformInvoice {
-  invoice_number: string;
-  issued_at: string;
-  billing_name: string | null;
-  billing_address: BillingAddress;
-  billing_state: string | null;
-  place_of_supply_code: string | null;
-  supply_type: 'intra_state' | 'inter_state';
-  sac_code: string;
-  gst_rate: number;
-  shipping_amount?: number | null;
-  cod_amount?: number | null;
-  cancellation_fee_amount?: number | null;
-  taxable_value: number;
-  cgst_amount: number;
-  sgst_amount: number;
-  igst_amount: number;
-  total: number;
-}
-
-// AllBoutiqs' credit note on that invoice when the order part is cancelled:
-// the COD fee was never collected, or the shipping charge went back with
-// the refund (platform_credit_notes, migration 20261208200000).
-interface PlatformCreditNote extends PlatformInvoice {
-  id: string;
-  credit_note_number: string;
-  invoice_date: string;
-  order_id: string;
 }
 
 export function usePlatformCreditNotes(vendorOrderId: string, enabled = true) {
@@ -193,9 +120,10 @@ export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
             {feeInvoices.map(f => (
               <PlatformInvoiceView key={f.invoice_number} invoice={f} />
             ))}
-            <Sans style={styles.foot}>
-              To print or save as PDF, open My orders on the AllBoutiqs website.
-            </Sans>
+            <PdfButton
+              title={`Fee invoice ${feeInvoices[0].invoice_number}`}
+              docs={() => feeInvoices.map(platformInvoiceHtml)}
+            />
           </Sheet>
         </>
       ) : null}
@@ -217,9 +145,17 @@ export function CreditNoteLink({ vendorOrderId }: { vendorOrderId: string }) {
         {platformNotes.map(n => (
           <PlatformCreditNoteView key={n.id} note={n} />
         ))}
-        <Sans style={styles.foot}>
-          To print or save as PDF, open My orders on the AllBoutiqs website.
-        </Sans>
+        {notes.length || platformNotes.length ? (
+          <PdfButton
+            title={`Credit note ${
+              (notes[0] ?? platformNotes[0]).credit_note_number
+            }`}
+            docs={() => [
+              ...notes.map(creditNoteHtml),
+              ...platformNotes.map(platformCreditNoteHtml),
+            ]}
+          />
+        ) : null}
       </Sheet>
     </>
   );
@@ -256,7 +192,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
         {note.reason ? (
           <Row
             label="Reason"
-            value={REASON_LABEL[note.reason] ?? note.reason}
+            value={CREDIT_NOTE_REASON[note.reason] ?? note.reason}
           />
         ) : null}
       </View>
@@ -358,35 +294,8 @@ function CreditNoteView({ note }: { note: CreditNote }) {
 }
 
 // The website's PlatformInvoiceView: AllBoutiqs as the supplier, the
-// customer billed, a line per charge with the SAC, the GST split.
-const billingLines = (a: BillingAddress) =>
-  a
-    ? ([
-        a.address_line1,
-        a.address_line2,
-        [a.city, a.state, a.pincode].filter(Boolean).join(', '),
-      ].filter(Boolean) as string[])
-    : [];
-
-const platformLines = (
-  x: PlatformInvoice,
-  withFee: boolean,
-): [string, number][] =>
-  (
-    [
-      ['Shipping charges', Number(x.shipping_amount ?? 0)],
-      ['Cash on Delivery fee', Number(x.cod_amount ?? 0)],
-      ...(withFee
-        ? ([
-            [
-              'Cancellation fee - order cancelled by you, refunded to your original payment',
-              Number(x.cancellation_fee_amount ?? 0),
-            ],
-          ] as [string, number][])
-        : []),
-    ] as [string, number][]
-  ).filter(([, amount]) => amount > 0);
-
+// customer billed, a line per charge with the SAC, the GST split
+// (billingLines, platformLines: src/lib/taxDocs.ts).
 function PlatformParties({
   doc,
   billTo,
@@ -605,10 +514,4 @@ const styles = StyleSheet.create({
     color: colors.foreground,
   },
   footText: { fontSize: 12, lineHeight: 17, color: colors.mutedForeground },
-  foot: {
-    fontSize: 12,
-    color: colors.mutedForeground,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
 });

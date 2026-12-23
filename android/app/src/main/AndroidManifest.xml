@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Android 13+: asked in the app after sign-in (src/components/PushPrompt.tsx). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- react-native-blob-util asks for these for its downloads; the app
+         uses it only to keep a PDF in Downloads (src/lib/pdf.ts), which
+         needs none of them (MediaStore, Android 10 and later). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" tools:node="remove" />
 
     <application
       android:name=".MainApplication"
@@ -20,6 +26,24 @@
       <meta-data
         android:name="com.google.firebase.messaging.default_notification_icon"
         android:resource="@drawable/ic_notification" />
+      <!-- Meta (Facebook) app events (src/lib/metaEvents.ts): the client's
+           Facebook app ID and client token, from res/values/strings.xml
+           (README, "Meta app events"). Empty, the SDK stays off. It doesn't
+           start by itself: the app starts it, on a live build with
+           CONFIG.metaAppEvents on. -->
+      <meta-data
+        android:name="com.facebook.sdk.ApplicationId"
+        android:value="@string/facebook_app_id" />
+      <meta-data
+        android:name="com.facebook.sdk.ClientToken"
+        android:value="@string/facebook_client_token" />
+      <meta-data
+        android:name="com.facebook.sdk.AutoInitEnabled"
+        android:value="false" />
+      <!-- blob-util's background downloads, which the app doesn't use. -->
+      <receiver
+        android:name="com.ReactNativeBlobUtil.ReactNativeBlobUtilBackgroundReceiver"
+        tools:node="remove" />
       <!-- A push while the app is open shows the same banner as in the
            background: PushMessagingService.kt (it extends React Native
            Firebase's messaging service, which it replaces here). -->

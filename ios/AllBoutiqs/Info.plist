@@ -35,6 +35,18 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Meta (Facebook) app events (src/lib/metaEvents.ts): the client's
+	     Facebook app ID and client token (README, "Meta app events").
+	     Empty = off. The SDK doesn't start by itself: the app starts it, on
+	     a live build with CONFIG.metaAppEvents on. -->
+	<key>FacebookAppID</key>
+	<string></string>
+	<key>FacebookAutoInitEnabled</key>
+	<false/>
+	<key>FacebookClientToken</key>
+	<string></string>
+	<key>FacebookDisplayName</key>
+	<string>AllBoutiqs</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tez</string>
@@ -58,6 +70,18 @@
 	<string>Choose photos of an item you're returning or exchanging, or for a review, and the unboxing video and photos when you report a problem with an order.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
+	<!-- Meta's ad networks, for install attribution on iOS 14 and later. -->
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>v9wttpbfk9.skadnetwork</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>n38lu8286q.skadnetwork</string>
+		</dict>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Jost-Medium.ttf</string>
