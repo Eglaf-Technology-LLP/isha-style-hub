@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "@/hooks/useDebounce";
-import { toStoreProducts } from "@/hooks/useStorefront";
+import { openingPrice, toStoreProducts } from "@/hooks/useStorefront";
 
 export interface SearchResult {
   id: string;
@@ -83,7 +83,8 @@ export function useGlobalSearch() {
           name: p.name,
           type: "product" as const,
           image: p.images[0],
-          price: p.price,
+          // The price the product page opens on, as on the cards.
+          price: openingPrice(p),
         }));
 
         const categoryResults: SearchResult[] = (categories || []).map(c => ({

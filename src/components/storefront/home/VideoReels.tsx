@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useStoreHome, useVisitOrder } from "@/hooks/useStorefront";
+import { openingPrice, useStoreHome, useVisitOrder } from "@/hooks/useStorefront";
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
 import { formatINR } from "@/lib/format";
@@ -48,7 +48,7 @@ export function VideoReels() {
                   <p className="eyebrow text-ivory/70">{p.vendor?.name}</p>
                   <p className="mt-1 line-clamp-1 font-serif text-lg">{p.name}</p>
                   <div className="mt-2 flex items-center justify-between">
-                    <span className="text-sm">{formatINR(p.price)}</span>
+                    <span className="text-sm">{formatINR(openingPrice(p))}</span>
                     <span className="text-[11px] uppercase tracking-[0.2em] text-gold">Shop now</span>
                   </div>
                 </div>

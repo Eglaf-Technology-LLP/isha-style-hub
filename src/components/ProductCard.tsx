@@ -12,7 +12,16 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { CompareButton } from "@/components/ProductComparison";
 import { SmartImage } from "@/components/storefront/SmartImage";
 import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
-import { canBeOrdered, colorOf, inStock, isNewArrival, productColors, sizeOf, type StoreProduct } from "@/hooks/useStorefront";
+import {
+  canBeOrdered,
+  colorOf,
+  inStock,
+  isNewArrival,
+  openingPrice,
+  productColors,
+  sizeOf,
+  type StoreProduct,
+} from "@/hooks/useStorefront";
 import { discountPercent, formatINR } from "@/lib/format";
 import { colourCodes, isMulticolour, swatchColor } from "@/lib/colors";
 import { cn } from "@/lib/utils";
@@ -32,7 +41,10 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
   const setBagOpen = useUiStore((s) => s.setBagOpen);
 
   const [first, second] = product.images;
-  const off = discountPercent(product.price, product.compare_at_price);
+  // The price the product page opens on (its first variant in stock), so the
+  // card and the page never show two different prices.
+  const price = openingPrice(product);
+  const off = discountPercent(price, product.compare_at_price);
   // Made to order counts as available (no "Out of Stock" on the card).
   const available = canBeOrdered(product);
   // Quick add only for what ships from stock or a Made to Order listing - a
@@ -229,7 +241,7 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
               product={{
                 id: product.id,
                 name: product.name,
-                price: product.price,
+                price,
                 compare_at_price: product.compare_at_price || null,
                 images: product.images,
                 description: product.description || null,
@@ -247,7 +259,7 @@ export function ProductCard({ product, priority = false, viewOnly = false }: Pro
           {product.name}
         </h3>
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-[15px] font-medium text-foreground">{formatINR(product.price)}</span>
+          <span className="text-[15px] font-medium text-foreground">{formatINR(price)}</span>
           {off && (
             <>
               <span className="text-xs text-muted-foreground line-through">{formatINR(product.compare_at_price)}</span>
