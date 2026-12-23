@@ -22,3 +22,10 @@
 -keepclassmembers class * {
   @android.webkit.JavascriptInterface <methods>;
 }
+
+# react-native-html-to-pdf (Print / Save as PDF) counts the pages with
+# PdfBox-Android, which can read JPEG 2000 pictures through an optional
+# library (com.gemalto.jp2) that isn't included. Our own PDFs (invoices,
+# credit notes) never have one, so R8 may leave it out (its
+# missing_rules.txt). PdfBox's own keep rules come with its AAR.
+-dontwarn com.gemalto.jp2.**
