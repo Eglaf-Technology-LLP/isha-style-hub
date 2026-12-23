@@ -551,18 +551,50 @@ export async function applyProductUpdate(
 export const ADMIN_PRODUCTS_KEY = ["admin-products"];
 const ADMIN_PRODUCTS_STALE_MS = 10 * 60_000;
 
-async function fetchAdminProducts(): Promise<Product[]> {
-  const { data, error } = await supabase
-    .from("products")
-    .select("*, product_variants(*), vendor:vendors(name)")
-    .order("created_at", { ascending: false });
+// Supabase's API sends at most 1,000 rows a request (the project's
+// max_rows), so one plain select stopped the admin's product list at 1,000
+// of 1,603 products and left whole boutiques out (client, 22 Dec 2026). This
+// asks page after page, moving on by what each page brought, until a page
+// comes back empty - so it still gets everything if that limit changes. The
+// query needs a unique order (end it with id), or rows could slip between
+// pages; a row seen twice (one added while paging) is kept once.
+const PAGE_ROWS = 1000;
 
-  if (error) {
+async function fetchEveryRow<T extends { id: string }>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  for (let from = 0; ; ) {
+    const { data, error } = await page(from, from + PAGE_ROWS - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) return rows;
+    for (const row of data) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+    from += data.length;
+  }
+}
+
+async function fetchAdminProducts(): Promise<Product[]> {
+  let data;
+  try {
+    data = await fetchEveryRow((from, to) =>
+      supabase
+        .from("products")
+        .select("*, product_variants(*), vendor:vendors(name)")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+  } catch (error) {
     console.error("Error fetching products:", error);
     throw error;
   }
 
-  return (data || []).map((p) => ({
+  return data.map((p) => ({
     ...p,
     images: (p.images as string[]) || [],
     variants: (p.product_variants || []).map(mapDbVariant),
@@ -618,14 +650,16 @@ export function useProductPickList() {
   const { data = [] } = useQuery({
     queryKey: PRODUCT_PICK_LIST_KEY,
     staleTime: ADMIN_PRODUCTS_STALE_MS,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, price")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
+    // Every product, not the first 1,000 (see fetchEveryRow).
+    queryFn: () =>
+      fetchEveryRow((from, to) =>
+        supabase
+          .from("products")
+          .select("id, name, price")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
   });
   return data;
 }
