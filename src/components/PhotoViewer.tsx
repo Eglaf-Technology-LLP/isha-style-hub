@@ -1,7 +1,8 @@
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   FlatList,
+  Image,
   Modal,
   StyleSheet,
   Text,
@@ -24,7 +25,9 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Video from 'react-native-video';
 import { scheduleOnRN } from 'react-native-worklets';
+import { mediaItems, type VideoSlot } from '@/lib/productMedia';
 import { colors, fonts } from '@/theme';
 import { Touch } from './ui';
 
@@ -158,27 +161,48 @@ export function PagePhoto({
 // glides on and stops at its own edge, never in empty space), and swipe to
 // the next photo when not zoomed in. The whole photo on the cream
 // background, no black bars.
+//
+// With a video (the product page), it sits among the photos where the
+// boutique placed it, as in the website's full-screen view: swipe from the
+// video to the photos and back (client, 23 Dec 2026). It plays with sound
+// and its own controls while it is the one on screen, on dark.
+// start: the index among photos and video together. onClose gets the one
+// on screen, so the page's gallery can show it too.
 export function PhotoViewer({
   images,
+  video = null,
   start,
   visible,
   onClose,
 }: {
   images: string[];
+  video?: VideoSlot | null;
   start: number;
   visible: boolean;
-  onClose: () => void;
+  onClose: (index: number) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(start);
   const [zoomed, setZoomed] = useState(false);
+  const videoUrl = video?.url;
+  const videoAt = video?.position;
+  const items = useMemo(
+    () =>
+      mediaItems(
+        images,
+        videoUrl ? { url: videoUrl, position: videoAt ?? null } : null,
+      ),
+    [images, videoUrl, videoAt],
+  );
+  const onVideo = items[index]?.kind === 'video';
+  const close = () => onClose(index);
 
   return (
     <Modal
       visible={visible}
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={close}
       statusBarTranslucent
       navigationBarTranslucent
     >
@@ -186,8 +210,9 @@ export function PhotoViewer({
           root view inside it. */}
       <GestureHandlerRootView style={styles.root}>
         <FlatList
-          data={images}
-          keyExtractor={(u, i) => `${i}-${u}`}
+          data={items}
+          keyExtractor={(m, i) => `${i}-${m.kind}-${m.src}`}
+          extraData={index}
           horizontal
           pagingEnabled
           scrollEnabled={!zoomed}
@@ -201,36 +226,104 @@ export function PhotoViewer({
           onMomentumScrollEnd={e =>
             setIndex(Math.round(e.nativeEvent.contentOffset.x / width))
           }
-          renderItem={({ item }) => (
-            <ZoomableImage
-              uri={item}
-              width={width}
-              height={height}
-              onZoomChange={setZoomed}
-            />
-          )}
+          renderItem={({ item, index: at }) =>
+            item.kind === 'video' ? (
+              <ViewerVideo
+                uri={item.src}
+                poster={images[0]}
+                width={width}
+                height={height}
+                active={at === index}
+              />
+            ) : (
+              <ZoomableImage
+                uri={item.src}
+                width={width}
+                height={height}
+                onZoomChange={setZoomed}
+              />
+            )
+          }
         />
         <View style={[styles.top, { top: insets.top + 8 }]}>
-          <Text style={styles.counter} numberOfLines={1}>
-            {index + 1} / {images.length}
-            <Text style={styles.hint}>
-              {'   '}
-              {zoomed
-                ? 'Drag to move · double-tap to zoom out'
-                : 'Pinch or double-tap to zoom'}
-            </Text>
+          <Text
+            style={[styles.counter, onVideo && { color: colors.ivory }]}
+            numberOfLines={1}
+          >
+            {index + 1} / {items.length}
+            {onVideo ? null : (
+              <Text style={styles.hint}>
+                {'   '}
+                {zoomed
+                  ? 'Drag to move · double-tap to zoom out'
+                  : 'Pinch or double-tap to zoom'}
+              </Text>
+            )}
           </Text>
           <Touch
             hitSlop={12}
-            onPress={onClose}
+            onPress={close}
             style={styles.close}
-            accessibilityLabel="Close photos"
+            accessibilityLabel="Close"
           >
             <X size={22} color={colors.foreground} />
           </Touch>
         </View>
       </GestureHandlerRootView>
     </Modal>
+  );
+}
+
+// The video's page in the full-screen view: the whole video with sound and
+// the player's controls, mounted only while it is the page on screen (it
+// starts again when swiped back to, as on the website). While a swipe
+// brings it in, its poster shows. Clear of the status bar and the phone's
+// navigation bar, so the controls stay reachable.
+function ViewerVideo({
+  uri,
+  poster,
+  width,
+  height,
+  active,
+}: {
+  uri: string;
+  poster?: string;
+  width: number;
+  height: number;
+  active: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.videoPage,
+        {
+          width,
+          height,
+          paddingTop: insets.top + 56,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
+      <View style={styles.videoBox}>
+        {active ? (
+          <Video
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="contain"
+            controls
+            repeat
+            playInBackground={false}
+          />
+        ) : poster ? (
+          <Image
+            source={{ uri: poster }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="contain"
+          />
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -382,6 +475,8 @@ function ZoomableImage({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.ivory },
+  videoPage: { backgroundColor: colors.ink },
+  videoBox: { flex: 1 },
   top: {
     position: 'absolute',
     left: 16,

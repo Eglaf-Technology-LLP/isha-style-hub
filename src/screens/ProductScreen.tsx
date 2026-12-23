@@ -38,11 +38,7 @@ import { GoogleRatingBadge, GoogleReviews } from '@/components/GoogleReviews';
 import { GrievanceOfficerNote } from '@/components/GrievanceOfficerNote';
 import { Chip, Sheet } from '@/components/Listing';
 import { PagePhoto, PhotoViewer } from '@/components/PhotoViewer';
-import {
-  GalleryVideo,
-  VideoFrame,
-  VideoViewer,
-} from '@/components/ProductVideo';
+import { GalleryVideo, VideoFrame } from '@/components/ProductVideo';
 import { RecentlyViewedRail } from '@/components/HomeSections';
 import { ProductRail } from '@/components/ProductLists';
 import {
@@ -57,7 +53,7 @@ import {
 import { CONFIG } from '@/config';
 import { LEGAL_PATHS } from '@/content/legal';
 import { useVendorInfo, vendorAddressLine } from '@/lib/productExtras';
-import { mediaItems, shopperVideo } from '@/lib/productMedia';
+import { mediaItems, shopperVideo, type MediaItem } from '@/lib/productMedia';
 import {
   returnWindowAdjective,
   returnWindowSpan,
@@ -166,10 +162,10 @@ export default function ProductScreen() {
   // Add to bag without a size: the size picker opens from the bottom (Myntra-style).
   const [chooser, setChooser] = useState(false);
   const [chooserFor, setChooserFor] = useState<'bag' | 'buy'>('bag');
-  // Full-screen photos, opened at the tapped one.
+  // Full screen, opened at the tapped photo or the video (an index among
+  // the photos and the video together, as in the gallery).
   const [viewer, setViewer] = useState<number | null>(null);
-  // The product video full screen.
-  const [watching, setWatching] = useState(false);
+  const gallery = useRef<FlatList<MediaItem>>(null);
   const focused = useIsFocused();
   // How many of the chosen piece (website ProductDetail's - / + stepper).
   const [quantity, setQuantity] = useState(1);
@@ -681,6 +677,7 @@ export default function ProductScreen() {
             <FlatList
               // Another colour's photos start from the first one again.
               key={galleryKey}
+              ref={gallery}
               data={media}
               keyExtractor={(m, i) => `${i}-${m.kind}-${m.src}`}
               horizontal
@@ -700,9 +697,9 @@ export default function ProductScreen() {
                     poster={images[0]}
                     width={width}
                     height={photoHeight}
-                    playing={focused && !watching && photo === index}
+                    playing={focused && viewer === null && photo === index}
                     label={product.name}
-                    onOpen={() => setWatching(true)}
+                    onOpen={() => setViewer(index)}
                   />
                 ) : (
                   <PagePhoto
@@ -710,7 +707,7 @@ export default function ProductScreen() {
                     width={width}
                     height={photoHeight}
                     label={`${product.name}, photo ${item.imageIndex + 1}`}
-                    onOpen={() => setViewer(item.imageIndex)}
+                    onOpen={() => setViewer(index)}
                     onPinchChange={setPinching}
                   />
                 )
@@ -725,9 +722,9 @@ export default function ProductScreen() {
             <VideoFrame
               uri={video.url}
               poster={images[0]}
-              playing={focused && !watching && viewer === null}
+              playing={focused && viewer === null}
               label={product.name}
-              onOpen={() => setWatching(true)}
+              onOpen={() => setViewer(videoIndex)}
             />
           ) : null}
           {media.length > 1 ? (
@@ -1265,19 +1262,21 @@ export default function ProductScreen() {
           <Button label="Buy now" style={styles.flexBtn} onPress={buyNow} />
         ) : null}
       </View>
-      {video ? (
-        <VideoViewer
-          uri={video.url}
-          visible={watching}
-          onClose={() => setWatching(false)}
-        />
-      ) : null}
       {viewer !== null ? (
         <PhotoViewer
           images={images}
+          video={video}
           start={viewer}
           visible
-          onClose={() => setViewer(null)}
+          onClose={at => {
+            // The gallery shows what was on screen last, as on the website.
+            setViewer(null);
+            setPhotoAt({ gallery: galleryKey, index: at });
+            gallery.current?.scrollToOffset({
+              offset: at * width,
+              animated: false,
+            });
+          }}
         />
       ) : null}
       <Sheet
