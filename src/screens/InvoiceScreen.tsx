@@ -87,7 +87,10 @@ export default function InvoiceScreen() {
 
   return (
     <View style={styles.flex}>
-      <AppHeader back title="Tax invoice" />
+      {/* No header title: "Tax invoice" up here and "Tax Invoice" on the
+          invoice read as the title twice (client, 25 Dec 2026). The bar
+          shows the AllBoutiqs logo instead, as on the product page. */}
+      <AppHeader back />
       {error ? <Sans style={styles.error}>{error}</Sans> : null}
       {!invoice && !error ? (
         <ActivityIndicator color={colors.primary} style={styles.spinner} />
