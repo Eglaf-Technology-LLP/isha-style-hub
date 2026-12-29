@@ -6,19 +6,16 @@ import { corsHeaders, errorMessage, getCaller, jsonResponse, serviceClient } fro
 // A shopper who isn't signed in places the order from a temporary anonymous
 // session (see supabase/migrations/20261216100000_guest_checkout.sql). Once
 // it is placed, this moves it into their real account - the one with that
-// email first, else that mobile number, else a new account made with both
-// (email first since 17 Dec 2026: guest_checkout_account) -
+// mobile number, else a new account made with it. Never by email (client,
+// 29 Dec 2026, point 6: guest_checkout_account) -
 // without signing them in. They open it later in My Orders with an OTP.
 //
 // {action: "attach", orderId} - from the checkout page, with the guest
 //   session's own token, right after the order is placed. Answers {ok, via}:
-//   which of the details typed at checkout the account has - "email",
-//   "mobile" or "both" (a new account has both) - so the order-placed page
-//   says what to sign in with (user, 17 Dec 2026: show the account it went
-//   to, mobile or email). Only the typed email / mobile number is shown,
-//   never the account's other details. This does tell the guest whether
-//   that email or mobile number already had an account; the user accepted
-//   that.
+//   "mobile" once the order is in the account with the typed mobile number,
+//   so the order-placed page says to sign in with it. Never the account's
+//   other details. (The website and app also know "email" and "both", from
+//   before 29 Dec 2026.)
 // {action: "sweep"} - cron (service role), every 10 minutes: placed guest
 //   orders the page never handed over (closed early, or paid later through
 //   the Razorpay webhook).
@@ -38,7 +35,6 @@ type Order = {
 
 const COLUMNS =
   "id, user_id, customer_name, customer_email, customer_phone, payment_method, payment_status, order_status, guest_checkout, guest_attached_at";
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The sweep leaves an order alone this long: the page is still handing it over.
 const SWEEP_AFTER_MINUTES = 2;
 
@@ -50,11 +46,6 @@ const isPlaced = (o: Order) =>
 function indianMobile(raw: string | null): string | null {
   const ten = String(raw ?? "").replace(/\D/g, "").slice(-10);
   return /^[6-9]\d{9}$/.test(ten) ? `+91${ten}` : null;
-}
-
-function normalEmail(raw: string | null): string | null {
-  const email = String(raw ?? "").trim().toLowerCase();
-  return email.length <= 254 && EMAIL_RE.test(email) ? email : null;
 }
 
 function randomPassword(): string {
@@ -72,51 +63,46 @@ function isServiceRoleCall(req: Request): boolean {
   }
 }
 
-async function accountFor(supabase: SupabaseClient, phone: string | null, email: string | null): Promise<string | null> {
-  const { data, error } = await supabase.rpc("guest_checkout_account", { _phone: phone, _email: email });
+async function accountFor(supabase: SupabaseClient, phone: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc("guest_checkout_account", { _phone: phone, _email: null });
   if (error) throw error;
   return (data as string | null) ?? null;
 }
 
-type Via = "email" | "mobile" | "both";
+type Via = "mobile";
 
-// Which of the details typed at checkout the account has, or null.
+// "mobile" when the account has the mobile number typed at checkout, or null.
 async function viaFor(supabase: SupabaseClient, userId: string, order: Order): Promise<Via | null> {
   const { data, error } = await supabase.auth.admin.getUserById(userId);
   if (error || !data.user) return null;
-  const email = normalEmail(order.customer_email);
   const phone = indianMobile(order.customer_phone);
   // auth.users keeps mobile numbers as digits without "+" (919876543210).
-  const byEmail = !!email && (data.user.email ?? "").toLowerCase() === email;
-  const byMobile = !!phone && (data.user.phone ?? "").replace(/\D/g, "") === phone.replace(/\D/g, "");
-  return byEmail && byMobile ? "both" : byEmail ? "email" : byMobile ? "mobile" : null;
+  return !!phone && (data.user.phone ?? "").replace(/\D/g, "") === phone.replace(/\D/g, "") ? "mobile" : null;
 }
 
 async function attach(supabase: SupabaseClient, order: Order): Promise<string> {
   if (order.guest_attached_at) return "already";
   const phone = indianMobile(order.customer_phone);
-  const email = normalEmail(order.customer_email);
-  if (!phone && !email) return "skipped";
+  if (!phone) return "skipped";
 
-  let userId = await accountFor(supabase, phone, email);
+  let userId = await accountFor(supabase, phone);
   let isNew = false;
   if (!userId) {
-    // Neither the email nor the mobile number has an account: one is made
-    // with both, ready for an OTP sign-in on either. A random password
+    // The mobile number has no account: one is made with it, ready for an
+    // OTP sign-in. The typed email is left off: it was never verified, and it
+    // may already be another account's. A random password
     // nobody knows, as for every account made by a code
     // (auth-email-otp); they can set their own in My Account.
     const name = order.customer_name?.trim();
     const { data, error } = await supabase.auth.admin.createUser({
-      phone: phone ?? undefined,
-      email: email ?? undefined,
-      phone_confirm: !!phone,
-      email_confirm: !!email,
+      phone,
+      phone_confirm: true,
       password: randomPassword(),
       user_metadata: { ...(name ? { full_name: name } : {}), made_at_checkout: true },
     });
     if (error || !data.user) {
       // Made at the same moment by another request (a second tab, the sweep).
-      userId = await accountFor(supabase, phone, email);
+      userId = await accountFor(supabase, phone);
       if (!userId) throw error ?? new Error("Could not make the account");
     } else {
       userId = data.user.id;

@@ -1,16 +1,15 @@
 import { Link } from "react-router-dom";
 import { LEGAL_PATHS } from "@/lib/legal";
-import { CANCELLATION_FEE_PCT, CUSTOMER_CANCEL_WINDOW_HOURS } from "@/lib/orderCancel";
+import { CUSTOMER_CANCEL_WINDOW_HOURS } from "@/lib/orderCancel";
 import { UNBOXING_RULE } from "@/lib/unboxing";
 import { cn } from "@/lib/utils";
 
 // Above the Pay / Place order button (client corrections Part 2, A23.1): what
-// the customer agrees to, with links, and the cancellation rule - full
-// refund to the wallet, 5% cancellation fee (GST included) back to the
-// original payment (client, 14 Dec 2026, as the FAQ; CANCELLATION_FEE_PCT in
-// src/lib/orderCancel.ts). The links
+// the customer agrees to, with links, and the cancellation line, in
+// the client's words and linked to the Return & Refund Policy (client, 29 Dec
+// 2026, point 4). The links
 // open in a new tab so the checkout isn't lost. `compact` (the phone bar)
-// leaves out the cancellation rule; the full note sits above the button in
+// leaves out the cancellation line; the full note sits above the button in
 // the order summary. The links are in the site's link colour, underlined, so
 // they read as links (client, 16 Dec 2026 point 4).
 export function CheckoutTermsNote({ compact = false, className }: { compact?: boolean; className?: string }) {
@@ -33,9 +32,10 @@ export function CheckoutTermsNote({ compact = false, className }: { compact?: bo
       {!compact && (
         <>
           <p>
-            You can cancel within {CUSTOMER_CANCEL_WINDOW_HOURS} hours of placing the order, until the courier picks it
-            up - full refund to your AllBoutiqs Wallet, or to your original payment less a {CANCELLATION_FEE_PCT}%
-            cancellation fee (GST included). If the boutique or AllBoutiqs cancels it, you get a full refund.
+            {link(
+              `${LEGAL_PATHS.returns}#cancel`,
+              `Free cancellation within ${CUSTOMER_CANCEL_WINDOW_HOURS} hours – full refund to your AllBoutiqs Wallet.`,
+            )}
           </p>
           {/* The 24-hour unboxing rule (client, 27 Nov 2026), also in the
               Delivered email / bell and on the packing slip. */}

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LegalNote, LegalPage, LegalTable, type LegalSection } from "@/components/legal/LegalPage";
 import { COMPANY, telHref } from "@/lib/company";
-import { COURIER_RATE_CARD, LEGAL_PATHS, SELLER_TERMS_UPDATED, SELLER_TERMS_VERSION } from "@/lib/legal";
+import { LEGAL_PATHS, SELLER_TERMS_UPDATED, SELLER_TERMS_VERSION } from "@/lib/legal";
 
 const link = "text-primary underline-offset-4 hover:underline";
 
@@ -29,7 +29,7 @@ const Privacy = ({ children = "Privacy Policy" }: { children?: ReactNode }) => (
 );
 
 // The client's "Terms & Working Process" for boutiques and designer brands,
-// Version 2.2 (November 2026), word for word. The section numbers are the
+// Version 2.5 (December 2026), word for word. The section numbers are the
 // Point numbers the text refers to, so keep the order.
 const sections: LegalSection[] = [
   // ---------------------------------------------------------------- PART A
@@ -181,7 +181,7 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          From the day after the Founding Period ends, the standard 10% commission applies to new orders. Boutiques
+          From the day after the Founding Period ends, a 10% commission applies to new orders. Boutiques
           onboarded after launch are not eligible for the Founding Period unless AllBoutiqs confirms otherwise in
           writing.
         </p>
@@ -211,7 +211,7 @@ const sections: LegalSection[] = [
         <LegalTable
           head={["Item", "Standard", "Founding Period"]}
           rows={[
-            ["Marketplace commission", "10% of your product price", "0% (10% after the period)"],
+            ["Marketplace commission", "20% of your product price", "0% (10% after the period)"],
             ["Technology & service fee", "2% of your product price", "2%"],
             [
               "GST on AllBoutiqs fees",
@@ -244,8 +244,8 @@ const sections: LegalSection[] = [
               "Same",
             ],
             [
-              "Courier charge (fixed, by category)",
-              "₹350, ₹460 or ₹650 per order by product category (Point 7). It is already included in your MRP and is deducted from it on every order, COD or prepaid – it is never charged on top of your MRP. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible. Returns, refused deliveries, RTO and products that fail the quality check: you pay only this one fixed courier charge; no commission, technology & service fee or Payment Processing Service Fee is taken on these orders",
+              "Courier charge (fixed, same for every category)",
+              "₹500 + GST per order for every product category (Point 7). It is already included in your MRP and is deducted from it on every order, COD or prepaid – it is never charged on top of your MRP. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible. Returns, refused deliveries, RTO and products that fail the quality check: you pay only this one fixed courier charge; no commission, technology & service fee or Payment Processing Service Fee is taken on these orders",
               "Same",
             ],
             [
@@ -316,9 +316,9 @@ const sections: LegalSection[] = [
           head={["Invoice value", "Amount"]}
           numeric={[1]}
           rows={[
-            ["Your MRP (product price ₹9,540 + courier charge ₹460 + 18% GST)", "₹11,800"],
+            ["Your MRP (product price ₹9,500 + courier charge ₹500 + 18% GST)", "₹11,800"],
             ["GST at 18% (inside the MRP)", "₹1,800"],
-            ["Sale value (taxable value, excluding GST) – includes the fixed courier charge of ₹460", "₹10,000"],
+            ["Sale value (taxable value, excluding GST) – includes the fixed courier charge of ₹500", "₹10,000"],
             ["Customer pays", "₹11,800"],
             ["GST TCS – 0.5% of ₹10,000", "₹50.00"],
             ["Income-tax TDS – 0.1% of ₹10,000", "₹10.00"],
@@ -398,7 +398,7 @@ const sections: LegalSection[] = [
         <LegalNote title="Your MRP = product price + courier charge + GST">
           <p>
             Write one MRP for each piece – the full price the customer pays. To set it, take your product price (your
-            packaging included), add the fixed courier charge for its category (table below), then add GST. The courier
+            packaging included), add the fixed courier charge of ₹500, then add GST. The courier
             charge is collected inside your MRP and deducted from it – it is never charged on top of your MRP. The
             Product Listing Excel only shows this split; it adds nothing.
           </p>
@@ -413,23 +413,25 @@ const sections: LegalSection[] = [
           An extra charge for customisation, for bigger sizes or for making a sold-out size to order is added to the
           price only when the customer chooses that option, and is shown to the customer before payment (Point 8).
         </p>
-        <h3>Fixed courier charge – by product category</h3>
-        <p>To keep it simple, AllBoutiqs has one fixed courier charge for each product category:</p>
-        <LegalTable
-          head={["Courier charge (included in your MRP)", "Product categories"]}
-          rows={[
-            ...COURIER_RATE_CARD.map((r) => [r.charge, r.categories]),
-            [
-              "Set by AllBoutiqs",
-              "Any other category you type in yourself – our team fixes the charge before the product goes live",
-            ],
-          ]}
-        />
+        <h3>Fixed courier charge – the same for every category</h3>
+        <p>
+          To keep it simple, AllBoutiqs has one fixed courier charge for every product category:{" "}
+          <strong>₹500 + 18% GST (₹90) = ₹590 per order</strong>, included in your MRP.
+        </p>
+        <p>
+          Earlier, in Version 2.2, the courier charge was ₹350, ₹460 or ₹650, depending on the category. To make the
+          system easier and more convenient for everyone, all of these are now one fixed ₹500 + GST.
+        </p>
         <p>
           <strong>
-            Example: Anarkali Set – product price ₹9,540 + courier charge ₹460 = ₹10,000; + 18% GST ₹1,800 = MRP
+            Example: Anarkali Set – product price ₹9,500 + courier charge ₹500 = ₹10,000; + 18% GST ₹1,800 = MRP
             ₹11,800.
           </strong>
+        </p>
+        <h3>Round-figure price</h3>
+        <p>
+          After GST and all calculations, the price shown on the website may be adjusted by ₹0–5 (up or down), so that
+          it is a round figure.
         </p>
         <p>
           Because the courier charge is already inside your MRP, it is deducted from your weekly settlement on every
@@ -576,9 +578,8 @@ const sections: LegalSection[] = [
           For each product you give your real Dispatch days: the number of days until the product is packed and ready
           for courier pickup from your store – for Made to Order, the days to make and pack it; for Ready to Ship, the
           days to pack a piece you have in stock.{" "}
-          <strong>Do not add any extra days: AllBoutiqs adds the customer delivery estimate itself.</strong> The
-          customer sees a “Ships in” time based on your dispatch days plus up to 3 working days for AllBoutiqs warehouse
-          quality check and processing. Delivery after shipping depends on the courier and is shown only as an
+          <strong>Do not add any extra days: AllBoutiqs adds the customer delivery estimate itself.</strong> Just
+          write the days in which the parcel ships from your end. Delivery after shipping depends on the courier and is shown only as an
           estimate. You are responsible only for your own dispatch days. Products that repeatedly miss their dispatch
           days may be paused.
         </p>
@@ -710,6 +711,11 @@ const sections: LegalSection[] = [
             This rule is the same for every boutique and cannot be changed privately, except by written agreement with
             AllBoutiqs.
           </li>
+          <li>
+            <strong>Size chart:</strong> a standard AllBoutiqs size chart is set by default in your seller dashboard. If
+            your measurement for any size (for example XS) is different, please edit it and save. If you do not change
+            it, you are responsible for any wrong measurement.
+          </li>
         </ul>
       </>
     ),
@@ -739,11 +745,6 @@ const sections: LegalSection[] = [
           not made to the confirmed measurements is a mismatch under Point 12.
         </li>
         <li>Any free alteration you offer must be stated on the product page.</li>
-        <li>
-          The customer may submit measurements at the time of ordering or within 7 days. If they are not received
-          within 7 days, the order is cancelled automatically and the customer is refunded as set out in the Customer
-          Terms &amp; Conditions.
-        </li>
         <li>
           A customised order can be cancelled by the customer within 24 hours of ordering only; stitching starts only
           after that window and once the measurements are confirmed.
@@ -904,13 +905,13 @@ const sections: LegalSection[] = [
           </li>
           <li>Use packaging close to the product’s size, so the parcel travels safely.</li>
         </ul>
-        <h3>Parcel photo before pickup</h3>
+        <h3>Parcel photos before pickup</h3>
         <p>
           <strong>
-            Before you mark “Handing Over to Courier”, send AllBoutiqs a clear photo of the sealed, packed parcel with
-            the order ID visible – on <WhatsApp />, or in any other way our team confirms.
+            Before you mark “Handing Over to Courier”, send AllBoutiqs 3–4 clear photos of every parcel, with the full
+            packed parcel and its label both visible and readable – on <WhatsApp />, or as our team confirms.
           </strong>{" "}
-          AllBoutiqs uses this photo as evidence for pickup, transit and courier complaints.
+          If you do not send them, any mismatch, delay or dispute is your responsibility.
         </p>
         <h3>Pickup timing</h3>
         <p>
@@ -918,9 +919,17 @@ const sections: LegalSection[] = [
           are picked up the next working day.
         </p>
         <p>
-          For orders above ₹50,000, mark “Handing Over to Courier” by 9:00 AM for same-day pickup; later orders are
-          picked up the next working day. AllBoutiqs creates the e-way bill and shares it with you; place a printed copy
-          with the duplicate invoice in the “Documents Enclosed” pouch.
+          <strong>Courier:</strong> the website recommends one, but select the courier our team recommends for that
+          order, for safe and timely delivery. If our team has not told you, first ask us on WhatsApp{" "}
+          <a href={COMPANY.whatsappUrl} target="_blank" rel="noopener noreferrer" className={link}>
+            {COMPANY.whatsapp}
+          </a>
+          , by email or by call, and then select it. If you choose a different courier, any extra courier charge or
+          issue is your responsibility.
+        </p>
+        <p>
+          <strong>Orders above ₹50,000:</strong> do not print the invoice first. Click “Get e-way bill ready” by 9:00 AM
+          for same-day pickup. We create the e-way bill and book the courier; then print the invoice and label.
         </p>
         <h3>E-way bill on your behalf</h3>
         <p>
@@ -1459,17 +1468,17 @@ const sections: LegalSection[] = [
       <>
         <p>
           Illustrative only. One Anarkali Set sold at its MRP of ₹11,800. GST is 18% because the price including
-          courier, before GST, is ₹10,000 – above ₹2,500 – so ₹1,800 of the MRP is GST. The fixed courier charge for an
-          Anarkali Set is ₹460, so your product price is ₹10,000 − ₹460 = ₹9,540. The customer pays ₹11,800. Seller
+          courier, before GST, is ₹10,000 – above ₹2,500 – so ₹1,800 of the MRP is GST. The fixed courier charge is
+          ₹500, so your product price is ₹10,000 − ₹500 = ₹9,500. The customer pays ₹11,800. Seller
           subject to TDS.
         </p>
         <LegalTable
           head={["Deduction", "Standard — online", "Standard — EMI", "Founding — online", "Founding — EMI"]}
           numeric={[1, 2, 3, 4]}
           rows={[
-            ["Marketplace commission 10% of ₹9,540", "₹954.00", "₹954.00", "₹0.00", "₹0.00"],
-            ["Technology & service fee 2% of ₹9,540", "₹190.80", "₹190.80", "₹190.80", "₹190.80"],
-            ["GST 18% on commission + technology & service fee", "₹206.06", "₹206.06", "₹34.34", "₹34.34"],
+            ["Marketplace commission 20% of ₹9,500", "₹1,900.00", "₹1,900.00", "₹0.00", "₹0.00"],
+            ["Technology & service fee 2% of ₹9,500", "₹190.00", "₹190.00", "₹190.00", "₹190.00"],
+            ["GST 18% on commission + technology & service fee", "₹376.20", "₹376.20", "₹34.20", "₹34.20"],
             [
               "Payment Processing Service Fee incl. GST (2.36% / 3.54% of ₹11,800)",
               "₹278.48",
@@ -1477,22 +1486,22 @@ const sections: LegalSection[] = [
               "₹278.48",
               "₹417.72",
             ],
-            ["Courier charge ₹460 + 18% GST (already included in your MRP)", "₹542.80", "₹542.80", "₹542.80", "₹542.80"],
+            ["Courier charge ₹500 + 18% GST (already included in your MRP)", "₹590.00", "₹590.00", "₹590.00", "₹590.00"],
             ["GST TCS 0.5% of ₹10,000", "₹50.00", "₹50.00", "₹50.00", "₹50.00"],
             ["Income-tax TDS 0.1% of ₹10,000 (GST excluded)", "₹10.00", "₹10.00", "₹10.00", "₹10.00"],
             [
               <strong key="t">Total deductions</strong>,
-              <strong key="a">₹2,232.14</strong>,
-              <strong key="b">₹2,371.38</strong>,
-              <strong key="c">₹1,106.42</strong>,
-              <strong key="d">₹1,245.66</strong>,
+              <strong key="a">₹3,394.68</strong>,
+              <strong key="b">₹3,533.92</strong>,
+              <strong key="c">₹1,152.68</strong>,
+              <strong key="d">₹1,291.92</strong>,
             ],
             [
               <strong key="t">Amount paid to you</strong>,
-              <strong key="a">₹9,567.86</strong>,
-              <strong key="b">₹9,428.62</strong>,
-              <strong key="c">₹10,693.58</strong>,
-              <strong key="d">₹10,554.34</strong>,
+              <strong key="a">₹8,405.32</strong>,
+              <strong key="b">₹8,266.08</strong>,
+              <strong key="c">₹10,647.32</strong>,
+              <strong key="d">₹10,508.08</strong>,
             ],
           ]}
         />
@@ -1512,11 +1521,11 @@ const sections: LegalSection[] = [
       <ul>
         <li>Legal name, address, PAN and GSTIN are correct.</li>
         <li>
-          Category and fabric chosen correctly, so the 6-digit HSN code, the GST rate (5% / 18% for apparel) and the
-          courier charge are right – if not, contact our customer care before you confirm.
+          Category and fabric chosen correctly, so the 6-digit HSN code and the GST rate (5% / 18% for
+          apparel) are right – if not, contact our customer care before you confirm.
         </li>
         <li>
-          MRP written for one piece – product price + courier charge for the category + GST; selling price is genuine;
+          MRP written for one piece – product price + fixed courier charge ₹500 + GST; selling price is genuine;
           no inflated MRP.
         </li>
         <li>
@@ -1572,19 +1581,19 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          This Version 2.2 (November 2026) replaces Version 2.0 (October 2026), the last version shared with you. The
+          This Version 2.5 (December 2026) replaces Version 2.4 (December 2026) and Version 2.0 (October 2026). The
           main changes:
         </p>
         <h3>Listing, price and photos</h3>
         <ul>
           <li>
             <strong>Points 1, 7, 8:</strong> you list in the AllBoutiqs Product Listing Excel and write one MRP –
-            product price (packaging included) + the fixed courier charge for the category + GST. The courier charge is
+            product price (packaging included) + the fixed courier charge (₹500) + GST. The courier charge is
             deducted from inside your MRP, never on top.
           </li>
           <li>
-            <strong>Point 7:</strong> fixed courier charge by category – ₹350, ₹460 or ₹650 – included in your MRP and
-            never added on top for the customer; rate-card changes are informed in advance with the start date.
+            <strong>Point 7:</strong> one fixed courier charge – ₹500 + GST, every category (earlier ₹350, ₹460 or
+            ₹650) – included in your MRP, never on top; the website price may be rounded by ₹0–5 (up or down).
           </li>
           <li>
             <strong>Point 7:</strong> GST slab – price including courier, before GST, up to ₹2,500 = 5% (MRP up to
@@ -1624,16 +1633,16 @@ const sections: LegalSection[] = [
             responsibility.
           </li>
           <li>
-            <strong>Points 9 and 10:</strong> Made to Order uses the AllBoutiqs size chart; Custom Fit measurements are
-            locked as a version with a 1-inch seam margin; measurements within 7 days or the order is cancelled; a
+            <strong>Points 9 and 10:</strong> check the default size chart, edit and save it; Custom Fit measurements
+            are locked as a version with a 1-inch seam margin; a
             customised order can be cancelled only within 24 hours.
           </li>
         </ul>
         <h3>Charges, taxes and payouts</h3>
         <ul>
           <li>
-            <strong>Point 5:</strong> no joining, listing or monthly fee – charges only on orders. Commission and
-            technology &amp; service fee are on your product price (MRP without GST and without the courier charge).
+            <strong>Point 5:</strong> no joining, listing or monthly fee – charges only on orders. Commission 20%;
+            technology &amp; service fee 2%, on your product price (MRP without GST and without the courier charge).
           </li>
           <li>
             <strong>Point 5:</strong> AllBoutiqs Payment Processing Service Fee – 2% (EMI 3%) of the amount paid + 18%
@@ -1667,8 +1676,8 @@ const sections: LegalSection[] = [
           </li>
           <li>
             <strong>
-              Point 13: before you mark “Handing Over to Courier”, send AllBoutiqs a photo of the sealed, packed parcel
-              with the order ID visible.
+              Point 13: before you mark “Handing Over to Courier”, send AllBoutiqs 3–4 clear photos of every
+              parcel with its label; if you do not, any mismatch is your responsibility.
             </strong>
           </li>
           <li>

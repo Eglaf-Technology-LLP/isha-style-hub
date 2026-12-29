@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
 import { COMPANY, telHref } from "@/lib/company";
-import { COURIER_RATE_CARD, FAQ_VERSION, LEGAL_PATHS } from "@/lib/legal";
+import { FAQ_VERSION, LEGAL_PATHS } from "@/lib/legal";
 
 const link = "text-primary underline-offset-4 hover:underline";
 
@@ -36,7 +36,7 @@ const QA = ({ q, children }: { q: string; children: ReactNode }) => (
   </div>
 );
 
-// The client's FAQ for customers and boutiques, Version 1.0 (November 2026),
+// The client's FAQ for customers and boutiques, Version 1.2 (December 2026),
 // word for word: one section per topic, Part A and Part B as in the PDF.
 const sections: LegalSection[] = [
   // ------------------------------------------------- PART A – FOR CUSTOMERS
@@ -98,10 +98,8 @@ const sections: LegalSection[] = [
         </QA>
         <QA q="How do I give my measurements for Custom Fit?">
           <p>
-            In the AllBoutiqs measurement form, with a video and body diagram to help you – when you order or within 7
-            days. If we do not receive them within 7 days, the order is cancelled and you choose your refund: the full
-            amount to your AllBoutiqs Wallet, or to your original payment method minus a 5% cancellation fee (GST
-            included). Custom Fit orders must be paid online.
+            In the AllBoutiqs measurement form, with a video and body diagram to help you, when you place your
+            order. Custom Fit orders must be paid online.
           </p>
         </QA>
       </>
@@ -323,20 +321,15 @@ const sections: LegalSection[] = [
         <QA q="What price do I write?">
           <p>
             <strong>Your MRP</strong> – the full price the customer pays for one piece: your product price (packaging
-            included) + the fixed courier charge for its category + GST. Example: Anarkali Set ₹9,540 + courier ₹460 =
+            included) + the fixed courier charge of ₹500 + GST. Example: Anarkali Set ₹9,500 + courier ₹500 =
             ₹10,000; + 18% GST = MRP ₹11,800. The Excel only shows this split; it adds nothing. The courier charge is
             never added on top for the customer.
           </p>
         </QA>
         <QA q="What is the courier charge?">
           <p>
-            One fixed charge per order by product category:{" "}
-            {COURIER_RATE_CARD.map((r) => (
-              <span key={r.charge}>
-                <strong>{r.charge}</strong> – {r.categories};{" "}
-              </span>
-            ))}
-            any other category – fixed by our team before the product goes live. It is already included in your MRP
+            <strong>₹500 + 18% GST (₹90) = ₹590 per order</strong> – one fixed charge, the same for every product
+            category. It is already included in your MRP
             and is deducted from it on every order, COD or prepaid – never charged on top. Your statement shows it as
             the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.
           </p>
@@ -434,14 +427,14 @@ const sections: LegalSection[] = [
       <>
         <QA q="What does AllBoutiqs charge?">
           <ul>
-            <li>Marketplace commission: 10% of your product price (0% in the Founding Period).</li>
+            <li>Marketplace commission: as per the Terms &amp; Working Process (0% in the Founding Period).</li>
             <li>Technology &amp; service fee: 2% of your product price.</li>
             <li>18% GST on these fees.</li>
             <li>
               Payment Processing Service Fee: 2% of the amount paid online (3% for EMI) + 18% GST on the fee only – none
               on COD orders.
             </li>
-            <li>Fixed courier charge per order by category (already included in your MRP).</li>
+            <li>Fixed courier charge: ₹500 + GST per order (already included in your MRP).</li>
           </ul>
           <p>
             Your product price is your MRP without GST and without the courier charge. Every deduction is shown in your
@@ -504,10 +497,10 @@ const sections: LegalSection[] = [
         <QA q="Do I need to send a photo of the parcel?">
           <p>
             <strong>
-              Yes. Before you mark “Handing Over to Courier”, send us a clear photo of the sealed, packed parcel with
-              the order ID visible – on <WhatsApp />, or in any other way our team confirms.
+              Yes. Before you mark “Handing Over to Courier”, send us 3–4 clear photos of every parcel, in which the full
+              parcel and its label are both visible and readable – on <WhatsApp />, or as our team confirms.
             </strong>{" "}
-            It is used as evidence for pickup, transit and courier complaints.
+            If you do not send them, any mismatch is your responsibility.
           </p>
         </QA>
         <QA q="Can I contact the customer or add my own cards?">
@@ -535,6 +528,13 @@ const sections: LegalSection[] = [
           <p>
             It is deducted from your next Wednesday payout. If that is not enough, you pay the balance within 7 days of
             our notice.
+          </p>
+        </QA>
+        <QA q="Is a size chart already set for my products?">
+          <p>
+            Yes. A standard AllBoutiqs size chart is set by default in your seller dashboard (Size charts). If your
+            measurement for any size (for example XS) is different, please edit it and save. If you do not change it,
+            you are responsible for any wrong measurement.
           </p>
         </QA>
       </>
@@ -585,7 +585,7 @@ export default function Faq() {
       sections={sections}
       outro={
         <p className="border-t border-border pt-6 text-sm text-muted-foreground">
-          Version {FAQ_VERSION} · November 2026 · This FAQ is a short guide. If anything here differs from the{" "}
+          Version {FAQ_VERSION} · December 2026 · This FAQ is a short guide. If anything here differs from the{" "}
           <Page to={LEGAL_PATHS.terms}>Customer Terms &amp; Conditions</Page>, the{" "}
           <Page to={LEGAL_PATHS.returns}>Return &amp; Refund Policy</Page>, the{" "}
           <Page to={LEGAL_PATHS.sellerTerms}>Terms &amp; Working Process</Page> or the{" "}
