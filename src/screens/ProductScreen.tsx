@@ -113,6 +113,7 @@ import {
 } from '@/lib/soldOutMadeToOrder';
 import { useSession } from '@/lib/auth';
 import { SITE_URL } from '@/lib/supabase';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 export default function ProductScreen() {
@@ -1152,7 +1153,7 @@ export default function ProductScreen() {
             <View style={styles.sellerLogo}>
               {boutique?.logo_url ? (
                 <Image
-                  source={{ uri: boutique.logo_url }}
+                  source={{ uri: sizedPhoto(boutique.logo_url, 720) }}
                   style={styles.sellerLogoImage}
                   resizeMode="cover"
                 />

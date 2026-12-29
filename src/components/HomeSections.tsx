@@ -31,6 +31,7 @@ import {
 import { formatINR } from '@/lib/format';
 import { useRecentActions, useRecentIds } from '@/lib/recentlyViewed';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { LoopVideo } from './LoopVideo';
 import { ProductRail } from './ProductLists';
@@ -92,7 +93,7 @@ export function OccasionSplit() {
               <View style={[styles.tilePhoto, { height: tileWidth * (4 / 3) }]}>
                 {src ? (
                   <Image
-                    source={{ uri: src }}
+                    source={{ uri: sizedPhoto(src, 720) }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                   />
@@ -207,7 +208,7 @@ function Reel({
     >
       {poster ? (
         <Image
-          source={{ uri: poster }}
+          source={{ uri: sizedPhoto(poster, 720) }}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />

@@ -8,6 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { isMulticolour, MULTICOLOUR, swatchColor } from '@/lib/colors';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { Touch } from './ui';
 
@@ -54,7 +55,7 @@ export function ColourBoxes({
             <View style={[styles.box, active && styles.boxActive]}>
               {photo ? (
                 <Image
-                  source={{ uri: photo }}
+                  source={{ uri: sizedPhoto(photo, 720) }}
                   style={[styles.fill, out && styles.faded]}
                   resizeMode="cover"
                 />

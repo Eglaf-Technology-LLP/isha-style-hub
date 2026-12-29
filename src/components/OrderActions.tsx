@@ -54,6 +54,7 @@ import { refundReceiptHtml } from '@/lib/taxDocsHtml';
 import { toast } from '@/lib/toast';
 import { CONFIG } from '@/config';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { Sheet } from './Listing';
 import { PdfButton } from './PdfButton';
@@ -351,7 +352,7 @@ export function CancelSheet({
                 <View key={i.id} style={styles.cancelItem}>
                   {i.image ? (
                     <Image
-                      source={{ uri: i.image }}
+                      source={{ uri: sizedPhoto(i.image, 720) }}
                       style={styles.cancelThumb}
                     />
                   ) : (
@@ -553,7 +554,10 @@ export function ReorderSheet({
               ) : null}
             </View>
             {i.image ? (
-              <Image source={{ uri: i.image }} style={styles.cancelThumb} />
+              <Image
+                source={{ uri: sizedPhoto(i.image, 720) }}
+                style={styles.cancelThumb}
+              />
             ) : (
               <View style={[styles.cancelThumb, styles.cancelThumbEmpty]} />
             )}

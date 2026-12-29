@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video from 'react-native-video';
 import { scheduleOnRN } from 'react-native-worklets';
 import { mediaItems, type VideoSlot } from '@/lib/productMedia';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { Touch } from './ui';
 
@@ -144,7 +145,7 @@ export function PagePhoto({
         {/* The whole photo, never cropped - its corners and edges included
             (as on the website). */}
         <Animated.Image
-          source={{ uri }}
+          source={{ uri: sizedPhoto(uri, 1600) }}
           style={[{ width, height }, style]}
           resizeMode="contain"
         />
@@ -317,7 +318,7 @@ function ViewerVideo({
           />
         ) : poster ? (
           <Image
-            source={{ uri: poster }}
+            source={{ uri: sizedPhoto(poster, 1600) }}
             style={StyleSheet.absoluteFill}
             resizeMode="contain"
           />

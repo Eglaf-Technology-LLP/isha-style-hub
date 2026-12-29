@@ -26,6 +26,11 @@ export const CONFIG = {
   supabaseUrl: SUPABASE[APP_ENV].url,
   supabaseKey: SUPABASE[APP_ENV].key,
   siteUrl: 'https://allboutiqs.com',
+  // Shop photos and videos on Cloudflare R2 (live website's
+  // VITE_MEDIA_BASE_URL). A photo there has smaller copies made at upload
+  // (src/lib/photo.ts). Stage has no R2: its photos are on Supabase Storage
+  // and stay as they are.
+  mediaBaseUrl: 'https://media.allboutiqs.com',
   // Customer care, as shown on the website (its src/lib/company.ts, copied
   // to src/content/company.ts by npm run legal:sync).
   whatsappUrl: COMPANY.whatsappUrl,

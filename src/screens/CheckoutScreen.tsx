@@ -90,6 +90,7 @@ const SOLD_OUT_IN_ORDER =
   'A size in your order is sold out – remove it, or go back to your bag to pick another size.';
 import { toast } from '@/lib/toast';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -701,7 +702,7 @@ export default function CheckoutScreen() {
                 <View style={styles.thumb}>
                   {i.productImage ? (
                     <Image
-                      source={{ uri: i.productImage }}
+                      source={{ uri: sizedPhoto(i.productImage, 720) }}
                       style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />

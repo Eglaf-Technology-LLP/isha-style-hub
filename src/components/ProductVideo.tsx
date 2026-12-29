@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video from 'react-native-video';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { LoopVideo } from './LoopVideo';
 import { Touch } from './ui';
@@ -38,7 +39,7 @@ export function GalleryVideo({
     >
       {poster ? (
         <Image
-          source={{ uri: poster }}
+          source={{ uri: sizedPhoto(poster, 1600) }}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
         />
@@ -86,7 +87,7 @@ export function VideoFrame({
     >
       {poster ? (
         <Image
-          source={{ uri: poster }}
+          source={{ uri: sizedPhoto(poster, 720) }}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />

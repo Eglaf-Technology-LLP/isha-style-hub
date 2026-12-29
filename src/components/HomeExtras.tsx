@@ -14,6 +14,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Boutique, boutiqueCardPicture, LiveBoutique } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { Eyebrow, Placeholder, Sans, SectionHeader, Serif, Touch } from './ui';
 
@@ -180,7 +181,7 @@ function BoutiqueBoard({
     >
       {cover ? (
         <Image
-          source={{ uri: cover }}
+          source={{ uri: sizedPhoto(cover, 720) }}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
@@ -201,7 +202,7 @@ function BoutiqueBoard({
         <View style={styles.boardLogo}>
           {b.logo_url ? (
             <Image
-              source={{ uri: b.logo_url }}
+              source={{ uri: sizedPhoto(b.logo_url, 720) }}
               style={StyleSheet.absoluteFill}
               resizeMode="cover"
             />

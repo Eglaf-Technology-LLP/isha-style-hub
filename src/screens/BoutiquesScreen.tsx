@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { Eyebrow, Placeholder, Sans, Serif, Touch } from '@/components/ui';
 import { boutiqueCardPicture, useLiveBoutiques } from '@/lib/catalog';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 // Every approved boutique with at least one live product, with a cover photo
@@ -58,7 +59,7 @@ export default function Boutiques() {
             <View style={styles.cover}>
               {cover ? (
                 <Image
-                  source={{ uri: cover }}
+                  source={{ uri: sizedPhoto(cover, 720) }}
                   style={StyleSheet.absoluteFill}
                   resizeMode="cover"
                 />
@@ -70,7 +71,7 @@ export default function Boutiques() {
               <View style={styles.logo}>
                 {b.logo_url ? (
                   <Image
-                    source={{ uri: b.logo_url }}
+                    source={{ uri: sizedPhoto(b.logo_url, 720) }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                   />
