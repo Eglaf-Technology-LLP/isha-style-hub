@@ -3,12 +3,16 @@ import { openingPrice, useStoreHome, useVisitOrder } from "@/hooks/useStorefront
 import { SectionHeading } from "../SectionHeading";
 import { Rail } from "../Rail";
 import { formatINR } from "@/lib/format";
+import { PreviewVideo } from "../PreviewVideo";
 
 // "Watch & shop": product videos as vertical reels - up to 10, a random pick
 // of the approved ones made by the database (client, 24 Nov 2026;
 // storefront_home): new videos on every refresh, the same ones in a new
 // order each time the customer comes back to the home page (30 Nov 2026).
-// Hidden until products have approved videos.
+// Hidden until products have approved videos. Only the reels mostly on
+// screen play, at most 2 at once on a phone (PreviewVideo); the others show
+// their photo and download nothing (client, 29 Dec 2026: all ten played at
+// once and the home page hung on phones).
 export function VideoReels() {
   const { data: home } = useStoreHome();
   const withVideo = useVisitOrder(home?.reels ?? []);
@@ -33,16 +37,7 @@ export function VideoReels() {
           {withVideo.map((p) => (
             <Link key={p.id} to={`/product/${p.id}`} className="group block">
               <div className="relative aspect-[9/16] overflow-hidden bg-maroon-deep">
-                <video
-                  src={p.video_url!}
-                  poster={p.images[0]}
-                  muted
-                  loop
-                  playsInline
-                  autoPlay
-                  preload="metadata"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
+                <PreviewVideo src={p.video_url!} poster={p.images[0]} label={p.name} threshold={0.7} />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-4">
                   <p className="eyebrow text-ivory/70">{p.vendor?.name}</p>
