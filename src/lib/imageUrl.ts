@@ -34,3 +34,14 @@ export function getOptimizedImageUrl(
   const separator = rewritten.includes("?") ? "&" : "?";
   return `${rewritten}${separator}width=${opts.width}&quality=${quality}`;
 }
+
+// A photo's smaller copies on R2 as a srcset, so the browser picks the one
+// that fits the screen's width and density (a phone's full-width banner
+// takes the 720 or 1600 copy, not a 300-500 KB original). Undefined for a
+// photo without copies.
+export function copySrcSet(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const small = mediaCopyUrl(url, 720);
+  const large = mediaCopyUrl(url, 1600);
+  return small && large ? `${small} 720w, ${large} 1600w` : undefined;
+}
