@@ -6,13 +6,13 @@ import { parseIdentifier, toE164 } from "@/lib/authIdentifier";
 //
 // The shopper checks out in a short-lived guest session (Supabase anonymous
 // sign-in): nothing about the order itself changes. Once it is placed, the
-// guest-checkout edge function moves it into the account with this email
-// (else this mobile number, else a new account; email first since 17 Dec
+// guest-checkout edge function moves it into the account with this
+// mobile number (else a new account with it; never by email since 29 Dec
 // 2026) and saves the address there, without signing anyone in. The guest
-// session then ends. My Orders opens with the email + a code.
+// session then ends. My Orders opens with the mobile number + a code.
 
 // The checkout's mobile number and email must be real: the account is found
-// by them. null when both are fine.
+// by the mobile number, and the order emails go to the email. null when both are fine.
 export function guestContactProblem(email: string, phone: string): string | null {
   const mobile = toE164(phone);
   if (!mobile || !/^\+91[6-9]\d{9}$/.test(mobile)) return "Please enter a valid 10-digit mobile number.";

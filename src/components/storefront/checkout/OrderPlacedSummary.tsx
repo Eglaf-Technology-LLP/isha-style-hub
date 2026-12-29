@@ -230,9 +230,9 @@ export function OrderPlacedSummary({
 
 // Where a guest's order went, and how to see it later (user, 17 Dec 2026:
 // name the account it went to, by mobile number or by email). The order
-// goes to the account with the typed email, else the typed mobile number,
-// else a new one with both (guest_checkout_account); `via` is which of the
-// two that account has. Only what the shopper typed is shown, never the
+// goes to the account with the typed mobile number, else a new one with it,
+// never by email (client, 29 Dec 2026, point 6; guest_checkout_account);
+// `via` is "mobile" since then. Only what the shopper typed is shown, never the
 // account's other details. via: undefined = the hand-over is still running,
 // null = not known (the sweep finishes it within minutes).
 function GuestAccountNote({ guest, via }: { guest: GuestPlaced; via: GuestVia | null | undefined }) {
@@ -265,8 +265,8 @@ function GuestAccountNote({ guest, via }: { guest: GuestPlaced; via: GuestVia | 
           </>
         ) : (
           <>
-            The order is being added to your AllBoutiqs account for this email or mobile number; it can take a few
-            minutes. To track it, sign in with a one-time code, then open My Orders.
+            The order is being added to your AllBoutiqs account for {mobile}; it can take a few minutes. To
+            track it, sign in with this mobile number and a one-time code, then open My Orders.
           </>
         )}
       </p>
