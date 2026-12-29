@@ -7,6 +7,7 @@ import { BrandPlaceholder } from "@/components/storefront/BrandPlaceholder";
 import { getOptimizedImageUrl } from "@/lib/imageUrl";
 import type { VideoSlot } from "@/lib/productMedia";
 import { cn } from "@/lib/utils";
+import { PreviewVideo } from "@/components/storefront/PreviewVideo";
 
 type MediaItem = { kind: "image"; src: string } | { kind: "video"; src: string };
 
@@ -127,7 +128,8 @@ export function ProductMediaGallery({ images, productName, video }: ProductMedia
                 <img src={sized(item.src, 160)} alt="" className="h-full w-full object-cover" loading="lazy" />
               ) : (
                 <>
-                  <video src={item.src} poster={poster} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                  {/* Its photo, not the video: a thumbnail needn't download it. */}
+                  {poster && <img src={sized(poster, 160)} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   <span className="absolute inset-0 flex items-center justify-center bg-ink/35">
                     <Play className="h-5 w-5 fill-ivory text-ivory" />
                   </span>
@@ -159,10 +161,13 @@ export function ProductMediaGallery({ images, productName, video }: ProductMedia
                         className="h-full w-full object-contain"
                       />
                     </button>
-                  ) : (
+                  ) : selected === index ? (
+                    // Only while it is the slide on screen: the video downloads
+                    // when it is looked at, not while the photos are
+                    // (client, 29 Dec 2026).
                     <video
                       src={item.src}
-                      poster={poster}
+                      poster={poster ? sized(poster, 1200) : undefined}
                       autoPlay={autoPlay}
                       muted
                       loop
@@ -171,7 +176,9 @@ export function ProductMediaGallery({ images, productName, video }: ProductMedia
                       className="h-full w-full bg-ivory object-contain"
                       aria-label={`${productName} video`}
                     />
-                  )}
+                  ) : poster ? (
+                    <img src={sized(poster, 1200)} alt="" loading="lazy" className="h-full w-full object-contain" />
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -185,7 +192,7 @@ export function ProductMediaGallery({ images, productName, video }: ProductMedia
               className="absolute bottom-4 left-4 h-32 w-24 overflow-hidden bg-ink shadow-xl ring-2 ring-ivory/90 focus-visible:outline-none focus-visible:ring-primary sm:h-36 sm:w-28 lg:hidden"
               aria-label={`Play ${productName} video`}
             >
-              <video src={video!.url} poster={poster} autoPlay={autoPlay} muted loop playsInline className="h-full w-full object-cover" />
+              <PreviewVideo src={video!.url} poster={poster} label={productName} />
               <span className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-ink/60 to-transparent pb-2">
                 <span className="inline-flex items-center gap-1 bg-ivory/95 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-foreground">
                   <Play className="h-3 w-3 fill-current" /> Watch
