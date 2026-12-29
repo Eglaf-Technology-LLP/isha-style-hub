@@ -1,7 +1,12 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  useQuery,
+} from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { CONFIG } from '@/config';
 import type { HeroSlide } from '@/content/storefront';
+import { readHomeParts, saveHomePart } from './homeCache';
 import { supabase } from './supabase';
 
 // The shopper catalogue - the same queries and rules as the website's
@@ -202,25 +207,31 @@ export function useCategories() {
     queryKey: ['categories'],
     staleTime: STALE,
     queryFn: async (): Promise<Category[]> => {
-      const snap = await readSnapshot<{ categories: Category[] }>('menu.json');
-      if (snap) return snap.categories;
-      const { data, error } = await supabase
-        .from('categories')
-        // "*": also works before the header / home page columns exist.
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      return ((data || []) as Category[]).map(c => ({
-        id: c.id,
-        name: c.name,
-        slug: c.slug,
-        description: c.description,
-        image_url: c.image_url,
-        show_in_header: c.show_in_header,
-        show_on_home: c.show_on_home,
-      }));
+      const list = await fetchCategories();
+      saveHomePart('categories', list);
+      return list;
     },
   });
+}
+
+async function fetchCategories(): Promise<Category[]> {
+  const snap = await readSnapshot<{ categories: Category[] }>('menu.json');
+  if (snap) return snap.categories;
+  const { data, error } = await supabase
+    .from('categories')
+    // "*": also works before the header / home page columns exist.
+    .select('*')
+    .order('name');
+  if (error) throw error;
+  return ((data || []) as Category[]).map(c => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    description: c.description,
+    image_url: c.image_url,
+    show_in_header: c.show_in_header,
+    show_on_home: c.show_on_home,
+  }));
 }
 
 // The categories for the menus (the website's useMenuCategories, used by its
@@ -385,41 +396,46 @@ export function useStoreSummary() {
     queryFn: async (): Promise<StoreSummary> => {
       const { data, error } = await supabase.rpc('storefront_summary');
       if (error) throw error;
-      const s = data as {
-        total: number;
-        has_sale: boolean;
-        categories: { id: string; pieces: number; cover: string | null }[];
-        boutiques: {
-          id: string;
-          pieces: number;
-          cover: string | null;
-          categories: string[] | null;
-        }[];
-        google_rating?: unknown;
-      };
-      return {
-        total: Number(s.total) || 0,
-        hasSale: !!s.has_sale,
-        categories: new Map(
-          (s.categories ?? []).map(c => [
-            c.id,
-            { pieces: Number(c.pieces), cover: c.cover },
-          ]),
-        ),
-        boutiques: new Map(
-          (s.boutiques ?? []).map(b => [
-            b.id,
-            {
-              pieces: Number(b.pieces),
-              cover: b.cover,
-              categories: b.categories ?? [],
-            },
-          ]),
-        ),
-        googleRating: toGoogleRating(s.google_rating),
-      };
+      saveHomePart('summary', data);
+      return toStoreSummary(data);
     },
   });
+}
+
+function toStoreSummary(data: unknown): StoreSummary {
+  const s = data as {
+    total: number;
+    has_sale: boolean;
+    categories: { id: string; pieces: number; cover: string | null }[];
+    boutiques: {
+      id: string;
+      pieces: number;
+      cover: string | null;
+      categories: string[] | null;
+    }[];
+    google_rating?: unknown;
+  };
+  return {
+    total: Number(s.total) || 0,
+    hasSale: !!s.has_sale,
+    categories: new Map(
+      (s.categories ?? []).map(c => [
+        c.id,
+        { pieces: Number(c.pieces), cover: c.cover },
+      ]),
+    ),
+    boutiques: new Map(
+      (s.boutiques ?? []).map(b => [
+        b.id,
+        {
+          pieces: Number(b.pieces),
+          cover: b.cover,
+          categories: b.categories ?? [],
+        },
+      ]),
+    ),
+    googleRating: toGoogleRating(s.google_rating),
+  };
 }
 
 // A category's picture: its own image, else its newest piece's photo.
@@ -501,29 +517,39 @@ export function useStoreHome() {
     staleTime: Infinity,
     gcTime: Infinity,
     queryFn: async (): Promise<StoreHome> => {
-      const { data, error } = await supabase.rpc('storefront_home');
-      if (error) throw error;
-      const h = data as Record<
-        'newest' | 'handpicked' | 'sale' | 'reels',
-        unknown
-      > & {
-        sale_total: number;
-        arch_covers?: Record<string, string> | null;
-        covers?: Record<string, string> | null;
-        google_reviews?: unknown;
-      };
-      return {
-        newest: toProducts(h.newest),
-        handpicked: toProducts(h.handpicked),
-        sale: toProducts(h.sale),
-        saleTotal: Number(h.sale_total) || 0,
-        archCovers: h.arch_covers ?? {},
-        reels: toProducts(h.reels).filter(p => !!p.video_url),
-        covers: h.covers ?? {},
-        googleReviews: toGoogleReviews(h.google_reviews),
-      };
+      const raw = await fetchStoreHome();
+      saveHomePart('home', raw);
+      return toStoreHome(raw);
     },
   });
+}
+
+async function fetchStoreHome(): Promise<unknown> {
+  const { data, error } = await supabase.rpc('storefront_home');
+  if (error) throw error;
+  return data;
+}
+
+function toStoreHome(data: unknown): StoreHome {
+  const h = data as Record<
+    'newest' | 'handpicked' | 'sale' | 'reels',
+    unknown
+  > & {
+    sale_total: number;
+    arch_covers?: Record<string, string> | null;
+    covers?: Record<string, string> | null;
+    google_reviews?: unknown;
+  };
+  return {
+    newest: toProducts(h.newest),
+    handpicked: toProducts(h.handpicked),
+    sale: toProducts(h.sale),
+    saleTotal: Number(h.sale_total) || 0,
+    archCovers: h.arch_covers ?? {},
+    reels: toProducts(h.reels).filter(p => !!p.video_url),
+    covers: h.covers ?? {},
+    googleReviews: toGoogleReviews(h.google_reviews),
+  };
 }
 
 // ---------- random order (website src/lib/shuffleArray.ts) ----------
@@ -684,11 +710,48 @@ export function useHeroSlides() {
         .order('position', { ascending: true })
         .order('created_at', { ascending: true });
       if (error) throw error;
-      return ((data ?? []) as HeroSlideRow[])
-        .filter(r => isLiveNow(r))
-        .map(toHeroSlide);
+      saveHomePart('hero', data ?? []);
+      return toHeroSlides(data);
     },
   });
+}
+
+// The slides live now (a saved list is checked again when it is used).
+const toHeroSlides = (rows: unknown): HeroSlide[] =>
+  ((rows ?? []) as HeroSlideRow[]).filter(r => isLiveNow(r)).map(toHeroSlide);
+
+// ---------- Home from the phone (src/lib/homeCache.ts) ----------
+
+// Before the first page is drawn: the parts of Home saved on the phone in
+// the last 12 hours go in place, so Home shows at once. The categories,
+// counts and banners are checked with the database as usual once Home
+// opens (they are 5 minutes "fresh"). The random home rows are not swapped
+// under the customer's finger: a new home call is made now and saved for
+// the next opening (pull to refresh shows a new one at once).
+export async function primeHomeFromPhone(client: QueryClient): Promise<void> {
+  const saved = await readHomeParts();
+  const put = (key: string[], value: unknown, at: number) =>
+    client.setQueryData(key, value, { updatedAt: at });
+  try {
+    if (saved.summary)
+      put(
+        ['storefront', 'summary'],
+        toStoreSummary(saved.summary.raw),
+        saved.summary.at,
+      );
+    if (saved.categories)
+      put(['categories'], saved.categories.raw, saved.categories.at);
+    if (saved.hero)
+      put(['hero-slides'], toHeroSlides(saved.hero.raw), saved.hero.at);
+    if (saved.home) {
+      put(['storefront', 'home'], toStoreHome(saved.home.raw), saved.home.at);
+      fetchStoreHome()
+        .then(raw => saveHomePart('home', raw))
+        .catch(() => undefined);
+    }
+  } catch {
+    // A saved part that no longer reads: Home loads it from the database.
+  }
 }
 
 // ---------- helpers (same rules as the website) ----------
