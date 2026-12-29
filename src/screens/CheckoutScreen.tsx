@@ -121,8 +121,8 @@ export default function CheckoutScreen() {
   const user = useSession(st => st.user);
   // Not signed in: checkout without signing in, where the server takes it
   // (website, client 15 Dec 2026 point 1; src/lib/guestCheckout.ts). The
-  // placed order goes to the account with this email (else this mobile
-  // number, else a new one), without signing the shopper in. No saved
+  // placed order goes to the account with this mobile number (else a
+  // new one; never by email), without signing the shopper in. No saved
   // addresses and no wallet; the address is typed here.
   const guest = !user;
   const guestUserId = useSession(st => st.guestUserId);

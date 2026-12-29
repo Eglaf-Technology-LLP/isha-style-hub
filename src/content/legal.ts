@@ -1078,7 +1078,7 @@ export const FAQ: LegalDoc = {
         },
         {
           p: [
-            'In the AllBoutiqs measurement form, with a video and body diagram to help you – when you order or within 7 days. If we do not receive them within 7 days, the order is cancelled and you choose your refund: the full amount to your AllBoutiqs Wallet, or to your original payment method minus a 5% cancellation fee (GST included). Custom Fit orders must be paid online.',
+            'In the AllBoutiqs measurement form, with a video and body diagram to help you, when you place your order. Custom Fit orders must be paid online.',
           ],
         },
       ],
@@ -1361,7 +1361,7 @@ export const FAQ: LegalDoc = {
             {
               b: 'Your MRP',
             },
-            ' – the full price the customer pays for one piece: your product price (packaging included) + the fixed courier charge for its category + GST. Example: Anarkali Set ₹9,540 + courier ₹460 = ₹10,000; + 18% GST = MRP ₹11,800. The Excel only shows this split; it adds nothing. The courier charge is never added on top for the customer.',
+            ' – the full price the customer pays for one piece: your product price (packaging included) + the fixed courier charge of ₹500 + GST. Example: Anarkali Set ₹9,500 + courier ₹500 = ₹10,000; + 18% GST = MRP ₹11,800. The Excel only shows this split; it adds nothing. The courier charge is never added on top for the customer.',
           ],
         },
         {
@@ -1369,19 +1369,10 @@ export const FAQ: LegalDoc = {
         },
         {
           p: [
-            'One fixed charge per order by product category: ',
             {
-              b: '₹350',
+              b: '₹500 + 18% GST (₹90) = ₹590 per order',
             },
-            ' – Dress, Kaftan, Jumpsuit, Jacket / Shrug, Blouse, Corset / Bustier, Kurti / Tunic, Top, Shirt, Pants / Palazzo, Dupatta; ',
-            {
-              b: '₹460',
-            },
-            ' – Saree, Pre-Draped Saree, Lehenga Saree, Kurta Set, Salwar / Churidar Set, Anarkali Set, Sharara / Gharara Set, Pant / Palazzo Set, Dhoti Set, Angrakha Set, Co-ord Set, Gown, Indo-Western Set, Cape Set, Jacket Set, Skirt; ',
-            {
-              b: '₹650',
-            },
-            ' – Lehenga Set, Bridal Lehenga, Bridal Gown; any other category – fixed by our team before the product goes live. It is already included in your MRP and is deducted from it on every order, COD or prepaid – never charged on top. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.',
+            ' – one fixed charge, the same for every product category. It is already included in your MRP and is deducted from it on every order, COD or prepaid – never charged on top. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.',
           ],
         },
         {
@@ -1499,7 +1490,7 @@ export const FAQ: LegalDoc = {
         {
           ul: [
             [
-              'Marketplace commission: 10% of your product price (0% in the Founding Period).',
+              'Marketplace commission: as per the Terms & Working Process (0% in the Founding Period).',
             ],
             ['Technology & service fee: 2% of your product price.'],
             ['18% GST on these fees.'],
@@ -1507,7 +1498,7 @@ export const FAQ: LegalDoc = {
               'Payment Processing Service Fee: 2% of the amount paid online (3% for EMI) + 18% GST on the fee only – none on COD orders.',
             ],
             [
-              'Fixed courier charge per order by category (already included in your MRP).',
+              'Fixed courier charge: ₹500 + GST per order (already included in your MRP).',
             ],
           ],
         },
@@ -1568,9 +1559,9 @@ export const FAQ: LegalDoc = {
         {
           p: [
             {
-              b: 'Yes. Before you mark “Handing Over to Courier”, send us a clear photo of the sealed, packed parcel with the order ID visible – on WhatsApp <a href="https://wa.me/917801940567">+91 78019 40567</a> (WhatsApp only), or in any other way our team confirms.',
+              b: 'Yes. Before you mark “Handing Over to Courier”, send us 3–4 clear photos of every parcel, in which the full parcel and its label are both visible and readable – on WhatsApp <a href="https://wa.me/917801940567">+91 78019 40567</a> (WhatsApp only), or as our team confirms.',
             },
-            ' It is used as evidence for pickup, transit and courier complaints.',
+            ' If you do not send them, any mismatch is your responsibility.',
           ],
         },
         {
@@ -1613,6 +1604,14 @@ export const FAQ: LegalDoc = {
         {
           p: [
             'It is deducted from your next Wednesday payout. If that is not enough, you pay the balance within 7 days of our notice.',
+          ],
+        },
+        {
+          q: 'Is a size chart already set for my products?',
+        },
+        {
+          p: [
+            'Yes. A standard AllBoutiqs size chart is set by default in your seller dashboard (Size charts). If your measurement for any size (for example XS) is different, please edit it and save. If you do not change it, you are responsible for any wrong measurement.',
           ],
         },
       ],

@@ -101,11 +101,7 @@ LEGAL_UPDATED = re.search(r'LEGAL_UPDATED = "([^"]+)"', LEGAL_SRC).group(1)
 STORE_POLICIES_UPDATED = re.search(r'STORE_POLICIES_UPDATED = "([^"]+)"', LEGAL_SRC).group(1)
 CONSTANT_VALUES = {name: str(ts_number(path, name)) for name, path in CONSTANTS.items()}
 CHARGE_FREE = ts_string_list("src/lib/wallet.ts", "CHARGE_FREE_RETURN_REASONS")
-# FAQ: one fixed courier charge per group of categories (src/lib/legal.ts).
-COURIER_RATE_CARD = re.findall(
-    r'charge:\s*"([^"]+)",\s*categories:\s*"([^"]+)"',
-    LEGAL_SRC[LEGAL_SRC.index("export const COURIER_RATE_CARD") :],
-)
+
 
 
 def company(path):
@@ -269,12 +265,6 @@ def page(path):
         src,
     )
     src = re.sub(r"<Page(\s+to=[^>]*)>(.*?)</Page>", r"<Link\1>\2</Link>", src, flags=re.S)
-    # FAQ courier charges: {COURIER_RATE_CARD.map((r) => (...))} -> the list.
-    at = src.find("{COURIER_RATE_CARD.map(")
-    if at >= 0:
-        end = at + len(balanced(src, at)) + 2
-        listed = "".join(f'<strong>{charge}</strong> – {cats};{{" "}}' for charge, cats in COURIER_RATE_CARD)
-        src = src[:at] + listed + src[end:]
     sections = []
     for m in re.finditer(
         r"id:\s*\"([^\"]+)\",\s*(?:part:\s*\"([^\"]+)\",\s*)?title:\s*\"([^\"]+)\",\s*body:\s*", src
