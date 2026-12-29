@@ -6,6 +6,7 @@ import { HERO_SLIDES, HeroSlide } from "@/content/storefront";
 import { useHeroSlides } from "@/hooks/useHeroSlides";
 import { Ornament } from "../Ornament";
 import { cn } from "@/lib/utils";
+import { copySrcSet, getOptimizedImageUrl } from "@/lib/imageUrl";
 
 const SLIDE_MS = 6500;
 const SLIDE_HEIGHT = "h-[78svh] min-h-[540px] max-h-[880px]";
@@ -38,6 +39,14 @@ function Carousel({ slides }: { slides: HeroSlide[] }) {
     };
   }, [api, onSelect]);
 
+  // Only the slide on screen and the ones either side of it load their
+  // photo or video; the rest wait their turn (client, 29 Dec 2026: on a phone
+  // the browser fetched most of the nine banners up front).
+  const near = (i: number) => {
+    const n = slides.length;
+    return i === index || i === (index + 1) % n || i === (index - 1 + n) % n;
+  };
+
   useEffect(() => {
     if (!api || paused || slides.length < 2) return;
     const t = window.setTimeout(() => api.scrollNext(), SLIDE_MS);
@@ -55,7 +64,7 @@ function Carousel({ slides }: { slides: HeroSlide[] }) {
         <div className="flex">
           {slides.map((slide, i) => (
             <div key={slide.id} className="relative min-w-0 shrink-0 grow-0 basis-full" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`}>
-              <HeroSlideView slide={slide} active={i === index} priority={i === 0} />
+              <HeroSlideView slide={slide} active={i === index} priority={i === 0} load={near(i)} />
             </div>
           ))}
         </div>
@@ -116,19 +125,22 @@ function SlideLink({ href, className, children, label }: { href: string; classNa
 
 // One slide. `device` is for the admin preview only: it picks the desktop or
 // mobile photo directly instead of by screen width, and `className` replaces
-// the storefront height.
+// the storefront height. `load` false: not near the slide on screen, so no
+// photo or video yet (the maroon shows).
 export function HeroSlideView({
   slide,
   active,
   priority,
   device,
   className,
+  load = true,
 }: {
   slide: HeroSlide;
   active: boolean;
   priority?: boolean;
   device?: "desktop" | "mobile";
   className?: string;
+  load?: boolean;
 }) {
   const desktopImage = slide.image || slide.mobileImage;
   const mobileImage = slide.mobileImage || slide.image;
@@ -144,11 +156,13 @@ export function HeroSlideView({
     <div className={cn("relative overflow-hidden bg-maroon-deep", className ?? SLIDE_HEIGHT)}>
       {hasMedia ? (
         <>
-          {slide.video ? (
+          {!load ? null : slide.video ? (
             <video
               className="absolute inset-0 h-full w-full object-cover"
               src={slide.video}
-              poster={(device === "mobile" ? mobileImage : desktopImage) || undefined}
+              poster={
+                getOptimizedImageUrl(device === "mobile" ? mobileImage : desktopImage, { width: 1600 }) ?? undefined
+              }
               autoPlay
               muted
               loop
@@ -157,9 +171,24 @@ export function HeroSlideView({
           ) : device ? (
             <img src={device === "mobile" ? mobileImage : desktopImage} alt="" className={imgClass} />
           ) : (
+            // The photos' smaller copies, picked by the browser for the
+            // screen (copySrcSet); the original only when there are none.
             <picture>
-              {slide.mobileImage && <source media="(max-width: 767px)" srcSet={slide.mobileImage} />}
-              <img src={desktopImage} alt={slide.title ?? ""} loading={priority ? "eager" : "lazy"} className={imgClass} />
+              {slide.mobileImage && (
+                <source
+                  media="(max-width: 767px)"
+                  srcSet={copySrcSet(slide.mobileImage) ?? slide.mobileImage}
+                  sizes="100vw"
+                />
+              )}
+              <img
+                src={getOptimizedImageUrl(desktopImage, { width: 1600 }) ?? desktopImage}
+                srcSet={copySrcSet(desktopImage)}
+                sizes="100vw"
+                alt={slide.title ?? ""}
+                loading={priority ? "eager" : "lazy"}
+                className={imgClass}
+              />
             </picture>
           )}
           {overlay && (
