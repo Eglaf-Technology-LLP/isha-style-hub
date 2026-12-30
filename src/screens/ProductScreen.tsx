@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   Banknote,
   Earth,
+  MessageCircle,
   Heart,
   Minus,
   Plus,
@@ -13,6 +14,7 @@ import {
   Scissors,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   Truck,
 } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,7 +32,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
-import { WhatsAppIcon } from '@/components/BrandIcons';
 import { ColourBoxes } from '@/components/ColourBoxes';
 import { Customiser } from '@/components/Customiser';
 import { GoogleRatingBadge, GoogleReviews } from '@/components/GoogleReviews';
@@ -119,22 +120,8 @@ export default function ProductScreen() {
   const { id } = useParams<'Product'>();
   const go = useGo();
   const insets = useSafeAreaInsets();
-  const { width, height: windowHeight } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { data: product, isLoading } = useProduct(id);
-  // The bottom bar (Chat + Buy now) shows while the page's own buttons are
-  // off screen, above or below.
-  const [showBar, setShowBar] = useState(true);
-  const actionsAt = useRef<{ top: number; bottom: number } | null>(null);
-  const scrollTop = useRef(0);
-  const viewHeight = useRef(0);
-  const updateBar = () => {
-    const at = actionsAt.current;
-    if (!at || !viewHeight.current) return;
-    setShowBar(
-      at.bottom < scrollTop.current ||
-        at.top > scrollTop.current + viewHeight.current,
-    );
-  };
   // Home's "Recently viewed" row: this piece goes to the front.
   const { add: addRecent } = useRecentActions();
   useEffect(() => {
@@ -399,15 +386,7 @@ export default function ProductScreen() {
     product.is_returnable !== false && vendorInfo?.returns_enabled !== false;
   const codAvailable =
     product.cod_available !== false && vendorInfo?.cod_enabled !== false;
-  // Short enough that the name and price show above the Chat + Buy now bar
-  // on the first screen (client, 30 Dec 2026): 290 = app bar, title, price
-  // and the bar itself.
-  const photoHeight = Math.round(
-    Math.min(
-      (width * 4) / 3,
-      Math.max(300, windowHeight - insets.top - insets.bottom - 290),
-    ),
-  );
+  const photoHeight = Math.round((width * 4) / 3);
   const boutique = product.vendor_id
     ? boutiques.find(b => b.id === product.vendor_id)
     : undefined;
@@ -532,31 +511,28 @@ export default function ProductScreen() {
           <Plus size={15} color={colors.foreground} />
         </Touch>
       </View>
-      <Touch
-        haptic
-        style={styles.wishBtn}
-        onPress={() => toggleWish(product.id)}
-        accessibilityLabel={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-      >
-        <Heart
-          size={20}
-          color={colors.destructive}
-          fill={wished ? colors.destructive : 'transparent'}
-        />
-        <Text style={styles.wishText}>Wishlist</Text>
-      </Touch>
     </View>
   );
 
   // Help from AllBoutiqs, never the boutique directly: WhatsApp with the
-  // piece's name and link already written. Green, below Buy now and half and
-  // half with Add to bag; "Chat" in the bottom bar (client, 30 Dec 2026).
-  const openStylist = () =>
-    Linking.openURL(
-      `${CONFIG.whatsappUrl}?text=${encodeURIComponent(
-        `Hi AllBoutiqs, I'd like help with this piece: ${product.name} - ${SITE_URL}/product/${product.id}`,
-      )}`,
-    );
+  // piece's name and link already written - right below the sizes (as on
+  // the website, client corrections 2.3.6).
+  const stylist = (
+    <Touch
+      style={styles.stylist}
+      accessibilityRole="link"
+      onPress={() =>
+        Linking.openURL(
+          `${CONFIG.whatsappUrl}?text=${encodeURIComponent(
+            `Hi AllBoutiqs, I'd like help with this piece: ${product.name} - ${SITE_URL}/product/${product.id}`,
+          )}`,
+        )
+      }
+    >
+      <MessageCircle size={16} color={colors.foreground} strokeWidth={1.6} />
+      <Text style={styles.stylistText}>Speak to a stylist</Text>
+    </Touch>
+  );
 
   // A sold-out size the boutique makes to order: the charge, the days,
   // online-only payment and the 24-hour cancel spelled out (website
@@ -688,15 +664,6 @@ export default function ProductScreen() {
     go(signedIn || support?.available ? '/checkout?buyNow=1' : '/signin');
   };
 
-  const buyNowButton = (
-    <Button
-      label={soldOut ? 'Out of Stock' : 'Buy now'}
-      disabled={soldOut}
-      style={styles.flexBtn}
-      onPress={buyNow}
-    />
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader back />
@@ -705,15 +672,6 @@ export default function ProductScreen() {
         contentContainerStyle={{ paddingBottom: 90 + insets.bottom }}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!pinching}
-        scrollEventThrottle={32}
-        onScroll={e => {
-          scrollTop.current = e.nativeEvent.contentOffset.y;
-          updateBar();
-        }}
-        onLayout={e => {
-          viewHeight.current = e.nativeEvent.layout.height;
-          updateBar();
-        }}
       >
         {/* Gallery: spread two fingers on a photo to zoom in, pinch to zoom
             out; a tap opens it full screen (client, 8 Dec 2026). */}
@@ -968,10 +926,16 @@ export default function ProductScreen() {
                 );
               })}
             </View>
+            {quantityRow}
             {madeToOrderNote}
+            {stylist}
           </View>
         ) : (
-          <View style={[styles.block, styles.noTop]}>{madeToOrderNote}</View>
+          <View style={[styles.block, styles.noTop]}>
+            {quantityRow}
+            {madeToOrderNote}
+            {stylist}
+          </View>
         )}
         {missing ? <Text style={styles.missing}>{missing}</Text> : null}
 
@@ -986,46 +950,9 @@ export default function ProductScreen() {
           </View>
         ) : null}
 
-        {/* Quantity and wishlist, Buy now, then WhatsApp and Add to bag half
-            and half, as on the website (client, 30 Dec 2026). */}
-        <View
-          style={[styles.block, styles.actions]}
-          onLayout={e => {
-            const { y, height } = e.nativeEvent.layout;
-            actionsAt.current = { top: y, bottom: y + height };
-            updateBar();
-          }}
-        >
-          {quantityRow}
-          <View style={styles.barRow}>{buyNowButton}</View>
-          <View style={styles.barRow}>
-            <Touch
-              style={[styles.whatsApp, styles.flex1]}
-              accessibilityRole="link"
-              onPress={openStylist}
-            >
-              <WhatsAppIcon size={18} color={colors.white} />
-              <Text style={[styles.whatsAppText, styles.flexShrink]}>
-                Speak to a stylist
-              </Text>
-            </Touch>
-            {soldOut ? null : (
-              <Touch
-                haptic
-                style={[styles.addToBag, styles.flex1]}
-                accessibilityRole="button"
-                onPress={addToBag}
-              >
-                <Text style={styles.addToBagText}>
-                  {added ? 'Go to bag' : 'Add to bag'}
-                </Text>
-              </Touch>
-            )}
-          </View>
-        </View>
-
         {/* AllBoutiqs' Google rating (website stage e10ad3c, 9bd22fe): where
-            the website has it, under the buttons. A tap scrolls down to the Google reviews.
+            the website has it, under Buy Now (here the buttons are in the
+            bar at the bottom). A tap scrolls down to the Google reviews.
             Hidden until there are Google reviews. */}
         <GoogleRatingBadge
           style={styles.googleBadge}
@@ -1301,27 +1228,43 @@ export default function ProductScreen() {
         <RecentlyViewedRail excludeId={product.id} />
       </ScrollView>
 
-      {/* Chat + Buy now, while the buttons above are off screen */}
-      {showBar ? (
-        <View
-          style={[
-            styles.bar,
-            styles.barRow,
-            { paddingBottom: 10 + insets.bottom },
-          ]}
+      {/* Sticky actions: wishlist, Add to bag, Buy now */}
+      <View style={[styles.bar, { paddingBottom: 10 + insets.bottom }]}>
+        <Touch
+          haptic
+          style={styles.wishBtn}
+          onPress={() => toggleWish(product.id)}
+          accessibilityLabel={
+            wished ? 'Remove from wishlist' : 'Add to wishlist'
+          }
         >
-          <Touch
-            style={styles.whatsApp}
-            accessibilityRole="link"
-            accessibilityLabel="Chat on WhatsApp: speak to a stylist"
-            onPress={openStylist}
-          >
-            <WhatsAppIcon size={18} color={colors.white} />
-            <Text style={styles.whatsAppText}>Chat</Text>
-          </Touch>
-          {buyNowButton}
-        </View>
-      ) : null}
+          <Heart
+            size={20}
+            color={wished ? colors.primary : colors.foreground}
+            fill={wished ? colors.primary : 'transparent'}
+          />
+        </Touch>
+        <Button
+          label={soldOut ? 'Out of Stock' : added ? 'Go to bag' : 'Add to bag'}
+          disabled={soldOut}
+          variant="outline"
+          style={styles.flexBtn}
+          icon={
+            added ? (
+              <ArrowRight size={16} color={colors.foreground} />
+            ) : (
+              <ShoppingBag
+                size={16}
+                color={soldOut ? colors.mutedForeground : colors.foreground}
+              />
+            )
+          }
+          onPress={addToBag}
+        />
+        {!soldOut ? (
+          <Button label="Buy now" style={styles.flexBtn} onPress={buyNow} />
+        ) : null}
+      </View>
       {viewer !== null ? (
         <PhotoViewer
           images={images}
@@ -1471,7 +1414,8 @@ const styles = StyleSheet.create({
   qtyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
+    marginTop: 16,
   },
   qtyLabel: {
     fontFamily: fonts.sansMedium,
@@ -1667,54 +1611,30 @@ const styles = StyleSheet.create({
   },
   chooserButton: { marginTop: 20 },
   wishBtn: {
-    marginLeft: 'auto',
-    height: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  wishText: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    color: colors.foreground,
-  },
-  actions: { gap: 10 },
-  barRow: { flexDirection: 'row', gap: 10 },
-  flexBtn: { flex: 1, paddingHorizontal: 8 },
-  whatsApp: {
+    width: 50,
     height: 50,
-    paddingHorizontal: 10,
-    minWidth: 104,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 2,
-    backgroundColor: '#27A75B', // WhatsApp green, as on the website
-  },
-  whatsAppText: {
-    fontFamily: fonts.sansSemi,
-    fontSize: 11,
-    letterSpacing: 0.8,
-    textAlign: 'center',
-    textTransform: 'uppercase',
-    color: colors.white,
-  },
-  flexShrink: { flexShrink: 1 },
-  addToBag: {
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 2,
+    borderColor: colors.foreground,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  addToBagText: {
+  flexBtn: { flex: 1, paddingHorizontal: 8 },
+  stylist: {
+    height: 44,
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(35,31,26,0.2)',
+  },
+  stylistText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    letterSpacing: 2,
+    fontSize: 11,
+    letterSpacing: 2.4,
     textTransform: 'uppercase',
-    color: colors.primary,
+    color: colors.foreground,
   },
   soldOut: {
     fontFamily: fonts.sansMedium,
@@ -1799,6 +1719,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 12,
     paddingTop: 10,
