@@ -14,6 +14,7 @@ import { useOnScreen, useVideoTurn } from '@/lib/cardVideo';
 import { discountPercent, formatINR } from '@/lib/format';
 import { shopperVideo } from '@/lib/productMedia';
 import { useWishlist } from '@/lib/stores';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { LoopVideo } from './LoopVideo';
 import { Placeholder, Touch } from './ui';
@@ -56,7 +57,7 @@ export const ProductCard = memo(function ProductCard({
       <View style={[styles.photo, { width, height: (width * 4) / 3 }]}>
         {product.images[0] ? (
           <Image
-            source={{ uri: product.images[0] }}
+            source={{ uri: sizedPhoto(product.images[0], 720) }}
             style={StyleSheet.absoluteFill}
             resizeMode="contain"
           />

@@ -43,6 +43,7 @@ import {
   useStoreSummary,
   useVisitOrder,
 } from '@/lib/catalog';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 // At most this many boutique boards on Home; "All boutiques" has the rest.
@@ -147,7 +148,7 @@ export default function Home() {
                   <View style={styles.circle}>
                     {src ? (
                       <Image
-                        source={{ uri: src }}
+                        source={{ uri: sizedPhoto(src, 720) }}
                         style={StyleSheet.absoluteFill}
                         resizeMode="cover"
                       />

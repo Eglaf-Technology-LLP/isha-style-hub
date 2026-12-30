@@ -26,6 +26,7 @@ import {
   useShippingCharged,
 } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 // The boutique's shipping rates - only read (and shown) while customers are
@@ -164,7 +165,7 @@ export default function StoreScreen() {
               >
                 {boutiqueBanner(b) ? (
                   <Image
-                    source={{ uri: boutiqueBanner(b)! }}
+                    source={{ uri: sizedPhoto(boutiqueBanner(b)!, 1600) }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                   />
@@ -176,7 +177,7 @@ export default function StoreScreen() {
                 <View style={styles.logo}>
                   {b.logo_url ? (
                     <Image
-                      source={{ uri: b.logo_url }}
+                      source={{ uri: sizedPhoto(b.logo_url, 720) }}
                       style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />

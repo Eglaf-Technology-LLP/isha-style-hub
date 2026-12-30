@@ -26,6 +26,7 @@ import {
 } from '@/content/storefront';
 import { useHeroSlides } from '@/lib/catalog';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { LoopVideo } from './LoopVideo';
 import { Eyebrow, JaalPattern, Touch } from './ui';
@@ -148,7 +149,12 @@ function photo(slide: HeroSlide): ImageSourcePropType | null {
   if (!src) return null;
   if (typeof src === 'number') return src;
   if (BUNDLED_HERO_IMAGES[src]) return BUNDLED_HERO_IMAGES[src];
-  return { uri: src.startsWith('/') ? `${CONFIG.siteUrl}${src}` : src };
+  // Full width, so the 1600 px copy (an R2 photo's; others as they are).
+  return {
+    uri: src.startsWith('/')
+      ? `${CONFIG.siteUrl}${src}`
+      : sizedPhoto(src, 1600),
+  };
 }
 
 const videoUri = (src: string) =>

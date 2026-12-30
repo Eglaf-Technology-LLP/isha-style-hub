@@ -1,10 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LEGAL_PATHS } from '@/content/legal';
 import { formatDateInWordsWithDay } from '@/lib/dates';
-import {
-  CANCELLATION_FEE_PCT,
-  CUSTOMER_CANCEL_WINDOW_HOURS,
-} from '@/lib/orders';
+import { CUSTOMER_CANCEL_WINDOW_HOURS } from '@/lib/orders';
 import { UNBOXING_RULE } from '@/lib/unboxing';
 import { returnWindowAdjective } from '@/lib/settings';
 import { useShipsBy } from '@/lib/shipsBy';
@@ -60,10 +57,9 @@ export function CheckoutLineRules({
 
 // Above the Pay / Place order button (the website's CheckoutTermsNote,
 // client corrections Part 2, A23.1): what the customer agrees to, with
-// links, and the cancellation rule - full refund to the wallet, 5%
-// cancellation fee (GST included) back to the original payment (website
-// 964895b, client 14 Dec 2026). The policies open over checkout, so it isn't
-// lost. `compact` (the bottom bar) leaves out the cancellation rule. The
+// links, and the cancellation line, in the client's words and linked to the
+// Return & Refund Policy (client 29 Dec 2026, point 4). The policies open over checkout, so it isn't
+// lost. `compact` (the bottom bar) leaves out the cancellation line. The
 // links are in the link colour, medium weight and underlined, so they read
 // as links (website 4448ae0, client 16 Dec 2026).
 export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
@@ -89,11 +85,10 @@ export function CheckoutTermsNote({ compact = false }: { compact?: boolean }) {
       {!compact ? (
         <>
           <Text style={styles.termsText}>
-            You can cancel within {CUSTOMER_CANCEL_WINDOW_HOURS} hours of
-            placing the order, until the courier picks it up - full refund to
-            your AllBoutiqs Wallet, or to your original payment less a{' '}
-            {CANCELLATION_FEE_PCT}% cancellation fee (GST included). If the
-            boutique or AllBoutiqs cancels it, you get a full refund.
+            {link(
+              LEGAL_PATHS.returns,
+              `Free cancellation within ${CUSTOMER_CANCEL_WINDOW_HOURS} hours – full refund to your AllBoutiqs Wallet.`,
+            )}
           </Text>
           {/* The 24-hour unboxing rule (client, 27 Nov 2026), also in the
               Delivered email / bell and on the order. */}

@@ -60,6 +60,7 @@ import {
   readSoldOutTerms,
 } from '@/lib/soldOutMadeToOrder';
 import { useGo, useParams } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 import { TONE } from './OrdersScreen';
 
@@ -399,7 +400,7 @@ function ItemRow({
       <View style={styles.thumb}>
         {it.image ? (
           <Image
-            source={{ uri: it.image }}
+            source={{ uri: sizedPhoto(it.image, 720) }}
             style={StyleSheet.absoluteFill}
             resizeMode="cover"
           />

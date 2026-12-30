@@ -58,6 +58,7 @@ import {
 import { CartItem, cartCount, cartTotal, useCart } from '@/lib/stores';
 import { cartStockProblemText, useSyncCartPrices } from '@/lib/syncCartPrices';
 import { toast } from '@/lib/toast';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 export default function Bag() {
@@ -290,7 +291,7 @@ export default function Bag() {
                   >
                     {item.productImage ? (
                       <Image
-                        source={{ uri: item.productImage }}
+                        source={{ uri: sizedPhoto(item.productImage, 720) }}
                         style={StyleSheet.absoluteFill}
                         resizeMode="cover"
                       />

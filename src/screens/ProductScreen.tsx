@@ -53,6 +53,7 @@ import {
 import { CONFIG } from '@/config';
 import { LEGAL_PATHS } from '@/content/legal';
 import { useVendorInfo, vendorAddressLine } from '@/lib/productExtras';
+import { sortSizes } from '@/lib/listing';
 import { mediaItems, shopperVideo, type MediaItem } from '@/lib/productMedia';
 import {
   returnWindowAdjective,
@@ -112,6 +113,7 @@ import {
 } from '@/lib/soldOutMadeToOrder';
 import { useSession } from '@/lib/auth';
 import { SITE_URL } from '@/lib/supabase';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 export default function ProductScreen() {
@@ -177,7 +179,8 @@ export default function ProductScreen() {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const reviewsY = useRef(0);
 
-  const sizes = product ? productSizes(product) : [];
+  // Small to big, as on the website.
+  const sizes = product ? sortSizes(productSizes(product)) : [];
   const colours = product ? productColors(product) : [];
   const variant = useMemo(() => {
     if (!product) return null;
@@ -1150,7 +1153,7 @@ export default function ProductScreen() {
             <View style={styles.sellerLogo}>
               {boutique?.logo_url ? (
                 <Image
-                  source={{ uri: boutique.logo_url }}
+                  source={{ uri: sizedPhoto(boutique.logo_url, 720) }}
                   style={styles.sellerLogoImage}
                   resizeMode="cover"
                 />

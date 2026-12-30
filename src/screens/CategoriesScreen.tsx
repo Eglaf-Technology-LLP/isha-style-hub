@@ -16,6 +16,7 @@ import {
   useStoreSummary,
 } from '@/lib/catalog';
 import { budgetHref, BUDGETS } from '@/lib/listing';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 // No "New in" or "Sale" here: the website took those links out of its
@@ -79,7 +80,7 @@ export default function Categories() {
                 <View style={styles.rowImage}>
                   {src ? (
                     <Image
-                      source={{ uri: src }}
+                      source={{ uri: sizedPhoto(src, 720) }}
                       style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />

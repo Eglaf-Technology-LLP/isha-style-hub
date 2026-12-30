@@ -10,10 +10,10 @@ import { supabase } from './supabase';
 //
 // The shopper checks out in a short-lived guest session (Supabase anonymous
 // sign-in): nothing about the order itself changes. Once it is placed, the
-// guest-checkout edge function moves it into the account with this email
-// (else this mobile number, else a new account; email first since 17 Dec
+// guest-checkout edge function moves it into the account with this
+// mobile number (else a new account with it; never by email since 29 Dec
 // 2026) and saves the address there, without signing anyone in. The guest
-// session then ends. My orders opens with the email or mobile + a code.
+// session then ends. My orders opens with the mobile number + a code.
 
 export { isGuestUser };
 

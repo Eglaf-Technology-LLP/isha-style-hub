@@ -18,6 +18,7 @@ import { summariseRefunds, useOrderRefunds } from '@/lib/orderRefunds';
 import { orderNumber, orderStatus, useMyOrders } from '@/lib/orders';
 import { paymentPill } from '@/lib/paymentMode';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 export const TONE = {
@@ -102,7 +103,7 @@ export default function OrdersScreen() {
               <View style={styles.thumb}>
                 {first?.image ? (
                   <Image
-                    source={{ uri: first.image }}
+                    source={{ uri: sizedPhoto(first.image, 720) }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                   />

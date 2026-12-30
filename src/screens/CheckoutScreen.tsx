@@ -90,6 +90,7 @@ const SOLD_OUT_IN_ORDER =
   'A size in your order is sold out – remove it, or go back to your bag to pick another size.';
 import { toast } from '@/lib/toast';
 import { useGo } from '@/navigation';
+import { sizedPhoto } from '@/lib/photo';
 import { colors, fonts } from '@/theme';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -121,8 +122,8 @@ export default function CheckoutScreen() {
   const user = useSession(st => st.user);
   // Not signed in: checkout without signing in, where the server takes it
   // (website, client 15 Dec 2026 point 1; src/lib/guestCheckout.ts). The
-  // placed order goes to the account with this email (else this mobile
-  // number, else a new one), without signing the shopper in. No saved
+  // placed order goes to the account with this mobile number (else a
+  // new one; never by email), without signing the shopper in. No saved
   // addresses and no wallet; the address is typed here.
   const guest = !user;
   const guestUserId = useSession(st => st.guestUserId);
@@ -701,7 +702,7 @@ export default function CheckoutScreen() {
                 <View style={styles.thumb}>
                   {i.productImage ? (
                     <Image
-                      source={{ uri: i.productImage }}
+                      source={{ uri: sizedPhoto(i.productImage, 720) }}
                       style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />

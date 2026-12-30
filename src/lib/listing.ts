@@ -74,27 +74,38 @@ export const budgetHref = (b: { min?: number; max?: number }) =>
     .filter(Boolean)
     .join('&')}`;
 
+// Small to big. The same size under two names shares a place.
 const SIZE_ORDER = [
-  'XXS',
-  'XS',
-  'S',
-  'M',
-  'L',
-  'XL',
-  'XXL',
-  '2XL',
-  '3XL',
-  'XXXL',
-  '4XL',
-  '5XL',
-  'FREE SIZE',
+  ['XXS'],
+  ['XS'],
+  ['S'],
+  ['M'],
+  ['L'],
+  ['XL'],
+  ['XXL', '2XL'],
+  ['3XL', 'XXXL'],
+  ['4XL'],
+  ['5XL'],
+  ['6XL'],
+  ['FREE SIZE'],
 ];
+const sizePlace = (s: string) =>
+  SIZE_ORDER.findIndex(names => names.includes(s.trim().toUpperCase()));
+
+// A joined size (S-M, L/XL, S to M) goes by its first size, right after that
+// size on its own: S, S-M, M, L, L-XL. Sizes we don't know go last.
+function sizeRank(size: string): number {
+  const place = sizePlace(size);
+  if (place !== -1) return place * 100;
+  const parts = size.split(/\s*[-–/]\s*|\s+to\s+/i).map(sizePlace);
+  if (parts.length !== 2 || parts.includes(-1)) return 9999;
+  return parts[0] * 100 + parts[1] + 1;
+}
+
 export function sortSizes(sizes: string[]): string[] {
   return [...sizes].sort((a, b) => {
-    const ia = SIZE_ORDER.indexOf(a.toUpperCase());
-    const ib = SIZE_ORDER.indexOf(b.toUpperCase());
-    if (ia !== -1 || ib !== -1)
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    const byRank = sizeRank(a) - sizeRank(b);
+    if (byRank !== 0) return byRank;
     const na = parseFloat(a);
     const nb = parseFloat(b);
     if (!isNaN(na) && !isNaN(nb)) return na - nb;

@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Heart, Home, LayoutGrid, Store, User } from 'lucide-react-native';
 import { ColorValue, StatusBar, StyleSheet, View } from 'react-native';
 import BootSplash from 'react-native-bootsplash';
@@ -14,6 +15,7 @@ import { PushPrompt } from '@/components/PushPrompt';
 import { SignOutToHome } from '@/components/SignOutToHome';
 import { ToastHost } from '@/components/ToastHost';
 import { startSession } from '@/lib/auth';
+import { primeHomeFromPhone } from '@/lib/catalog';
 import { syncWishlist } from '@/lib/stores';
 import HomeScreen from '@/screens/HomeScreen';
 import { colors, fonts } from '@/theme';
@@ -25,6 +27,15 @@ const queryClient = new QueryClient({
 // Signed-in state and the account wishlist, from the first frame.
 syncWishlist();
 startSession();
+
+// Home's data saved on the phone in the last 12 hours goes in place before
+// the first page is drawn, so Home shows at once (src/lib/homeCache.ts,
+// client 29 Dec 2026). Read while the splash is up; at most 400 ms, so slow
+// storage never holds the app (Home then loads as before).
+const homeFromPhone = Promise.race([
+  primeHomeFromPhone(queryClient).catch(() => undefined),
+  new Promise<void>(resolve => setTimeout(resolve, 400)),
+]);
 
 // The splash (ivory with the app icon) stays until the first page is drawn,
 // so there's no blank screen after it: hidden when navigation is ready (its
@@ -123,123 +134,142 @@ function Tabs() {
 }
 
 export default function App() {
+  const [homeReady, setHomeReady] = useState(false);
+  useEffect(() => {
+    homeFromPhone.finally(() => setHomeReady(true));
+  }, []);
+
   return (
     // Gestures (photo pinch zoom) need this around the whole app.
     <GestureHandlerRootView style={styles.root}>
       <QueryClientProvider client={queryClient}>
         <SafeAreaProvider>
           <StatusBar barStyle="dark-content" />
-          <NavigationContainer
-            theme={navTheme}
-            linking={linking}
-            onReady={hideSplash}
-          >
-            <Stack.Navigator
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-                animation: 'slide_from_right',
-              }}
+          {/* Drawn once Home's saved data is in place (the splash is up
+              meanwhile). */}
+          {homeReady ? (
+            <NavigationContainer
+              theme={navTheme}
+              linking={linking}
+              onReady={hideSplash}
             >
-              <Stack.Screen name="Tabs" component={Tabs} />
-              <Stack.Screen
-                name="Product"
-                getComponent={() => require('@/screens/ProductScreen').default}
-              />
-              <Stack.Screen
-                name="Category"
-                getComponent={() => require('@/screens/CategoryScreen').default}
-              />
-              <Stack.Screen
-                name="Store"
-                getComponent={() => require('@/screens/StoreScreen').default}
-              />
-              <Stack.Screen
-                name="Search"
-                getComponent={() => require('@/screens/SearchScreen').default}
-                options={{ animation: 'fade_from_bottom' }}
-              />
-              <Stack.Screen
-                name="Bag"
-                getComponent={() => require('@/screens/BagScreen').default}
-                options={{ animation: 'slide_from_bottom' }}
-              />
-              <Stack.Screen
-                name="SignIn"
-                getComponent={() => require('@/screens/SignInScreen').default}
-                options={{ animation: 'slide_from_bottom' }}
-              />
-              <Stack.Screen
-                name="Orders"
-                getComponent={() => require('@/screens/OrdersScreen').default}
-              />
-              <Stack.Screen
-                name="Order"
-                getComponent={() => require('@/screens/OrderScreen').default}
-              />
-              <Stack.Screen
-                name="Password"
-                getComponent={() => require('@/screens/PasswordScreen').default}
-              />
-              <Stack.Screen
-                name="MyProfile"
-                getComponent={() =>
-                  require('@/screens/MyProfileScreen').default
-                }
-              />
-              <Stack.Screen
-                name="Addresses"
-                getComponent={() =>
-                  require('@/screens/AddressesScreen').default
-                }
-              />
-              <Stack.Screen
-                name="Wallet"
-                getComponent={() => require('@/screens/WalletScreen').default}
-              />
-              <Stack.Screen
-                name="DeleteAccount"
-                getComponent={() =>
-                  require('@/screens/DeleteAccountScreen').default
-                }
-              />
-              <Stack.Screen
-                name="Invoice"
-                getComponent={() => require('@/screens/InvoiceScreen').default}
-              />
-              <Stack.Screen
-                name="Notifications"
-                getComponent={() =>
-                  require('@/screens/NotificationsScreen').default
-                }
-              />
-              <Stack.Screen
-                name="Legal"
-                getComponent={() => require('@/screens/LegalScreen').default}
-              />
-              <Stack.Screen
-                name="Complaint"
-                getComponent={() =>
-                  require('@/screens/ComplaintScreen').default
-                }
-                options={{ animation: 'slide_from_bottom' }}
-              />
-              <Stack.Screen
-                name="Checkout"
-                getComponent={() => require('@/screens/CheckoutScreen').default}
-              />
-              <Stack.Screen
-                name="OrderPlaced"
-                getComponent={() =>
-                  require('@/screens/OrderPlacedScreen').default
-                }
-                options={{ gestureEnabled: false, animation: 'fade' }}
-              />
-            </Stack.Navigator>
-            <ConsentGate />
-            <PushPrompt />
-            <SignOutToHome />
-          </NavigationContainer>
+              <Stack.Navigator
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                  animation: 'slide_from_right',
+                }}
+              >
+                <Stack.Screen name="Tabs" component={Tabs} />
+                <Stack.Screen
+                  name="Product"
+                  getComponent={() =>
+                    require('@/screens/ProductScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Category"
+                  getComponent={() =>
+                    require('@/screens/CategoryScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Store"
+                  getComponent={() => require('@/screens/StoreScreen').default}
+                />
+                <Stack.Screen
+                  name="Search"
+                  getComponent={() => require('@/screens/SearchScreen').default}
+                  options={{ animation: 'fade_from_bottom' }}
+                />
+                <Stack.Screen
+                  name="Bag"
+                  getComponent={() => require('@/screens/BagScreen').default}
+                  options={{ animation: 'slide_from_bottom' }}
+                />
+                <Stack.Screen
+                  name="SignIn"
+                  getComponent={() => require('@/screens/SignInScreen').default}
+                  options={{ animation: 'slide_from_bottom' }}
+                />
+                <Stack.Screen
+                  name="Orders"
+                  getComponent={() => require('@/screens/OrdersScreen').default}
+                />
+                <Stack.Screen
+                  name="Order"
+                  getComponent={() => require('@/screens/OrderScreen').default}
+                />
+                <Stack.Screen
+                  name="Password"
+                  getComponent={() =>
+                    require('@/screens/PasswordScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="MyProfile"
+                  getComponent={() =>
+                    require('@/screens/MyProfileScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Addresses"
+                  getComponent={() =>
+                    require('@/screens/AddressesScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Wallet"
+                  getComponent={() => require('@/screens/WalletScreen').default}
+                />
+                <Stack.Screen
+                  name="DeleteAccount"
+                  getComponent={() =>
+                    require('@/screens/DeleteAccountScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Invoice"
+                  getComponent={() =>
+                    require('@/screens/InvoiceScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Notifications"
+                  getComponent={() =>
+                    require('@/screens/NotificationsScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="Legal"
+                  getComponent={() => require('@/screens/LegalScreen').default}
+                />
+                <Stack.Screen
+                  name="Complaint"
+                  getComponent={() =>
+                    require('@/screens/ComplaintScreen').default
+                  }
+                  options={{ animation: 'slide_from_bottom' }}
+                />
+                <Stack.Screen
+                  name="Checkout"
+                  getComponent={() =>
+                    require('@/screens/CheckoutScreen').default
+                  }
+                />
+                <Stack.Screen
+                  name="OrderPlaced"
+                  getComponent={() =>
+                    require('@/screens/OrderPlacedScreen').default
+                  }
+                  options={{ gestureEnabled: false, animation: 'fade' }}
+                />
+              </Stack.Navigator>
+              <ConsentGate />
+              <PushPrompt />
+              <SignOutToHome />
+            </NavigationContainer>
+          ) : null}
           <ToastHost />
         </SafeAreaProvider>
       </QueryClientProvider>
