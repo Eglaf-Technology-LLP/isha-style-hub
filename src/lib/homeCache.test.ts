@@ -38,7 +38,8 @@ const homeRaw = (saleTotal: number) => ({
   covers: {},
   google_reviews: null,
 });
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const flush = () =>
+  new Promise<void>(resolve => setTimeout(() => resolve(), 0));
 // No garbage-collection timers, so the test run can end.
 const newClient = () =>
   new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
