@@ -143,11 +143,9 @@ export function ProductMediaGallery({ images, productName, video }: ProductMedia
       <div className="min-w-0 flex-1">
         <div ref={stageRef} className="group relative -mx-4 bg-ivory sm:mx-0">
           <div ref={emblaRef} className="overflow-hidden">
-            {/* Phones: short enough that the name and price show above the
-                Chat + Buy Now bar on the first screen (client, 30 Dec 2026). */}
             <div className="flex touch-pan-y">
               {items.map((item, index) => (
-                <div key={`${item.kind}-${item.src}-${index}`} className="relative aspect-[3/4] max-lg:max-h-[max(300px,calc(100svh-390px))] min-w-0 shrink-0 grow-0 basis-full overflow-hidden">
+                <div key={`${item.kind}-${item.src}-${index}`} className="relative aspect-[3/4] min-w-0 shrink-0 grow-0 basis-full overflow-hidden">
                   {item.kind === "image" ? (
                     <button
                       type="button"

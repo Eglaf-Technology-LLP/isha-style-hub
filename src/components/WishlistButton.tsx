@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 interface WishlistButtonProps {
   productId: string;
-  variant?: "icon" | "full" | "text";
+  variant?: "icon" | "full";
   className?: string;
 }
 
@@ -29,21 +29,6 @@ export function WishlistButton({ productId, variant = "icon", className }: Wishl
         <Heart className={cn("h-4 w-4", isWishlisted && "fill-current text-destructive")} />
         {isWishlisted ? "In Wishlist" : "Add to Wishlist"}
       </Button>
-    );
-  }
-
-  // A red heart and the word, no box (product page, above Buy Now).
-  if (variant === "text") {
-    return (
-      <button
-        type="button"
-        aria-pressed={isWishlisted}
-        className={cn("inline-flex h-12 items-center gap-2 text-sm hover:text-primary", className)}
-        onClick={handleClick}
-      >
-        <Heart className={cn("h-5 w-5 text-destructive", isWishlisted && "fill-current")} />
-        Wishlist
-      </button>
     );
   }
 

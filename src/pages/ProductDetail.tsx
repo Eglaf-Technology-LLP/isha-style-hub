@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Star,
   Truck,
+  MessageCircle,
 } from "lucide-react";
 import { COMPANY } from "@/lib/company";
 import { LEGAL_PATHS } from "@/lib/legal";
@@ -101,7 +102,6 @@ import {
 } from "@/hooks/useReturnWindowHours";
 import { isStaffProductView } from "@/lib/staffMode";
 import { discountPercent, formatINR } from "@/lib/format";
-import { WhatsAppIcon } from "@/components/BrandIcons";
 import { cn } from "@/lib/utils";
 import { FreeDeliveryBadge } from "@/components/storefront/FreeDeliveryBadge";
 import { colourCodes } from "@/lib/colors";
@@ -176,8 +176,7 @@ export default function ProductDetail() {
     },
   });
 
-  // Phones: a Chat + Buy Now bar whenever the main buttons are off screen,
-  // from the first screen on.
+  // Phones: an add-to-bag bar appears once the main buttons scroll away.
   const actionsRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   useEffect(() => {
@@ -186,8 +185,7 @@ export default function ProductDetail() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      const { top, bottom } = el.getBoundingClientRect();
-      setShowStickyBar(bottom < 0 || top > window.innerHeight);
+      setShowStickyBar(el.getBoundingClientRect().bottom < 0);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -676,7 +674,7 @@ export default function ProductDetail() {
         {!viewOnly && <Header />}
         <main className="store-container pb-20 pt-6 md:pt-10">
           <Skeleton className="mb-8 h-3 w-56 rounded-none" />
-          <div className="grid gap-5 md:gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 xl:gap-20">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 xl:gap-20">
             <div className="flex gap-4">
               <div className="hidden w-[76px] flex-col gap-3 lg:flex">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -686,7 +684,7 @@ export default function ProductDetail() {
                   />
                 ))}
               </div>
-              <Skeleton className="aspect-[3/4] flex-1 rounded-none max-lg:max-h-[max(300px,calc(100svh-390px))]" />
+              <Skeleton className="aspect-[3/4] flex-1 rounded-none" />
             </div>
             <div className="space-y-5">
               <Skeleton className="h-3 w-32 rounded-none" />
@@ -870,30 +868,17 @@ export default function ProductDetail() {
       </Link>
     );
 
-  // Help from AllBoutiqs, never the boutique directly (Part 8, 47): WhatsApp
-  // with the piece's name and link already written. Green, below Buy Now and
-  // half and half with Add to Cart; "Chat" in the phone bar (client, 30 Dec 2026).
-  const stylistLink = {
-    href: `${COMPANY.whatsappUrl}?text=${encodeURIComponent(
-      `Hi AllBoutiqs, I'd like help with this piece: ${product.name} - ${window.location.origin}/product/${product.id}`,
-    )}`,
-    target: "_blank",
-    rel: "noopener noreferrer",
-  };
-  const whatsappGreen =
-    "flex h-12 items-center justify-center bg-[#27A75B] text-[11px] font-semibold uppercase leading-tight text-white transition-colors hover:bg-[#1F8F4C]";
-
   return (
     <div className="min-h-screen bg-background">
       {!viewOnly && <Header />}
 
       <main>
-        <div className="store-container pb-14 md:pb-20 md:pt-8">
-          {/* Breadcrumb (not on phones: the first screen is the piece) */}
+        <div className="store-container pb-14 pt-5 md:pb-20 md:pt-8">
+          {/* Breadcrumb */}
           {!viewOnly && (
             <nav
               aria-label="Breadcrumb"
-              className="mb-8 hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex"
+              className="mb-5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:mb-8"
             >
               <Link to="/" className="shrink-0 hover:text-foreground">
                 Home
@@ -914,7 +899,7 @@ export default function ProductDetail() {
             </nav>
           )}
 
-          <div className="grid gap-5 md:gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 xl:gap-20">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 xl:gap-20">
             {/* Product media: optional approved video + image album */}
             <ProductMediaGallery
               images={galleryImages}
@@ -943,7 +928,7 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              <h1 className="mt-3 font-serif text-2xl leading-[1.15] tracking-tight sm:text-[2rem] md:text-[2.6rem]">
+              <h1 className="mt-3 font-serif text-[2rem] leading-[1.1] tracking-tight md:text-[2.6rem]">
                 {product.name}
               </h1>
 
@@ -1163,6 +1148,20 @@ export default function ProductDetail() {
                     </ul>
                   </div>
                 )}
+                {/* Help from AllBoutiqs, never the boutique directly (Part 8, 47):
+                    WhatsApp with the piece's name and link already written. */}
+                {!viewOnly && (
+                  <a
+                    href={`${COMPANY.whatsappUrl}?text=${encodeURIComponent(
+                      `Hi AllBoutiqs, I'd like help with this piece: ${product.name} - ${window.location.origin}/product/${product.id}`,
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-11 w-full items-center justify-center gap-2 border border-foreground/20 text-[11px] font-medium uppercase tracking-[0.22em] text-foreground/80 transition-colors hover:border-foreground hover:text-primary"
+                  >
+                    <MessageCircle className="h-4 w-4" /> Speak to a stylist
+                  </a>
+                )}
               </div>
 
               <div className={cn(CUSTOMISATION_ENABLED && "mt-7")}>
@@ -1178,10 +1177,7 @@ export default function ProductDetail() {
               {/* Actions (none for staff, who only look) */}
               {!viewOnly && (
                 <div ref={actionsRef} className="mt-8 space-y-3">
-                  <div className="flex items-center gap-4">
-                    <span className="text-[12px] font-medium uppercase tracking-[0.2em]">
-                      Quantity
-                    </span>
+                  <div className="flex gap-3">
                     <div className="flex h-12 shrink-0 items-center border border-foreground/20">
                       <button
                         type="button"
@@ -1212,41 +1208,28 @@ export default function ProductDetail() {
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={soldOut}
+                      className="h-12 flex-1 bg-primary text-[11px] font-medium uppercase tracking-[0.22em] text-primary-foreground transition-colors hover:bg-maroon-deep disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                    >
+                      {soldOut ? "Out of Stock" : "Add to Cart"}
+                    </button>
                     <WishlistButton
                       productId={product.id}
-                      variant="text"
-                      className="ml-auto"
+                      className="h-12 w-12 shrink-0 rounded-none border border-foreground/20 bg-transparent shadow-none backdrop-blur-none hover:border-foreground hover:bg-transparent hover:shadow-none"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleBuyNow}
-                    disabled={soldOut}
-                    className="h-12 w-full bg-primary text-[11px] font-medium uppercase tracking-[0.22em] text-primary-foreground transition-colors hover:bg-maroon-deep disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-                  >
-                    {soldOut ? "Out of Stock" : "Buy Now"}
-                  </button>
-                  <div className={cn("grid gap-3", !soldOut && "grid-cols-2")}>
-                    <a
-                      {...stylistLink}
-                      className={cn(
-                        whatsappGreen,
-                        "gap-1.5 px-1 tracking-[0.06em] sm:gap-2 sm:tracking-[0.16em]",
-                      )}
+                  {!soldOut && (
+                    <button
+                      type="button"
+                      onClick={handleBuyNow}
+                      className="h-12 w-full border border-foreground text-[11px] font-medium uppercase tracking-[0.22em] transition-colors hover:bg-foreground hover:text-background"
                     >
-                      <WhatsAppIcon className="h-5 w-5 shrink-0" /> Speak to a
-                      stylist
-                    </a>
-                    {!soldOut && (
-                      <button
-                        type="button"
-                        onClick={handleAddToCart}
-                        className="h-12 border border-primary text-[11px] font-medium uppercase tracking-[0.22em] text-primary transition-colors hover:bg-primary/10"
-                      >
-                        Add to Cart
-                      </button>
-                    )}
-                  </div>
+                      Buy Now
+                    </button>
+                  )}
                   {/* Stock Notification for Out of Stock */}
                   {soldOut && (
                     <StockNotificationButton
@@ -1576,7 +1559,7 @@ export default function ProductDetail() {
 
       {!viewOnly && <Footer />}
 
-      {/* Phones: Chat + Buy Now while the main buttons are off screen */}
+      {/* Phones: add-to-cart bar once the main buttons scroll away */}
       {!viewOnly && (
         <div
           className={cn(
@@ -1585,23 +1568,26 @@ export default function ProductDetail() {
           )}
           aria-hidden={!showStickyBar}
         >
-          <div className="store-container flex items-center gap-3 py-3">
-            <a
-              {...stylistLink}
-              tabIndex={showStickyBar ? 0 : -1}
-              aria-label="Chat on WhatsApp: speak to a stylist"
-              className={cn(whatsappGreen, "shrink-0 gap-2 px-6 tracking-[0.16em]")}
-            >
-              <WhatsAppIcon className="h-5 w-5 shrink-0" /> Chat
-            </a>
+          <div className="store-container flex items-center gap-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm">{product.name}</p>
+              <p className="text-sm font-medium">
+                {formatINR(piecePrice)}
+                {[selectedSize, selectedColor].filter(Boolean).length > 0 && (
+                  <span className="ml-2 font-normal text-muted-foreground">
+                    {[selectedSize, selectedColor].filter(Boolean).join(" / ")}
+                  </span>
+                )}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={handleBuyNow}
+              onClick={handleAddToCart}
               disabled={soldOut}
               tabIndex={showStickyBar ? 0 : -1}
-              className="h-12 flex-1 bg-primary text-[11px] font-medium uppercase tracking-[0.22em] text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+              className="h-12 shrink-0 bg-primary px-7 text-[11px] font-medium uppercase tracking-[0.22em] text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
             >
-              {soldOut ? "Out of Stock" : "Buy Now"}
+              {soldOut ? "Out of Stock" : "Add to Cart"}
             </button>
           </div>
         </div>
