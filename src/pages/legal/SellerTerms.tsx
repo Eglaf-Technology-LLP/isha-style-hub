@@ -29,7 +29,7 @@ const Privacy = ({ children = "Privacy Policy" }: { children?: ReactNode }) => (
 );
 
 // The client's "Terms & Working Process" for boutiques and designer brands,
-// Version 2.5 (December 2026), word for word. The section numbers are the
+// Version 2.6 (December 2026), word for word. The section numbers are the
 // Point numbers the text refers to, so keep the order.
 const sections: LegalSection[] = [
   // ---------------------------------------------------------------- PART A
@@ -125,8 +125,7 @@ const sections: LegalSection[] = [
         </ul>
         <p>
           In the Excel you pick where the photos are: “✓ Uploaded in my AllBoutiqs folder” (best), “✓ Uploaded in my own
-          Drive” (link in row 1, shared with “Anyone with the link”) or “✓ Sent another way” – only if our team has
-          agreed (write how in the Note).
+          Drive” (link on top, shared with “Anyone with the link”). Any other way only if our team has agreed.
         </p>
         <h3>Editing and AI</h3>
         <p>
@@ -245,7 +244,7 @@ const sections: LegalSection[] = [
             ],
             [
               "Courier charge (fixed, same for every category)",
-              "₹500 + GST per order for every product category (Point 7). It is already included in your MRP and is deducted from it on every order, COD or prepaid – it is never charged on top of your MRP. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible. Returns, refused deliveries, RTO and products that fail the quality check: you pay only this one fixed courier charge; no commission, technology & service fee or Payment Processing Service Fee is taken on these orders",
+              "₹500 + GST per piece for every product category (Point 7). It is already included in your MRP and is deducted from it for every piece, COD or prepaid – it is never charged on top of your MRP. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible. Returns, refused deliveries, RTO and products that fail the quality check: you pay only this one fixed courier charge; no commission, technology & service fee or Payment Processing Service Fee is taken on these orders",
               "Same",
             ],
             [
@@ -416,7 +415,12 @@ const sections: LegalSection[] = [
         <h3>Fixed courier charge – the same for every category</h3>
         <p>
           To keep it simple, AllBoutiqs has one fixed courier charge for every product category:{" "}
-          <strong>₹500 + 18% GST (₹90) = ₹590 per order</strong>, included in your MRP.
+          <strong>₹500 + 18% GST (₹90) = ₹590 per piece</strong>, included in your MRP.
+        </p>
+        <p>
+          One piece = one complete product as listed. For example, a lehenga set with lehenga, blouse and dupatta is one
+          piece, so the courier charge is ₹590 only, not ₹590 for each item in the set. If a customer orders 2 lehenga
+          sets, the charge is 2 × ₹590 = ₹1,180.
         </p>
         <p>
           Earlier, in Version 2.2, the courier charge was ₹350, ₹460 or ₹650, depending on the category. To make the
@@ -434,8 +438,8 @@ const sections: LegalSection[] = [
           it is a round figure.
         </p>
         <p>
-          Because the courier charge is already inside your MRP, it is deducted from your weekly settlement on every
-          order, COD or prepaid (Point 5) – nothing is added on top. Your settlement statement shows it as the courier
+          Because the courier charge is already inside your MRP, it is deducted from your weekly settlement for every
+          piece, COD or prepaid (Point 5) – nothing is added on top. Your settlement statement shows it as the courier
           charge + 18% GST; that GST is billed on the AllBoutiqs Fee Invoice and comes back to you as input tax credit,
           where eligible. The Excel shows the courier charge for each product in the automatic “Courier ₹” box.
         </p>
@@ -833,6 +837,7 @@ const sections: LegalSection[] = [
           <strong>Refund:</strong> processed to the customer within 7 working days after an approved inspection,
           subject to gateway and banking timelines.
         </p>
+        <p>COD refunds go to the customer’s Wallet, bank or UPI, never in cash.</p>
         <h3>Return protection and evidence</h3>
         <ul>
           <li>
@@ -1581,7 +1586,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          This Version 2.5 (December 2026) replaces Version 2.4 (December 2026) and Version 2.0 (October 2026). The
+          This Version 2.6 (December 2026) replaces Version 2.5 (December 2026) and Version 2.0 (October 2026). The
           main changes:
         </p>
         <h3>Listing, price and photos</h3>
@@ -1592,8 +1597,8 @@ const sections: LegalSection[] = [
             deducted from inside your MRP, never on top.
           </li>
           <li>
-            <strong>Point 7:</strong> one fixed courier charge – ₹500 + GST, every category (earlier ₹350, ₹460 or
-            ₹650) – included in your MRP, never on top; the website price may be rounded by ₹0–5 (up or down).
+            <strong>Point 7:</strong> one fixed courier charge – ₹500 + GST per piece, every category (earlier ₹350, ₹460
+            or ₹650) – included in your MRP, never on top; website price may be rounded by ₹0–5 up or down.
           </li>
           <li>
             <strong>Point 7:</strong> GST slab – price including courier, before GST, up to ₹2,500 = 5% (MRP up to

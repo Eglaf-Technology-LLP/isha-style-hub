@@ -36,7 +36,7 @@ const QA = ({ q, children }: { q: string; children: ReactNode }) => (
   </div>
 );
 
-// The client's FAQ for customers and boutiques, Version 1.2 (December 2026),
+// The client's FAQ for customers and boutiques, Version 1.3 (December 2026),
 // word for word: one section per topic, Part A and Part B as in the PDF.
 const sections: LegalSection[] = [
   // ------------------------------------------------- PART A – FOR CUSTOMERS
@@ -125,8 +125,11 @@ const sections: LegalSection[] = [
         </QA>
         <QA q="How do I get a refund on a COD order?">
           <p>
-            COD orders follow the same rules as prepaid orders. The refund is paid to your bank account or UPI ID, never
-            in cash.
+            A COD refund is never paid in cash. If the product is marked “Return Available” and you request the return
+            within the 24-hour return window, you can take the full product price in your AllBoutiqs Wallet, or a transfer
+            to your bank account or UPI ID minus 5% + 18% GST. If the product is damaged, defective, wrong or different
+            from the listing, tell us within 24 hours of delivery: you get a full refund with no deduction, even if it is
+            “Return Not Available”.
           </p>
         </QA>
       </>
@@ -328,10 +331,15 @@ const sections: LegalSection[] = [
         </QA>
         <QA q="What is the courier charge?">
           <p>
-            <strong>₹500 + 18% GST (₹90) = ₹590 per order</strong> – one fixed charge, the same for every product
+            <strong>₹500 + 18% GST (₹90) = ₹590 per piece</strong> – one fixed charge, the same for every product
             category. It is already included in your MRP
-            and is deducted from it on every order, COD or prepaid – never charged on top. Your statement shows it as
+            and is deducted from it for every piece, COD or prepaid – never charged on top. Your statement shows it as
             the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.
+          </p>
+          <p>
+            One piece = one complete product as listed. For example, a lehenga set with lehenga, blouse and dupatta is one
+            piece, so the courier charge is ₹590 only, not ₹590 for each item in the set. If a customer orders 2 lehenga
+            sets, the charge is 2 × ₹590 = ₹1,180.
           </p>
         </QA>
         <QA q="Which GST rate applies to my product?">
@@ -434,7 +442,7 @@ const sections: LegalSection[] = [
               Payment Processing Service Fee: 2% of the amount paid online (3% for EMI) + 18% GST on the fee only – none
               on COD orders.
             </li>
-            <li>Fixed courier charge: ₹500 + GST per order (already included in your MRP).</li>
+            <li>Fixed courier charge: ₹500 + GST per piece (already included in your MRP).</li>
           </ul>
           <p>
             Your product price is your MRP without GST and without the courier charge. Every deduction is shown in your
