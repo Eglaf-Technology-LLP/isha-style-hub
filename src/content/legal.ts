@@ -32,7 +32,7 @@ export interface LegalDoc {
 export type LegalDocKey = keyof typeof LEGAL_DOCS;
 
 // The version a customer accepts (the website's src/lib/legal.ts).
-export const LEGAL_UPDATED = '2026-11-13';
+export const LEGAL_UPDATED = '2026-12-31';
 // Date shown on the Shipping and Return & Refund policies.
 export const STORE_POLICIES_UPDATED = '2026-11-16';
 
@@ -49,29 +49,67 @@ export const LEGAL_PATHS = {
 } as const;
 
 export const TERMS: LegalDoc = {
-  eyebrow: 'Shopping on AllBoutiqs',
+  eyebrow: 'For customers of AllBoutiqs',
   title: 'Terms & Conditions',
-  updated: '2026-11-13',
+  updated: '2026-12-31',
   intro: [
     {
       p: [
-        'Please read these terms before you create an account or order. Sellers have their own Terms & Working Process.',
+        'Please read these Terms before you buy. In short: every product is sold by a boutique; we check it before it reaches you; you can cancel within 24 hours; returns follow our Return & Refund Policy.',
+      ],
+    },
+    {
+      p: [
+        'Issued by AllBoutiqs Private Limited · CIN U47912GJ2026PTC183684 · GSTIN 24ABGCA7307J1ZP · Effective from the official AllBoutiqs launch date · Registered office: PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat',
       ],
     },
   ],
   sections: [
     {
       id: 'about',
-      title: 'About these terms',
+      title: 'Who we are',
       blocks: [
         {
           p: [
-            'AllBoutiqs (allboutiqs.com) is a marketplace run by AllBoutiqs Private Limited, where independent boutiques and designer labels sell to you. Each piece is sold by the boutique named on its page; AllBoutiqs takes the order and payment, checks the piece and delivers it. These terms, with our ',
+            'AllBoutiqs is an online marketplace for selected boutiques and designer brands, run by AllBoutiqs Private Limited (CIN U47912GJ2026PTC183684 · GSTIN 24ABGCA7307J1ZP), registered office PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat.',
+          ],
+        },
+        {
+          p: [
+            'Every product is sold by the boutique (seller) shown on the product page. AllBoutiqs does not make or own the products. We run the website, take your payment, check every order at our office before it is sent to you, arrange delivery, returns and refunds, and handle your complaints.',
+          ],
+        },
+      ],
+      part: 'Part A – About AllBoutiqs',
+    },
+    {
+      id: 'these-terms',
+      title: 'These Terms',
+      blocks: [
+        {
+          p: [
+            'These Terms & Conditions, our ',
+            {
+              t: 'Return & Refund Policy',
+              href: '/return-refund-policy',
+            },
+            ' and our ',
             {
               t: 'Privacy Policy',
               href: '/privacy-policy',
             },
-            ', apply when you create an account and whenever you shop.',
+            ' apply when you use allboutiqs.com or the app, create an account or place an order. When you create an account, you tick one box to agree to the Privacy Policy and these Terms. The box is never pre-ticked, and a second box for offers is optional. When you place an order, you agree to these Terms, our Return & Refund Policy and our Privacy Policy, as shown at checkout.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'who-can-buy',
+      title: 'Who can buy',
+      blocks: [
+        {
+          p: [
+            'You must be 18 or older and able to make a legal contract in India. A parent or guardian may buy for a minor. At present we deliver only within India.',
           ],
         },
       ],
@@ -81,53 +119,181 @@ export const TERMS: LegalDoc = {
       title: 'Your account',
       blocks: [
         {
-          ul: [
-            ['You must be 18 or older, or shop with a parent or guardian.'],
-            [
-              'Give your real name, email or mobile number and a full delivery address.',
-            ],
-            [
-              'Keep your sign-in codes and password private - what is done from your account is your responsibility.',
-            ],
+          p: [
+            'You can log in with your email or mobile number using a password or a one-time password (OTP). Keep your details correct and your login safe. You are responsible for orders placed from your account. Tell us at once if you think someone else has used it.',
+          ],
+        },
+        {
+          p: [
+            'You can also order without logging in. When you place the order, your AllBoutiqs account is created automatically with the email address or mobile number you fill in with your delivery address, especially your email address, so please enter it correctly. To track your order, log in with the same email address or mobile number and a one-time password (OTP), then open ',
+            {
+              t: 'My Orders',
+              href: '/orders',
+            },
+            '.',
           ],
         },
       ],
     },
     {
-      id: 'products-prices',
-      title: 'Products and prices',
+      id: 'products',
+      title: 'Product and seller details',
       blocks: [
         {
-          ul: [
-            [
-              'Prices are in Indian rupees and include GST. Delivery and any Cash on Delivery charge are shown before you pay.',
-            ],
-            [
-              'Boutiques describe and photograph their own pieces. Colours can look slightly different on screens, and handmade work can vary a little from piece to piece.',
-            ],
-            ["Check the boutique's size chart before you order."],
+          p: [
+            'Each product page shows the product details, price, sizes or length, colours, buying choices, “Return Available” or “Return Not Available”, Cash on Delivery status and delivery dates. It also shows the seller’s name, address, GSTIN, customer-care contact and grievance officer, the country of origin and, where the law requires, manufacturer or packer details.',
+          ],
+        },
+      ],
+      part: 'Part B – Products and prices',
+    },
+    {
+      id: 'colours-handwork',
+      title: 'Colours, handwork and photos',
+      blocks: [
+        {
+          p: [
+            'Colours can look slightly different on different screens. Handmade and hand-embroidered pieces can have small irregularities – this is part of handwork, not a defect. A difference of up to ±1 inch from the stated garment measurement, and up to ±2% of the stated length for sarees and fabric, is normal unless the product page promises an exact size. Where photos are AI-enhanced or show an AI-generated model, the product page says so.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'prices',
+      title: 'Prices',
+      blocks: [
+        {
+          p: [
+            'All prices are in Indian Rupees and are the final price including all taxes (GST). Any delivery charge is shown on the product page and at checkout; the full amount you pay is always shown before you pay. If a price is clearly wrong because of a technical or typing error, we may cancel the order and refund you in full. From 1 January 2027, when a product is on discount, its earlier price shown is the lowest price in the previous 30 days.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'offers',
+      title: 'Offers and coupons',
+      blocks: [
+        {
+          p: [
+            'Offers and coupon codes have their own conditions (validity, minimum order, eligible products), shown with the offer. Unless stated, offers cannot be combined. We may withdraw an offer that is misused.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'buying-choices',
+      title: 'Buying choices',
+      blocks: [
+        {
+          p: [
+            'A product may offer one or more choices: ',
+            {
+              b: 'Ready to Ship',
+            },
+            ' (made and in stock), ',
+            {
+              b: 'Standard Size',
+            },
+            ' (sizes XS to 6XL, made after you order) and ',
+            {
+              b: 'Custom Fit',
+            },
+            ' (made to your own measurements). Check the boutique’s Size guide before you order. Options such as sleeves, lining or length are shown with their price and extra days before you pay. The basic design of a product cannot be changed.',
+          ],
+        },
+      ],
+      part: 'Part C – Sizes, customisation and measurements',
+    },
+    {
+      id: 'measurements',
+      title: 'Custom Fit measurements',
+      blocks: [
+        {
+          p: [
+            'Give your measurements in the AllBoutiqs measurement form when you place your order, using the video and body diagram for help. You confirm them before stitching starts; they are then locked, and any change makes a new version that you confirm again.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'custom-fit',
+      title: 'Making your Custom Fit piece',
+      blocks: [
+        {
+          p: [
+            'You are responsible for the measurements you give. Every custom garment keeps a 1-inch seam margin. The boutique’s making time starts on the day your measurements are confirmed. The boutique never contacts you directly; our team may call you to help. Custom Fit orders must be paid online.',
           ],
         },
       ],
     },
     {
       id: 'orders',
-      title: 'Orders and payment',
+      title: 'Placing an order',
       blocks: [
         {
-          ul: [
-            [
-              'An order is placed when you choose Cash on Delivery, or when your online payment goes through. Online payments are handled securely by Razorpay.',
-            ],
-            [
-              'Cash on Delivery has a COD charge, shown at checkout and added to your total.',
-            ],
-            [
-              'A coupon applies only to the items and minimum order it is meant for, as shown at checkout.',
-            ],
-            [
-              'We may cancel an order - for example if a piece is out of stock, a price was clearly wrong, or the order looks fraudulent. Anything you paid is refunded in full.',
-            ],
+          p: [
+            'Your order is a request to buy. You receive an order confirmation by email or message. If your cart has products from more than one boutique, each boutique’s products become a separate order and may arrive in separate parcels. We may contact you to confirm an order where needed.',
+          ],
+        },
+      ],
+      part: 'Part D – Orders, payment and delivery',
+    },
+    {
+      id: 'payment',
+      title: 'Payment',
+      blocks: [
+        {
+          p: [
+            'You can pay by UPI, debit or credit card, net banking, wallets, EMI or Cash on Delivery, as shown at checkout. Online payments are processed by our licensed payment partner; AllBoutiqs does not store your full card details.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'cod',
+      title: 'Cash on Delivery',
+      blocks: [
+        {
+          p: [
+            'Cash on Delivery is available only where the product page shows it and for eligible PIN codes and order values. It is not available for Custom Fit orders. We may stop Cash on Delivery for an account after repeated refused or failed deliveries.',
+          ],
+        },
+        {
+          p: [
+            {
+              b: 'COD fee:',
+            },
+            ' Cash on Delivery orders have a COD fee of 3% of the order value + 18% GST, shown at checkout before you place the order. No COD fee is charged if a COD order is cancelled. Once a COD order is delivered, the COD fee is not refunded, even if the order is returned later. This does not apply if the product is damaged, defective or wrong; in that case the COD fee is also refunded.',
+          ],
+        },
+        {
+          p: [
+            {
+              b: 'COD refunds:',
+            },
+            ' A COD refund is never paid in cash. If the product is marked “Return Available” and you request the return within the 24-hour return window, you can take the full product price in your AllBoutiqs Wallet, or a transfer to your bank account or UPI ID minus 5% + 18% GST. If the product is damaged, defective, wrong or different from the listing, report it in My Orders within 24 hours of delivery with clear photos (compulsory): you get a full refund with no deduction, even if it is “Return Not Available”. Every returned product is first checked at the AllBoutiqs warehouse, and the refund is made after this check.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'emi',
+      title: 'EMI',
+      blocks: [
+        {
+          p: [
+            'EMI depends on your bank and card. Any interest or fee is charged by your bank as shown at checkout. No-Cost EMI is offered only on products where it is shown.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'tax-invoice',
+      title: 'Tax invoice',
+      blocks: [
+        {
+          p: [
+            'The tax invoice is issued in the boutique’s name as seller, marked “Sold through AllBoutiqs Marketplace”. You get a PDF copy in your account and a printed copy inside the parcel.',
           ],
         },
       ],
@@ -138,34 +304,127 @@ export const TERMS: LegalDoc = {
       blocks: [
         {
           p: [
-            'Pieces are checked at our quality-check centre in Deesa before they are sent to you. The delivery date at checkout is an estimate; you can track your order in ',
+            'Each product page shows a “Delivery by” date for your PIN code. A piece made for you also shows the estimated days until it ships. The date includes the boutique’s making or packing time, up to 3 working days for our quality check, and courier time. It is an estimate. Weather, holidays or courier issues can sometimes cause a delay, and in such cases we may update you. Please give a correct address and phone number and be available to receive the parcel.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'receiving',
+      title: 'Receiving your parcel',
+      blocks: [
+        {
+          p: [
+            'Check that the outer packaging is sealed before you accept the parcel. Do not accept a parcel that is open or clearly damaged, and tell us at once. For high-value orders we suggest recording a short unboxing video; it helps us settle any claim quickly.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'cancellations',
+      title: 'Cancellations & Refunds',
+      blocks: [
+        {
+          p: [
             {
-              t: 'My Orders',
-              href: '/orders',
+              b: '24-hour cancellation window:',
             },
-            '. Please keep your phone reachable for the courier.',
+            ' You can cancel your order within 24 hours of placing it, wherever cancellation is available for that product. The 24 hours run continuously and include Sundays and holidays. After 24 hours, the order cannot be cancelled.',
+          ],
+        },
+        {
+          p: [
+            'Example: if you order on Sunday at 10:00 AM, you can cancel until Monday at 10:00 AM.',
+          ],
+        },
+        {
+          ul: [
+            [
+              {
+                b: 'If you cancel a prepaid order',
+              },
+              ' (within the 24-hour window), choose how you would like your refund: a 100% refund to your AllBoutiqs Wallet, with no deduction; or a refund to your original payment method, with a 5% cancellation fee (GST included).',
+            ],
+            [
+              {
+                b: 'If your order is cancelled by the boutique or by AllBoutiqs',
+              },
+              ' – for example if the product is unavailable, the boutique cannot complete it, the price was clearly wrong, payment failed, or fraud or misuse is suspected – you receive a 100% refund with no deduction, to your original payment method or your AllBoutiqs Wallet, whichever you prefer.',
+            ],
+            [
+              {
+                b: 'Cancelled COD orders',
+              },
+              ' – no payment was taken, so there is nothing to refund and no charge.',
+            ],
+            [
+              {
+                b: 'Returns',
+              },
+              ' – refunded as per our ',
+              {
+                t: 'Return & Refund Policy',
+                href: '/return-refund-policy',
+              },
+              '.',
+            ],
+          ],
+        },
+        {
+          p: ['Cancellation refunds are processed within 7 working days.'],
+        },
+      ],
+      part: 'Part E – Cancellations and payments',
+    },
+    {
+      id: 'payment-disputes',
+      title: 'Payment disputes, chargebacks & bank holds',
+      blocks: [
+        {
+          p: [
+            'If your payment is later reversed, disputed, held or frozen by your bank, a payment partner or a cyber-crime authority, even months after your order:',
+          ],
+        },
+        {
+          ul: [
+            ['the order amount remains payable by you;'],
+            [
+              'we may cancel undelivered orders, hold refunds and wallet balance, and suspend your account until it is resolved;',
+            ],
+            [
+              'you must clear the amount or get the hold removed within 7 days of our notice;',
+            ],
+            [
+              'we may recover the amount and costs by legal means and share order details with the bank, payment partner or authority.',
+            ],
           ],
         },
       ],
     },
     {
       id: 'returns',
-      title: 'Cancellations, returns and refunds',
+      title: 'Returns and refunds',
       blocks: [
         {
-          ul: [
-            [
-              'You can cancel an order from My Orders within 24 hours of placing it, unless the courier has already picked it up. After that, ask for a return and refund once it is delivered.',
-            ],
-            [
-              'Returns follow the return policy shown on each product page; there are no exchanges. Request a Return & Refund from My Orders with photos of the piece; it must be unused, with its tags.',
-            ],
-            [
-              'A customised piece can be returned only if it arrives damaged or is the wrong item, within 24 hours of delivery.',
-            ],
-            [
-              'Refunds go back to your original payment method once the returned piece is received and checked.',
-            ],
+          p: [
+            'Returns, damaged, defective, wrong or different products, customised products, return pickup, inspection and return refunds are covered by our ',
+            {
+              t: 'Return & Refund Policy',
+              href: '/return-refund-policy',
+            },
+            ', which forms part of these Terms. A link to it is shown on every product page.',
+          ],
+        },
+      ],
+      part: 'Part F – Returns and the AllBoutiqs Wallet',
+    },
+    {
+      id: 'wallet',
+      title: 'AllBoutiqs Wallet',
+      blocks: [
+        {
+          p: [
+            'Your AllBoutiqs Wallet balance is shown in your account and can be used any time to shop on AllBoutiqs. It cannot be withdrawn as cash or transferred, and no interest is paid on the balance.',
           ],
         },
       ],
@@ -176,44 +435,153 @@ export const TERMS: LegalDoc = {
       blocks: [
         {
           p: [
-            'Reviews must be honest and about the piece you bought. We may remove reviews that are abusive, misleading or not about the product.',
+            'Only customers who bought the product can review it. Reviews must be honest and about your own experience. Paid, fake or abusive reviews are not allowed. We may remove reviews that break these Terms or the law; we do not remove a review only because it is negative.',
+          ],
+        },
+      ],
+      part: 'Part G – Using the website',
+    },
+    {
+      id: 'not-allowed',
+      title: 'Not allowed',
+      blocks: [
+        {
+          p: [
+            'Do not use false details, place fake orders, misuse returns, coupons or Cash on Delivery, copy content using bots or scrapers, try to hack the website, or upload anything unlawful. We may block an account or cancel orders where we find misuse, and we may also take legal action where appropriate.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'content-brands',
+      title: 'Our content and brands',
+      blocks: [
+        {
+          p: [
+            'The AllBoutiqs name, logo and website content belong to AllBoutiqs; product photos and designs belong to the boutiques. Do not copy them for commercial use. If you believe a listing infringes your rights, write to ',
+            {
+              t: 'grievance@allboutiqs.com',
+              href: 'mailto:grievance@allboutiqs.com',
+            },
+            ' with details; we will review it.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ranking',
+      title: 'How products are ordered',
+      blocks: [
+        {
+          p: [
+            'Products are ranked by relevance to your search, availability, delivery time, ratings and newness. Any sponsored or promoted product is marked “Sponsored”.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'messages',
+      title: 'Messages',
+      blocks: [
+        {
+          p: [
+            'Order, delivery, return and refund updates are always sent by email, SMS or WhatsApp. Tick the offers box to also get our offers and new arrivals. If you ever receive a message you do not want, reply STOP or write to us, and we will stop it.',
           ],
         },
       ],
     },
     {
       id: 'responsibility',
-      title: 'Responsibility',
+      title: 'Our responsibility',
       blocks: [
         {
           p: [
-            'Each boutique is responsible for the pieces it sells. AllBoutiqs is not liable for indirect losses, and its total liability for an order is limited to what you paid for that order. Nothing here takes away your rights under the Consumer Protection Act, 2019.',
+            'The boutique is responsible for the product it sells, including its quality. AllBoutiqs is responsible for the services we provide: payment, delivery, returns, refunds and complaint handling. Our check before dispatch is an extra step to help you; it does not make AllBoutiqs responsible for the product. We are not responsible for indirect loss. Nothing in these Terms removes your rights under the Consumer Protection Act, 2019 or any right the law does not allow us to exclude.',
+          ],
+        },
+      ],
+      part: 'Part H – Legal',
+    },
+    {
+      id: 'errors',
+      title: 'Errors',
+      blocks: [
+        {
+          p: [
+            'Our platform is run by people and technology, so errors in price, stock, description or delivery date can happen. If we find an error, we may cancel the order with a full refund, or correct it with your consent. Please contact our customer support for any error.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'outside-control',
+      title: 'Events outside our control',
+      blocks: [
+        {
+          p: [
+            'We are not responsible for delays caused by events outside our reasonable control, such as natural disasters, strikes, pandemics, government orders or courier or network failures. We will tell you and, if an order cannot be completed, refund you in full.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'changes',
+      title: 'Changes to these Terms',
+      blocks: [
+        {
+          p: [
+            'We may update these Terms. The latest version is always on allboutiqs.com, and we tell you about important changes. Your order is governed by the version in force when you placed it, unless the law requires otherwise.',
           ],
         },
       ],
     },
     {
       id: 'changes-law',
-      title: 'Changes, law and disputes',
+      title: 'Law and disputes',
       blocks: [
         {
           p: [
-            'We may update these terms; the date at the top shows the latest version. They are governed by the laws of India, and the courts at Deesa, Gujarat decide any dispute.',
+            'These Terms are governed by the laws of India. Subject to your right to approach a Consumer Commission under the Consumer Protection Act, 2019, courts at Deesa, Gujarat have jurisdiction. You can also contact the National Consumer Helpline on 1915.',
           ],
         },
       ],
     },
     {
       id: 'contact',
-      title: 'Questions and complaints',
+      title: 'Help and grievances',
       blocks: [
         {
           p: [
-            'We aim to acknowledge every complaint within 24 hours and resolve it within 7 days.',
+            'Customer support: ',
+            {
+              t: 'support@allboutiqs.com',
+              href: 'mailto:support@allboutiqs.com',
+            },
+            ' · WhatsApp ',
+            {
+              t: '+91 78019 40567',
+              href: 'https://wa.me/917801940567',
+            },
+            ' (WhatsApp only) · Call ',
+            {
+              t: '+91 76004 84789',
+              href: 'tel:+917600484789',
+            },
+            ' (12:00 PM – 8:00 PM).',
           ],
         },
         {
           grievance: true,
+        },
+        {
+          p: [
+            'We aim to acknowledge every complaint within 24 hours and to resolve it within 7 days.',
+          ],
+        },
+        {
+          p: [
+            'Version 2.3 · December 2026 · replaces Customer Terms & Conditions Version 2.2 (November 2026). Read with the AllBoutiqs Return & Refund Policy and Privacy Policy.',
+          ],
         },
       ],
     },
@@ -221,190 +589,647 @@ export const TERMS: LegalDoc = {
 };
 
 export const PRIVACY: LegalDoc = {
-  eyebrow: 'Your data',
+  eyebrow: 'For customers and boutiques & designer brands',
   title: 'Privacy Policy',
-  updated: '2026-11-13',
+  updated: '2026-12-31',
   intro: [
     {
       p: [
-        'This policy explains what personal data AllBoutiqs collects when you shop or sell with us, why, who it is shared with, and the choices you have. By using the site you agree to it.',
+        'Issued by AllBoutiqs Private Limited · CIN U47912GJ2026PTC183684 · GSTIN 24ABGCA7307J1ZP · Effective from the official AllBoutiqs launch date · Registered office: PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat',
       ],
     },
   ],
   sections: [
     {
-      id: 'who-we-are',
-      title: 'Who we are',
+      id: 'about',
+      title: 'About this Privacy Policy',
       blocks: [
         {
           p: [
-            'AllBoutiqs (allboutiqs.com) is a marketplace where independent boutiques and designer labels sell to customers across India. It is run by ',
+            'This Privacy Policy explains how AllBoutiqs collects, uses, shares, protects and keeps personal data, and how you can use your rights. It covers everyone who uses AllBoutiqs: customers, boutiques and designer brands (sellers), and visitors to our website and app.',
+          ],
+        },
+        {
+          p: [
             {
               b: 'AllBoutiqs Private Limited',
             },
-            ' (CIN U47912GJ2026PTC183684, GSTIN 24ABGCA7307J1ZP), PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat. In this policy "we" and "us" mean AllBoutiqs Private Limited.',
+          ],
+        },
+        {
+          p: [
+            'AllBoutiqs is operated by AllBoutiqs Private Limited, a company incorporated in India. For the purposes of the Digital Personal Data Protection Act, 2023, AllBoutiqs is the Data Fiduciary for the personal data described here.',
+          ],
+        },
+        {
+          p: [
+            'Registered office: PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat',
+          ],
+        },
+        {
+          p: ['CIN: U47912GJ2026PTC183684'],
+        },
+        {
+          p: ['GSTIN: 24ABGCA7307J1ZP'],
+        },
+        {
+          p: [
+            'This Policy follows the Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025, the Information Technology Act, 2000 and its rules, and the Consumer Protection (E-Commerce) Rules, 2020, as amended. It can be read on its own: you do not need any other document to understand what data we collect and why. This Policy is published in English; on request, we will provide it in any language listed in the Eighth Schedule to the Constitution of India.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'arrangement',
+      title: 'How this Policy is arranged',
+      blocks: [
+        {
+          ul: [
+            [
+              {
+                b: 'Part A – Customers:',
+              },
+              ' for anyone who browses, creates an account, orders, returns or contacts us.',
+            ],
+            [
+              {
+                b: 'Part B – Boutiques and designer brands:',
+              },
+              ' for anyone who registers, is selected and sells on AllBoutiqs.',
+            ],
+            [
+              {
+                b: 'Common sections',
+              },
+              ' (cookies, security, retention, your rights, complaints and changes) apply to everyone.',
+            ],
+          ],
+        },
+        {
+          p: [
+            'If you are both a customer and a boutique, both parts apply to you.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'in-short',
+      title: 'In short',
+      blocks: [
+        {
+          ul: [
+            [
+              'We collect only the data we need to run the marketplace, complete orders and payments, and meet the law.',
+            ],
+            ['We never sell your personal data.'],
+            [
+              'Boutiques do not get customers’ phone numbers or email addresses.',
+            ],
+            [
+              'Customer data and boutique data are used only for the purposes written here.',
+            ],
+            [
+              'You can ask to see, correct or delete your data, withdraw consent, or complain – details in Points 22 to 26.',
+            ],
           ],
         },
       ],
     },
     {
       id: 'what-we-collect',
-      title: 'What we collect',
+      title: 'What we collect from customers',
       blocks: [
         {
-          p: [
-            {
-              b: 'When you shop:',
-            },
-            ' your name, email address, mobile number, delivery addresses, your orders, cart and wishlist, return or exchange requests and the photos you add to them, and any measurements or notes you give for a customised piece.',
+          ul: [
+            ['Name, mobile number and email address.'],
+            ['Billing and delivery address with PIN code.'],
+            [
+              'Account and login details, including one-time passwords (OTP) sent to your email or phone.',
+            ],
+            ['Orders, order history, returns, refunds and cancellations.'],
+            ['Wishlist, cart and product enquiries.'],
+            [
+              'Body measurements you give for Custom Fit or Standard Size orders, and your saved measurement profile.',
+            ],
+            [
+              'Payment details needed to process a payment (we do not store full card, UPI or banking credentials), and bank or UPI details you give for a COD refund.',
+            ],
+            ['Messages, calls and emails with our support team.'],
+            ['Reviews, ratings, photos and videos you submit.'],
+            ['Device, browser, IP address, cookies and website usage data.'],
+            ['Information needed to prevent fraud and resolve disputes.'],
           ],
         },
+      ],
+      part: 'Part A – Customers',
+    },
+    {
+      id: 'how-we-use-it',
+      title: 'Why we use customer data',
+      blocks: [
         {
-          p: [
-            {
-              b: 'When you sell:',
-            },
-            ' your boutique and business details, PAN, GSTIN, business type, the details of the authorised and contact persons, your pickup address, your bank account for payouts, the documents you upload for verification, and your product listings and photos.',
-          ],
-        },
-        {
-          p: [
-            {
-              b: 'Payments:',
-            },
-            ' online payments are handled by Razorpay. We receive the payment status, the method used (for example UPI or card) and a transaction reference. We never see or store your full card number, CVV, UPI PIN or net-banking password.',
-          ],
-        },
-        {
-          p: [
-            {
-              b: 'On this website:',
-            },
-            ' your browser keeps your sign-in, cart and recently viewed pieces on your device so the site works between visits. We may also see basic technical details such as your browser and device type.',
+          ul: [
+            ['To create and manage your account and verify your login.'],
+            [
+              'To process orders, payments, returns, refunds and cancellations.',
+            ],
+            [
+              'To pack, quality-check and deliver your order through our logistics partners.',
+            ],
+            ['To make custom-fit garments using the measurements you confirm.'],
+            ['To give customer support and handle complaints.'],
+            ['To send order and service updates (these are not promotions).'],
+            ['To send offers and promotions with your consent (Point 9).'],
+            [
+              'To prevent fraud, misuse of returns or COD, and unauthorised access.',
+            ],
+            ['To improve the website, app and your shopping experience.'],
+            [
+              'To meet tax, accounting and legal requirements, including GST invoices.',
+            ],
           ],
         },
       ],
     },
     {
-      id: 'how-we-use-it',
-      title: 'How we use it',
+      id: 'what-boutiques-see',
+      title: 'What boutiques see about your order',
       blocks: [
         {
-          ul: [
-            [
-              'To take, pack, ship and deliver your orders, and to handle cancellations, returns, exchanges and refunds.',
-            ],
-            [
-              'To send sign-in codes by email or SMS, and order and delivery updates.',
-            ],
-            [
-              'To check pieces at our quality-check centre before they reach you.',
-            ],
-            [
-              'To verify boutiques before they sell, and to pay them for their sales.',
-            ],
-            [
-              "To issue GST invoices and meet our tax duties, including GST TCS and income-tax TDS on sellers' sales.",
-            ],
-            [
-              'To answer your questions and complaints, and to prevent fraud and misuse.',
-            ],
-            [
-              'To send newsletters and offers - only if you subscribed or agreed to promotional emails. You can stop them at any time from the link in the email or by writing to us.',
-            ],
+          p: [
+            'Boutiques see only what they need to make and pack your order: order ID, product, size, measurements for custom orders, price, order status, and your city and state.',
+          ],
+        },
+        {
+          p: [
+            'Your name and address appear on the boutique’s copy of the GST tax invoice only where the law requires it. Your phone number and email address are never shared with the boutique. All communication between you and the boutique goes through AllBoutiqs.',
+          ],
+        },
+        {
+          p: [
+            'Boutiques may use order information only to complete your order and meet legal or tax obligations. They may not contact you, add you to their own marketing, or share your details.',
           ],
         },
       ],
     },
     {
       id: 'who-we-share-with',
-      title: 'Who we share it with',
+      title: 'Who else receives customer data',
       blocks: [
         {
-          p: [
-            'We share only what each party needs to do its part. We do not sell your personal data.',
-          ],
+          p: ['We share only what each party needs:'],
         },
         {
           ul: [
             [
               {
-                b: 'The boutique',
+                b: 'Payment partners',
               },
-              ' that makes or sells your piece gets your name, delivery address and order details. It does not get your phone number or email - AllBoutiqs stays your point of contact.',
+              ' (such as Razorpay) – to process payments and refunds.',
             ],
             [
               {
-                b: 'Courier partners',
+                b: 'Courier and logistics partners',
               },
-              ' (through Shiprocket) get your name, address and phone number to deliver or pick up a parcel.',
+              ' (such as Shiprocket) – your name, delivery address and phone number, to deliver your order and pick up returns.',
             ],
             [
               {
-                b: 'Razorpay',
+                b: 'Technology, hosting, analytics and customer-support providers',
               },
-              ' processes online payments, refunds and payouts to boutiques.',
+              ' who work for us under confidentiality.',
             ],
             [
               {
-                b: 'Service providers',
+                b: 'Advertising and measurement platforms',
               },
-              ' that run the site for us: Supabase (database and hosting), Zoho Mail (emails) and Twilio (SMS codes). They may use the data only to provide their service to us.',
+              ' (such as Meta and Google) – website usage and campaign data, as explained in Point 18.',
             ],
             [
               {
-                b: 'Government and tax authorities',
+                b: 'Our professional advisers',
               },
-              ', courts and law enforcement, when the law requires it.',
+              ' (such as our chartered accountant and lawyers).',
+            ],
+            [
+              {
+                b: 'Banks, payment partners and cyber-crime or law-enforcement authorities',
+              },
+              ' – order and payment details, where needed for payment disputes, chargebacks and fraud checks.',
+            ],
+            [
+              {
+                b: 'The government e-way bill portal',
+              },
+              ' (ewaybillgst.gov.in) – your name and delivery address, to create e-way bills for orders above ₹50,000.',
+            ],
+            [
+              {
+                b: 'Government authorities, courts or law-enforcement agencies',
+              },
+              ', only where the law requires.',
+            ],
+          ],
+        },
+        {
+          p: ['We never sell customer data.'],
+        },
+      ],
+    },
+    {
+      id: 'payments',
+      title: 'Payments',
+      blocks: [
+        {
+          p: [
+            'Payments are processed by authorised payment partners under their own security standards. AllBoutiqs does not store complete card, UPI or net-banking credentials. For Cash on Delivery refunds, we ask for the bank or UPI details needed to send the refund.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'promotions',
+      title: 'Promotions and your consent',
+      blocks: [
+        {
+          p: [
+            'Promotional messages (offers by WhatsApp, SMS or email) are sent with your consent, given by ticking the separate, optional offers box. This box is not required to shop.',
+          ],
+        },
+        {
+          p: [
+            'You can stop promotions at any time by using the unsubscribe link, replying STOP, or writing to us. Order, delivery, refund and security messages continue even after you stop promotions, because they are needed to serve you.',
+          ],
+        },
+        {
+          p: [
+            'Simply browsing products does not make you a lead for promotions.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'reviews-measurements',
+      title: 'Reviews, photos and measurements',
+      blocks: [
+        {
+          p: [
+            'Reviews, ratings, photos and videos you submit may be shown on AllBoutiqs and used to promote the marketplace, as explained when you submit them. Please do not include another person’s personal data without their permission.',
+          ],
+        },
+        {
+          p: [
+            'Measurements you give are used only to make your order and are kept in your profile so you can reuse them. You can update or delete them from your account.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'boutique-data',
+      title: 'What we collect from boutiques',
+      blocks: [
+        {
+          ul: [
+            [
+              {
+                b: 'Registration details:',
+              },
+              ' boutique or brand name, owner or authorised person’s name, mobile number, WhatsApp number, email, city, PIN code, year established, Instagram, website and description.',
+            ],
+            [
+              {
+                b: 'Business and tax details:',
+              },
+              ' GSTIN and GST certificate, PAN, MSME/Udyam number (if any), business type and entity documents (for example partnership deed or certificate of incorporation).',
+            ],
+            [
+              {
+                b: 'Identity proof',
+              },
+              ' of the owner or authorised person, such as Aadhaar and PAN.',
+            ],
+            [
+              {
+                b: 'Bank details:',
+              },
+              ' account holder name, account number, IFSC and cancelled cheque or bank proof.',
+            ],
+            ['Customer-care contact and Grievance Officer details.'],
+            [
+              'Product listings, photos, videos, prices, stock, size charts and dispatch times.',
+            ],
+            [
+              'Orders, invoices, settlements, payouts and tax records (GST TCS and Income-tax TDS).',
+            ],
+            [
+              'Messages, calls and emails with our team, and dashboard login and activity records.',
+            ],
+          ],
+        },
+      ],
+      part: 'Part B – Boutiques and designer brands',
+    },
+    {
+      id: 'boutique-use',
+      title: 'Why we use boutique data',
+      blocks: [
+        {
+          ul: [
+            ['To review registrations and select boutiques.'],
+            ['To verify identity, business and tax details before onboarding.'],
+            ['To create and secure the seller dashboard.'],
+            ['To list and promote products, with credit to the boutique.'],
+            [
+              'To generate GST tax invoices in the boutique’s name, on its behalf.',
+            ],
+            [
+              'To process weekly settlements and payouts to the registered bank account.',
+            ],
+            [
+              'To deposit GST TCS and Income-tax TDS and issue tax certificates.',
+            ],
+            ['To arrange pickups, quality checks, deliveries and returns.'],
+            ['To handle customer complaints, returns and disputes.'],
+            ['To meet legal, tax and audit requirements.'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'boutique-public',
+      title: 'What is shown publicly about a boutique',
+      blocks: [
+        {
+          p: [
+            'The law requires marketplaces to show certain seller details to customers. On the product and boutique pages we show: business name, business address, GSTIN, MSME/Udyam number (if any), website and email (if any), customer-care contact, Grievance Officer name, designation and contact, country of origin, return, refund, warranty and delivery information, and ratings.',
+          ],
+        },
+        {
+          p: [
+            'Aadhaar, PAN, bank details and identity documents are never shown publicly.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'boutique-sharing',
+      title: 'Who receives boutique data',
+      blocks: [
+        {
+          ul: [
+            [
+              {
+                b: 'Customers',
+              },
+              ' – only the public seller details listed in Point 13.',
+            ],
+            [
+              {
+                b: 'Payment partners',
+              },
+              ' (such as Razorpay) – for settlements and payouts.',
+            ],
+            [
+              {
+                b: 'Courier and logistics partners',
+              },
+              ' (such as Shiprocket) – pickup address and contact, for collecting parcels.',
+            ],
+            [
+              {
+                b: 'Tax authorities',
+              },
+              ' – GST TCS and Income-tax TDS filings in your name.',
+            ],
+            [
+              {
+                b: 'The government e-way bill portal',
+              },
+              ' (ewaybillgst.gov.in) – your business name, GSTIN and pickup address, to create e-way bills on your behalf.',
+            ],
+            [
+              {
+                b: 'Our professional advisers and technology providers',
+              },
+              ', under confidentiality.',
+            ],
+            [
+              {
+                b: 'Government authorities, courts or law-enforcement agencies',
+              },
+              ', only where the law requires.',
+            ],
+          ],
+        },
+        {
+          p: ['We never sell boutique data.'],
+        },
+      ],
+    },
+    {
+      id: 'boutique-retention',
+      title: 'How long we keep boutique data',
+      blocks: [
+        {
+          ul: [
+            [
+              {
+                b: 'Invoices, settlement and tax records:',
+              },
+              ' at least 72 months from the due date of the annual GST return for that year, or longer if any appeal or proceeding is pending (CGST Act, Section 36), and as required under income-tax law.',
+            ],
+            [
+              {
+                b: 'Account, identity and bank details:',
+              },
+              ' while you sell on AllBoutiqs and after that only as long as the law requires or a dispute remains open.',
+            ],
+            [
+              {
+                b: 'Registrations not selected:',
+              },
+              ' kept only while they are reasonably needed for later selection rounds, then deleted on request or when no longer needed.',
             ],
           ],
         },
       ],
     },
     {
-      id: 'how-long',
-      title: 'How long we keep it',
+      id: 'legal-basis',
+      title: 'Legal basis',
       blocks: [
         {
           p: [
-            'We keep your account details while your account is open. Order, invoice and payment records are kept for as long as Indian tax and company law requires, even after an account is closed. Verification documents of a boutique are kept while it sells with us and for as long as the law requires afterwards.',
+            'We process personal data with your consent, or for legitimate uses allowed by the Digital Personal Data Protection Act, 2023, such as when you voluntarily give data for a specific purpose (for example placing an order or registering as a boutique), or to meet a legal obligation, a court order, or tax and accounting requirements.',
+          ],
+        },
+      ],
+      part: 'Common sections – For everyone',
+    },
+    {
+      id: 'consent',
+      title: 'Your consent',
+      blocks: [
+        {
+          p: [
+            'When you create an account or register, one tick accepts the Terms and confirms you have read this Policy:',
+          ],
+        },
+        {
+          ul: [
+            [
+              'Customers tick one box to agree to the Privacy Policy and the Terms & Conditions; boutiques tick “I agree to the Terms & Working Process and have read the Privacy Policy”. The box is never pre-ticked and links to the documents named in it. At checkout there is no box: the page shows links to the Terms & Conditions, the Return & Refund Policy and this Policy, and placing the order means you agree to them.',
+            ],
+            [
+              'Agreeing is acceptance of the contract (the Terms). Reading this Policy is an acknowledgement only – it is not consent to any extra purpose. We record the version, date and time of your acceptance.',
+            ],
+            [
+              'Promotions (customers): a separate and optional tick for our offers and news. You can shop without it.',
+            ],
+          ],
+        },
+        {
+          p: [
+            'Data you give us to place an order, register as a boutique, receive a payout or get support is used only for that purpose, as the Digital Personal Data Protection Act, 2023 allows (Point 16). Where we need your consent for any other purpose, we will ask for it separately, for that specific purpose only, before using your data.',
+          ],
+        },
+        {
+          p: [
+            'You can withdraw any consent at any time, as easily as you gave it, by writing to ',
+            {
+              t: 'grievance@allboutiqs.com',
+              href: 'mailto:grievance@allboutiqs.com',
+            },
+            ' (for promotions, also by using the unsubscribe link or replying STOP). After withdrawal we stop processing for that purpose, except where the law requires us to keep data. Withdrawal does not affect anything done before it, and some services (such as completing an open order or payout) may then not be possible.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'cookies',
+      title: 'Cookies and analytics',
+      blocks: [
+        {
+          p: ['We use cookies, pixels and similar tools of two kinds:'],
+        },
+        {
+          ul: [
+            [
+              {
+                b: 'Essential cookies:',
+              },
+              ' needed for login, cart, checkout, security and fraud prevention. The website cannot work without them.',
+            ],
+            [
+              {
+                b: 'Analytics and advertising tools:',
+              },
+              ' such as the Meta Pixel and Google tags, used to measure and improve our website and our ads.',
+            ],
+          ],
+        },
+        {
+          p: [
+            'You can block or delete cookies in your browser settings; some features may then not work.',
           ],
         },
       ],
     },
     {
       id: 'security',
-      title: 'Keeping it safe',
+      title: 'Security and data breaches',
       blocks: [
         {
           p: [
-            "The site is served only over encrypted connections (HTTPS). Access to personal data is limited by role: a boutique sees only its own orders, and a seller's verification documents and bank details are visible only to that seller and to authorised AllBoutiqs staff. No system is perfectly secure, but we work to protect your data and will tell you and the authorities if a breach affects you, as the law requires.",
+            'We use reasonable technical and organisational safeguards, including access controls, encryption where appropriate, and monitoring of access to personal data. We keep security logs for at least one year to detect and investigate unauthorised access.',
+          ],
+        },
+        {
+          p: [
+            'If a personal data breach happens, we will inform the affected people and the Data Protection Board of India as the law requires, explaining what happened, the likely impact and what we are doing about it.',
+          ],
+        },
+        {
+          p: [
+            'No system on the internet is completely secure, but we work to protect your data at all times.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'how-long',
+      title: 'How long we keep data',
+      blocks: [
+        {
+          p: [
+            'We keep personal data only as long as it is needed for the purpose for which it was collected, or as long as the law requires (for example tax, accounting and consumer-protection records). After that it is deleted or made anonymous. Boutique records follow Point 15.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'outside-india',
+      title: 'Processing outside India',
+      blocks: [
+        {
+          p: [
+            'Some of our technology and service providers may store or process data outside India. Where this happens, we follow the restrictions set by the Government of India under the Digital Personal Data Protection Act, 2023.',
           ],
         },
       ],
     },
     {
       id: 'your-rights',
-      title: 'Your choices and rights',
+      title: 'Your rights',
       blocks: [
         {
-          p: [
-            'Under the Digital Personal Data Protection Act, 2023 you can ask us to see the personal data we hold about you, to correct or update it, or to erase it when it is no longer needed for the purpose you gave it for or for a legal duty. You can withdraw a consent you gave (for example to promotional emails) at any time; this does not affect what was done before.',
+          ul: [
+            [
+              {
+                b: 'Access:',
+              },
+              ' ask what personal data we hold about you and how we use it.',
+            ],
+            [
+              {
+                b: 'Correction and updating:',
+              },
+              ' ask us to correct inaccurate or incomplete data.',
+            ],
+            [
+              {
+                b: 'Erasure:',
+              },
+              ' ask us to delete data that is no longer needed, unless the law requires us to keep it.',
+            ],
+            [
+              {
+                b: 'Withdraw consent:',
+              },
+              ' at any time, as explained in Point 17.',
+            ],
+            [
+              {
+                b: 'Grievance:',
+              },
+              ' raise a ticket, email or call us with any question or complaint about how your data is handled.',
+            ],
+            [
+              {
+                b: 'Nominate:',
+              },
+              ' choose a person to use these rights for you in case of death or incapacity.',
+            ],
           ],
         },
         {
           p: [
-            'You can change most of your details in ',
+            'To use any right, write to ',
             {
-              t: 'My account',
-              href: '/account',
+              t: 'grievance@allboutiqs.com',
+              href: 'mailto:grievance@allboutiqs.com',
             },
-            '. For anything else, write to ',
-            {
-              t: 'support@allboutiqs.com',
-              href: 'mailto:support@allboutiqs.com',
-            },
-            '.',
+            ' from your registered email or contact us through the details in Point 26. We may ask you to verify your identity.',
           ],
         },
       ],
@@ -415,38 +1240,140 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         {
           p: [
-            'AllBoutiqs is for adults. Anyone under 18 may use it only with a parent or guardian.',
+            'AllBoutiqs is meant for people aged 18 and above. We do not knowingly collect personal data of children. If a child’s data must be processed, we will first obtain verifiable consent from a parent or lawful guardian as the law requires. If we learn that a child’s data was collected without such consent, we will delete it.',
           ],
         },
       ],
     },
     {
-      id: 'changes',
-      title: 'Changes to this policy',
+      id: 'legal-disclosure',
+      title: 'Legal disclosure',
       blocks: [
         {
           p: [
-            'We may update this policy as the site or the law changes. The date at the top shows the latest version; if a change is important we will also tell you by email or on the site. Sellers should also read the ',
-            {
-              t: 'Terms & Working Process',
-              href: '/seller-terms',
-            },
-            '.',
+            'We may disclose personal data where reasonably necessary to comply with the law, a court order or a government request, to prevent fraud or misuse, to enforce our Terms, or to protect the rights and safety of customers, boutiques and AllBoutiqs.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'third-party-links',
+      title: 'Third-party links',
+      blocks: [
+        {
+          p: [
+            'Our website may link to other websites or services, such as a boutique’s Instagram page. Their privacy practices are their own; please read their policies.',
           ],
         },
       ],
     },
     {
       id: 'grievance-officer',
-      title: 'Questions and complaints',
+      title: 'Grievance Officer and complaints',
       blocks: [
         {
+          grievance: true,
+        },
+        {
           p: [
-            'For any question or complaint about your data, an order or the site, contact our Grievance Officer. We aim to acknowledge every complaint within 24 hours and resolve it within 7 days.',
+            'WhatsApp: ',
+            {
+              t: '+91 78019 40567',
+              href: 'https://wa.me/917801940567',
+            },
+            ' (WhatsApp only)',
           ],
         },
         {
-          grievance: true,
+          p: [
+            'Every complaint gets a ticket number. We aim to acknowledge every complaint within 24 hours and to resolve it within 7 days, as required by Rule 3(2)(a)(i) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, as amended by G.S.R. 120(E) dated 10 February 2026. Certain content-removal complaints have shorter legal deadlines, and we follow those.',
+          ],
+        },
+        {
+          p: [
+            'If you are not satisfied with our reply on a personal-data complaint, you may complain to the Data Protection Board of India.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'changes',
+      title: 'Changes to this Policy',
+      blocks: [
+        {
+          p: [
+            'We may update this Policy when the law, our services or our practices change. The latest version is always on allboutiqs.com. Where the law requires, we will notify you or ask for fresh consent.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'related-documents',
+      title: 'Related documents',
+      blocks: [
+        {
+          p: [
+            'Read this Policy together with the ',
+            {
+              t: 'Customer Terms & Conditions',
+              href: '/terms',
+            },
+            ' and the ',
+            {
+              t: 'Return & Refund Policy',
+              href: '/return-refund-policy',
+            },
+            ' for customers, and the ',
+            {
+              t: 'Terms & Working Process',
+              href: '/seller-terms',
+            },
+            ' for boutiques. This Privacy Policy is a separate document and is not part of either Terms.',
+          ],
+        },
+        {
+          p: [
+            {
+              b: 'Need assistance?',
+            },
+          ],
+        },
+        {
+          p: [
+            'Email ',
+            {
+              t: 'support@allboutiqs.com',
+              href: 'mailto:support@allboutiqs.com',
+            },
+            ' · Privacy and grievances: ',
+            {
+              t: 'grievance@allboutiqs.com',
+              href: 'mailto:grievance@allboutiqs.com',
+            },
+          ],
+        },
+        {
+          p: [
+            'WhatsApp ',
+            {
+              t: '+91 78019 40567',
+              href: 'https://wa.me/917801940567',
+            },
+            ' (WhatsApp only)',
+          ],
+        },
+        {
+          p: [
+            'Call ',
+            {
+              t: '+91 76004 84789',
+              href: 'tel:+917600484789',
+            },
+            ' | 12:00 PM – 8:00 PM',
+          ],
+        },
+        {
+          p: ['Team AllBoutiqs · India’s Premium Boutique Marketplace'],
         },
       ],
     },
@@ -607,164 +1534,209 @@ export const SHIPPING: LegalDoc = {
 };
 
 export const RETURNS: LegalDoc = {
-  eyebrow: 'Shopping on AllBoutiqs',
+  eyebrow: 'For customers of AllBoutiqs',
   title: 'Return & Refund Policy',
-  updated: '2026-11-16',
+  updated: '2026-12-31',
   intro: [
     {
       p: [
-        'When a piece can be returned, how to return it, and how and when you get your money back.',
+        'This Policy explains how returns and refunds work on AllBoutiqs. It forms part of our Customer Terms & Conditions.',
+      ],
+    },
+    {
+      p: [
+        'Issued by AllBoutiqs Private Limited · CIN U47912GJ2026PTC183684 · GSTIN 24ABGCA7307J1ZP · Effective from the official AllBoutiqs launch date · Registered office: PL-19, Puniynagari, Near Smrudhipark, Disa Bazar, Deesa, Banaskantha-385535, Gujarat',
       ],
     },
   ],
   sections: [
     {
       id: 'window',
-      title: 'Return window',
+      title: 'Return Available or Return Not Available',
       blocks: [
         {
-          p: ['Every product page says whether the piece is returnable.'],
+          p: [
+            'Each product shows “Return Available” or “Return Not Available”.',
+          ],
         },
         {
-          ul: [
-            [
-              {
-                b: 'Returnable piece',
-              },
-              ' - return it within ',
-              {
-                v: 'returnSpan',
-              },
-              ' of delivery.',
-            ],
-            [
-              {
-                b: 'Not returnable',
-              },
-              ' - if it arrives damaged or defective, or is the wrong item, report it within ',
-              {
-                v: 'returnSpan',
-              },
-              ' of delivery.',
-            ],
-            [
-              {
-                b: 'Customised piece',
-              },
-              ' - can be returned only if it arrives damaged or defective, or is the wrong item, within ',
-              {
-                v: 'returnSpan',
-              },
-              ' of delivery.',
-            ],
+          p: [
+            'For “Return Available” products, request a return within 24 hours of delivery (as confirmed by the courier). The product must be unworn, unused, unwashed, unaltered and undamaged, with all tags, packaging and the AllBoutiqs tamper-evident tag intact. A removed or broken tamper tag makes a change-of-mind return ineligible. We do not offer exchanges – you can return an eligible product and place a new order.',
+          ],
+        },
+      ],
+      part: 'Part A – Returns',
+    },
+    {
+      id: 'damaged',
+      title: 'Damaged, defective, wrong or different product',
+      blocks: [
+        {
+          p: [
+            'If the product is damaged, defective, wrong, or does not match the listing photos, description, size chart or the measurements you confirmed (beyond the tolerance in Point 6 of our ',
+            {
+              t: 'Terms & Conditions',
+              href: '/terms',
+            },
+            '), tell us in ',
+            {
+              t: 'My Orders',
+              href: '/orders',
+            },
+            ' within 24 hours of delivery. Clear photos of the problem are compulsory; a video also helps. You get a full refund even if the product is “Return Not Available”, and the return pickup is free.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'customised',
+      title: 'Customised products',
+      blocks: [
+        {
+          p: [
+            'Custom Fit products, Standard Size products made after your order, and products with options cannot be returned for change of mind or size. They can be returned only under Point 2. If a custom product does not fit because the measurements you gave were wrong, it cannot be returned.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'consumer-rights',
+      title: 'Your consumer rights',
+      blocks: [
+        {
+          p: [
+            'Nothing in this Policy removes your rights under the Consumer Protection Act, 2019 or the Consumer Protection (E-Commerce) Rules, 2020.',
           ],
         },
       ],
     },
     {
       id: 'how',
-      title: 'How to return',
-      blocks: [
-        {
-          ul: [
-            [
-              'Open ',
-              {
-                t: 'My Orders',
-                href: '/orders',
-              },
-              ', choose the items and the reason.',
-            ],
-            [
-              'Add 3 clear photos of every item: the front, the back and the tag.',
-            ],
-            [
-              'The item must be unused, unwashed and unaltered, with its original packaging if you still have it.',
-            ],
-            [
-              'We arrange a courier pickup. Pack the item the same way - it is checked against your photos.',
-            ],
-          ],
-        },
-      ],
-    },
-    {
-      id: 'refunds',
-      title: 'Refunds',
+      title: 'Pickup and inspection',
       blocks: [
         {
           p: [
-            'Your refund is made once the returned items pass our quality check. You choose where it goes:',
+            'Request the return in ',
+            {
+              t: 'My Orders',
+              href: '/orders',
+            },
+            ' and add 3 clear photos of every item: the front, the back and the tag. We arrange the return pickup. Every returned product first comes to the AllBoutiqs warehouse, where our team checks it. The refund is approved only after this check. A request is approved only if the product meets this Policy.',
+          ],
+        },
+      ],
+      part: 'Part B – Pickup, inspection and refunds',
+    },
+    {
+      id: 'refunds',
+      title: 'Return refunds',
+      blocks: [
+        {
+          p: [
+            'Approved return refunds are processed within 7 working days after inspection – to your original payment method, or to your AllBoutiqs Wallet if you choose. Your bank may take a few extra days to show the credit.',
           ],
         },
         {
-          ul: [
-            [
-              {
-                b: 'AllBoutiqs Wallet',
-              },
-              " - instant and free, the full amount. Wallet balance can be spent on any AllBoutiqs order; it can't be withdrawn to a bank account or transferred to someone else.",
-            ],
-            [
-              {
-                b: 'Paid online',
-              },
-              ' - back to the card, UPI or netbanking you paid with, the full amount. Banks usually take 5-7 working days.',
-            ],
-            [
-              {
-                b: 'Cash on Delivery',
-              },
-              ' - to your wallet, or by bank transfer: email your bank details and order number to ',
-              {
-                t: 'support@allboutiqs.com',
-                href: 'mailto:support@allboutiqs.com',
-              },
-              ' and we transfer the refund within 5 working days after the quality check. A refund charge of ',
-              {
-                v: 'refundCharge',
-              },
-              ' is deducted from a bank transfer, except when the reason is: defective or damaged product; wrong item received; product not as described; colour is different from what was shown.',
-            ],
-            [
-              {
-                b: 'Paid from your wallet',
-              },
-              ' - back to your wallet.',
-            ],
+          p: [
+            {
+              b: 'Cash on Delivery orders:',
+            },
+            ' A COD refund is never paid in cash. If the product is marked “Return Available” and you request the return within the 24-hour return window, you can take the full product price in your AllBoutiqs Wallet, or a transfer to your bank account or UPI ID minus 5% + 18% GST. If the product is damaged, defective, wrong or different from the listing, report it in My Orders within 24 hours of delivery with clear photos (compulsory): you get a full refund with no deduction, even if it is “Return Not Available”. Once a COD order is delivered, the COD fee is not refunded, even if the order is returned later. This does not apply if the product is damaged, defective or wrong; in that case the COD fee is also refunded.',
           ],
         },
       ],
     },
     {
       id: 'cancel',
-      title: 'Cancelling an order',
+      title: 'Cancellation refunds',
       blocks: [
         {
           p: [
-            'You can cancel from ',
+            'You can cancel an order within 24 hours of placing it, wherever cancellation is available for that product (Point 19 of our ',
             {
-              t: 'My Orders',
-              href: '/orders',
+              t: 'Terms & Conditions',
+              href: '/terms',
             },
-            " within 24 hours of placing the order, as long as the courier hasn't picked it up yet. If you paid online, choose whether the refund goes to your wallet or back to your payment method.",
+            '). The 24 hours run continuously, including Sundays and holidays; after that, the order cannot be cancelled.',
+          ],
+        },
+        {
+          ul: [
+            [
+              {
+                b: 'You cancel a prepaid order:',
+              },
+              ' 100% refund to your AllBoutiqs Wallet, or refund to your original payment method minus a 5% cancellation fee (GST included).',
+            ],
+            [
+              {
+                b: 'You cancel a COD order:',
+              },
+              ' no payment was taken, so there is nothing to refund and no charge.',
+            ],
+            [
+              {
+                b: 'The boutique or AllBoutiqs cancels:',
+              },
+              ' 100% refund with no deduction, to your original payment method or Wallet, as you prefer.',
+            ],
+          ],
+        },
+        {
+          p: ['Cancellation refunds are processed within 7 working days.'],
+        },
+      ],
+    },
+    {
+      id: 'wallet',
+      title: 'AllBoutiqs Wallet',
+      blocks: [
+        {
+          p: [
+            'Your AllBoutiqs Wallet balance can be used any time to shop on AllBoutiqs. It cannot be withdrawn as cash or transferred, and no interest is paid on the balance.',
           ],
         },
       ],
     },
     {
       id: 'contact',
-      title: 'Questions and complaints',
+      title: 'Help and grievances',
       blocks: [
         {
           p: [
-            'We aim to acknowledge every complaint within 24 hours and resolve it within 7 days.',
+            'Customer support: ',
+            {
+              t: 'support@allboutiqs.com',
+              href: 'mailto:support@allboutiqs.com',
+            },
+            ' · WhatsApp ',
+            {
+              t: '+91 78019 40567',
+              href: 'https://wa.me/917801940567',
+            },
+            ' (WhatsApp only) · Call ',
+            {
+              t: '+91 76004 84789',
+              href: 'tel:+917600484789',
+            },
+            ' (12:00 PM – 8:00 PM).',
           ],
         },
         {
           grievance: true,
         },
+        {
+          p: [
+            'We aim to acknowledge every complaint within 24 hours and to resolve it within 7 days.',
+          ],
+        },
+        {
+          p: [
+            'Version 2.2 · December 2026 · replaces Return & Refund Policy Version 2.1 (November 2026). Read with the Customer Terms & Conditions (Version 2.3) and Privacy Policy (Version 2.3).',
+          ],
+        },
       ],
+      part: 'Part C – Help',
     },
   ],
 };
@@ -1108,7 +2080,7 @@ export const FAQ: LegalDoc = {
         },
         {
           p: [
-            'COD orders follow the same rules as prepaid orders. The refund is paid to your bank account or UPI ID, never in cash.',
+            'A COD refund is never paid in cash. If the product is marked “Return Available” and you request the return within the 24-hour return window, you can take the full product price in your AllBoutiqs Wallet, or a transfer to your bank account or UPI ID minus 5% + 18% GST. If the product is damaged, defective, wrong or different from the listing, tell us within 24 hours of delivery: you get a full refund with no deduction, even if it is “Return Not Available”.',
           ],
         },
       ],
@@ -1370,9 +2342,14 @@ export const FAQ: LegalDoc = {
         {
           p: [
             {
-              b: '₹500 + 18% GST (₹90) = ₹590 per order',
+              b: '₹500 + 18% GST (₹90) = ₹590 per piece',
             },
-            ' – one fixed charge, the same for every product category. It is already included in your MRP and is deducted from it on every order, COD or prepaid – never charged on top. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.',
+            ' – one fixed charge, the same for every product category. It is already included in your MRP and is deducted from it for every piece, COD or prepaid – never charged on top. Your statement shows it as the courier charge + 18% GST; that GST comes back to you as input tax credit, where eligible.',
+          ],
+        },
+        {
+          p: [
+            'One piece = one complete product as listed. For example, a lehenga set with lehenga, blouse and dupatta is one piece, so the courier charge is ₹590 only, not ₹590 for each item in the set. If a customer orders 2 lehenga sets, the charge is 2 × ₹590 = ₹1,180.',
           ],
         },
         {
@@ -1498,7 +2475,7 @@ export const FAQ: LegalDoc = {
               'Payment Processing Service Fee: 2% of the amount paid online (3% for EMI) + 18% GST on the fee only – none on COD orders.',
             ],
             [
-              'Fixed courier charge: ₹500 + GST per order (already included in your MRP).',
+              'Fixed courier charge: ₹500 + GST per piece (already included in your MRP).',
             ],
           ],
         },
@@ -1559,7 +2536,16 @@ export const FAQ: LegalDoc = {
         {
           p: [
             {
-              b: 'Yes. Before you mark “Handing Over to Courier”, send us 3–4 clear photos of every parcel, in which the full parcel and its label are both visible and readable – on WhatsApp <a href="https://wa.me/917801940567">+91 78019 40567</a> (WhatsApp only), or as our team confirms.',
+              b: 'Yes. Before you mark “Handing Over to Courier”, send us 3–4 clear photos of every parcel, in which the full parcel and its label are both visible and readable – on WhatsApp',
+            },
+            ' ',
+            {
+              t: '+91 78019 40567',
+              href: 'https://wa.me/917801940567',
+            },
+            ' ',
+            {
+              b: '(WhatsApp only), or as our team confirms.',
             },
             ' If you do not send them, any mismatch is your responsibility.',
           ],

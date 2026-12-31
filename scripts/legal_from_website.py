@@ -165,6 +165,17 @@ def entities(s):
     return s.replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", '"').replace("&rsquo;", "’")
 
 
+def unnest_links(bold):
+    """Bold text with links in it -> the text around them bold, the links on their own."""
+    parts = re.split(r"(<Link\s[^>]*>.*?</Link>|<a\s[^>]*>.*?</a>)", bold, flags=re.S)
+    if len(parts) == 1:
+        return f"<strong>{bold}</strong>"
+    return "".join(
+        part if i % 2 else re.sub(r"^(\s*)(.*?)(\s*)$", r"\1<strong>\2</strong>\3", part, flags=re.S) if part.strip() else part
+        for i, part in enumerate(parts)
+    )
+
+
 def inline(jsx):
     """JSX children -> segments: str | {"b": text} | {"t": text, "href": path} | {"v": runtime value}."""
     parts = re.split(r"(<[^>]*>|\{[^{}]*\})", jsx)
@@ -179,6 +190,8 @@ def inline(jsx):
         else:
             s += tag(part)
     s = entities(s).replace(HARD_SPACE, " ")
+    # A link inside bold text -> bold, link, bold (a segment is one or the other).
+    s = re.sub(r"<strong[^>]*>(.*?)</strong>", lambda m: unnest_links(m.group(1)), s, flags=re.S)
     out = []
     pos = 0
     pattern = re.compile(
@@ -218,7 +231,8 @@ def inline(jsx):
         cleaned[0] = cleaned[0].lstrip()
     if cleaned and isinstance(cleaned[-1], str):
         cleaned[-1] = cleaned[-1].rstrip()
-    leftover = [x for x in cleaned if isinstance(x, str) and re.search(r"[<>{}]", x)]
+    texts = [x if isinstance(x, str) else x.get("b") or x.get("t") or "" for x in cleaned]
+    leftover = [x for x in texts if re.search(r"[<>{}]", x)]
     assert not leftover, f"unconverted JSX: {leftover}"
     return [x for x in cleaned if x != ""]
 
